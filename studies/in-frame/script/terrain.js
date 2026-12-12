@@ -1,0 +1,697 @@
+// All distances in the animation are either source positions in the photograph,
+// CSS pixels on the ridge, or strokes in the character's 120-unit sketchbook.
+const trek = {
+  place: "",
+  diveAt: -10,
+  entering: false,
+  stroke: 0,
+  spray: [],
+  climb: 0,
+  sail: 0,
+  swimming: false,
+  afloat: false,
+  slide: 0,
+  previous: null,
+  last: null,
+};
+function onLake() {
+  return places[pick].id === "water";
+}
+function onCoast() {
+  return places[pick].id === "cliff";
+}
+const roaming = () => kind === "travel" || kind === "run";
+function inWater(x) {
+  return onLake() || (onCoast() && x < map.toX(1040));
+}
+function waterLimit() {
+  // Leave the entire silhouette and a small strip of open water visible
+  // above the swans. The swimmer follows one level lane, even on ultrawide.
+  return Math.min(H - 12 * u, onLake() ? map.toY(800) - 13 * u : Infinity);
+}
+function surfaceAt(x) {
+  const coast = onCoast();
+  let lane = map.toY(coast ? 928 : 674);
+  for (const [, , space] of map.room) lane = Math.max(lane, space + (roaming() ? -12 : 7) * u);
+  const chop = 1.65 * u * wave(x / W + (coast ? 0.13 : 0.64));
+  if (!roaming() && onLake() && lane > waterLimit()) return trackHeight(x, map.toY(674));
+  return Math.min(waterLimit(), lane + chop);
+}
+function skiffWidth() {
+  if (!onCoast()) return 1;
+  return Math.min(1, (map.toX(1040) - map.toX(491)) / (143 * u));
+}
+// Where a high ridge passes behind the caption, take a continuous path a
+// little farther down its face. Never move the photograph to clear the type.
+function trackHeight(x, y) {
+  const shoulder = 17 * u;
+  for (const [left, right, space] of map.room) {
+    const away = Math.max(left - x, x - right, 0);
+    const line = space + 5 * u - 0.8 * away * phase(away, 0, 45 * u);
+    const overlap = Math.max(0, shoulder - Math.abs(y - line));
+    y = Math.max(y, line) + (overlap * overlap) / (4 * shoulder);
+  }
+  return clamp(y, 110 * u - ctxTop, H - 5 * u);
+}
+const coastalLedge = [
+  [1040, 927],
+  [1095, 892],
+  [1145, 883],
+  [1220, 843],
+  [1280, 828],
+  [1304, 808],
+  [1370, 794],
+  [1405, 761],
+  [1465, 750],
+  [1560, 649],
+  [1610, 631],
+  [1755, 465],
+  [1840, 349],
+  [1960, 286],
+];
+// Follow the oblique snow shelf on the near wall, ending at the saddle.
+// The negative's top-left edge is the cut of the frame, never a foothold.
+const iceLedge = [
+  [0, 342],
+  [45, 390],
+  [74, 402],
+  [93, 374],
+  [119, 369],
+  [159, 397],
+  [182, 418],
+  [231, 439],
+  [263, 476],
+  [288, 497],
+  [329, 514],
+  [375, 541],
+  [406, 553],
+  [433, 576],
+  [459, 607],
+  [489, 621],
+  [520, 633],
+  [530, 628],
+];
+function trailY(x) {
+  if (onLake()) return surfaceAt(x);
+  if (places[pick].id === "glacier" && map.fromX(x) < 530) {
+    return trackHeight(x, Math.max(groundAt(x), map.toY(interp(iceLedge, map.fromX(x)))));
+  }
+  if (!onCoast()) return trackHeight(x, groundAt(x));
+  // Climb out onto the *near* foot of the rock, below the distant horizon.
+  const outcrop = map.fromX(x);
+  if (outcrop <= 1040) return surfaceAt(x);
+  // Footholds low on the near face under the precipitous skyline. The
+  // climber follows the grain of the rock, clear of the prints overhead.
+  const ledge = interp(coastalLedge, outcrop);
+  const trail = trackHeight(x, Math.max(groundAt(x), map.toY(ledge)));
+  return mix(surfaceAt(x), trail, phase(outcrop, 1040, 1082));
+}
+function courseLimits() {
+  const pad = Math.max(edge() * W, !roaming() && onLake() ? 67 * u : 0);
+  let left = (map?.left ?? 0) + pad;
+  let right = (map?.right ?? W) - pad;
+  if (map && onLake()) {
+    left = Math.max(left, map.toX(282) + (roaming() ? 45 : 66) * u);
+    // When the title stack sits low in the frame, keep the skiff west of
+    // the birds, leaving the full water channel to the swimmer.
+    if (!roaming() && map.room.some(([, , space]) => space + 7 * u > waterLimit()))
+      right = Math.min(right, map.toX(1150) - 68 * u);
+  }
+  if (map && onCoast()) {
+    // Stay on the near side of the channel. The fishing boat is in the distance.
+    if (roaming()) left = Math.max(left, Math.min(map.toX(515) + 57 * u, map.toX(1040) - 32 * u));
+    else {
+      const half = 64 * skiffWidth() * u;
+      left = Math.max(left, map.toX(491) + half);
+      right = Math.min(right, map.toX(1040) - half);
+    }
+  }
+  if (!roaming() && right >= left) return [left / W, right / W];
+  if (right < left + 18 * u) {
+    const center = clamp((right + left) / 2, pad + 9 * u, W - pad - 9 * u);
+    left = center - 9 * u;
+    right = center + 9 * u;
+  }
+  return [left / W, right / W];
+}
+function onCourse(point) {
+  return clamp(point, ...courseLimits());
+}
+function startTrek() {
+  const next = places[pick].id;
+  const newPlace = next !== trek.place;
+  trek.previous = newPlace ? trek.last : null;
+  trek.place = next;
+  trek.spray.length = 0;
+  const stillSwimming = trek.previous?.swimmer && roaming() && (onLake() || onCoast());
+  if (!stillSwimming) trek.stroke = 0;
+  trek.climb = trek.sail = trek.slide = 0;
+  trek.swimming = false;
+  trek.diveAt = -10;
+  trek.entering = false;
+  jumpAt = -20;
+  hopHeight = 0;
+  if (newPlace && onCoast() && map) progress = onCourse(map.toX(655) / W);
+  if (newPlace && onLake()) progress = onCourse(Math.min(progress, 0.36));
+  if (onCoast() && map && !roaming() && progress * W > map.toX(1040) - 66 * u)
+    progress = onCourse(map.toX(726) / W);
+  if (
+    !stillSwimming &&
+    roaming() &&
+    map &&
+    inWater(progress * W) &&
+    motionOK() &&
+    (newPlace || reel)
+  ) {
+    trek.entering = true;
+    trek.diveAt = time + (reel ? 0 : 0.12);
+  }
+  inviteTrek();
+}
+// Hold the stance until the ink at the landing point starts to change.
+function timeEntry(onset, w, h, height, duration) {
+  if (
+    !trek.previous ||
+    !trek.entering ||
+    trek.previous.swimmer ||
+    !roaming() ||
+    !inWater(progress * W)
+  )
+    return;
+  const x = clamp(Math.floor(progress * w), 0, w - 1);
+  const y = clamp(Math.floor(((surfaceAt(progress * W) + height - H) * h) / height), 0, h - 1);
+  const contact = onset[y * w + x] / 255;
+  trek.diveAt = time + duration * clamp(contact - 0.08, 0.37, 0.56);
+}
+function inviteTrek() {
+  const water = onLake() || onCoast();
+  const mountain = ["saxer", "evening", "glacier"].includes(places[pick].id);
+  let hint = roles[fact.indexOf(kind)][3];
+  if (kind === "travel") {
+    if (onLake()) hint = "Tap to dive and swim. Hold to look ahead.";
+    else if (onCoast()) hint = "Tap the sea to swim or the rocks to climb.";
+    else if (mountain) hint = "Tap uphill to climb or downhill to glide.";
+  } else if (kind === "code" && water)
+    hint = "Tap the water or press i to type. Enter prints your line.";
+  else if (kind === "run" && water) hint = "Tap to leap. Hold to swim faster.";
+  const extra = kind === "travel" && (mountain || water) ? " Tap either edge to travel on." : "";
+  vista.setAttribute("aria-label", hint + extra);
+  if (!reel) invitation.textContent = hint;
+  if (!tip.hidden) $("span", tip).textContent = hint;
+}
+function dive() {
+  if (!motionOK() || time - trek.diveAt < 1.07) return;
+  trek.entering = false;
+  trek.diveAt = time;
+  restUntil = Math.min(time + 0.09, restUntil);
+}
+
+// Small, local splashes. A droplet remains at the point of contact after the
+// swimmer has moved past it. Neither the negative nor the print is translated.
+function splashAt(x, power) {
+  if (onCoast()) {
+    // Foam belongs to the channel, away from the hull and the rock face.
+    const inset = 33 * power * u;
+    x = clamp(x, map.toX(489) + inset, map.toX(1040) - inset);
+  }
+  trek.spray.push({ x, at: time, power });
+  if (ac && ac.state === "running" && active() && isUp()) {
+    noise(850, 0.14 + power * 0.16, 0.08 * power, 0.6, 0, 0.008);
+    noise(2930, 0.08 + 0.24 * power, power * 0.065, 0.65, 0.023, 0.02);
+  }
+}
+function drawSpray() {
+  if (!trek.spray.length) return;
+  const foam = nightInk() ? "#dcefe8" : "#1d544a";
+  fg.save();
+  fg.lineCap = "round";
+  for (let k = trek.spray.length - 1; k >= 0; --k) {
+    const { x, at, power } = trek.spray[k];
+    const age = time - at;
+    if (age > 0.84) {
+      trek.spray.splice(k, 1);
+      continue;
+    }
+    const y = surfaceAt(x);
+    fg.strokeStyle = foam;
+    fg.globalAlpha = (1 - phase(age, 0.1, 0.83)) * power * 0.83;
+    fg.lineWidth = Math.max(0.9, u * 1.72);
+    fg.beginPath();
+    fg.ellipse(
+      x,
+      y + u,
+      (6 + 34 * out(age / 0.85)) * u * power,
+      (1.4 + age * 3.1) * u * power,
+      0,
+      0.12,
+      3
+    );
+    fg.stroke();
+    for (let i = 0; i < 13 * power; i++) {
+      const t = age / (0.18 + (0.14 + 0.23 * rand(i + 8)) * power);
+      if (t > 1) continue;
+      const dx = (i % 2 ? 1 : -1) * (4 + 30 * rand(i + 63)) * power;
+      const h = (9 + rand(i + 15) * 23) * power;
+      fg.globalAlpha = 1 - phase(t, 0.7, 1);
+      fg.lineWidth = Math.max(0.95, (1.4 + 1.4 * rand(i)) * u);
+      fg.beginPath();
+      for (const n of [t, Math.min(1, t + 0.035)])
+        fg.lineTo(x + dx * (n + 0.18) * u, y - 4 * n * (1 - n) * h * u);
+      fg.stroke();
+    }
+  }
+  fg.restore();
+}
+function contactWake(x, y, travel, intensity) {
+  const paper = !nightInk();
+  const width = travel ? 42 : 62 * skiffWidth();
+  fg.save();
+  fg.translate(x, y);
+  fg.scale(direction * u, u);
+  fg.lineCap = "round";
+  const waterColor = paper ? "#1e473d" : "#e0f3ef";
+  const stroke = (s, dy, len, weight, opacity, tone) => {
+    fg.globalAlpha = opacity;
+    fg.strokeStyle = tone;
+    fg.lineWidth = weight;
+    fg.beginPath();
+    fg.moveTo(s, dy);
+    fg.quadraticCurveTo(s + len * 0.52, dy + 1.6, s + len, dy - 0.8);
+    fg.stroke();
+  };
+  const front = onCoast() && direction > 0 ? clamp((map.toX(1040) - x) / u + 7, 5, width) : width;
+  stroke(-width, 0, width + front, 4, 0.66, paper ? "#c5d3c7" : "#142b2e");
+  stroke(-width, 0, width + front * 0.83, 1.9, 0.96, waterColor);
+  const motion = wave(time, 0.67);
+  stroke(-width - 5 * motion, 4, 24 + 6 * motion, 1.43, 0.78, waterColor);
+  if (front > 24) stroke(12 + 4 * motion, 3, 14 - 4 * motion, 1.35, 0.76, waterColor);
+  if (travel && intensity > 0) {
+    for (let i = 0; i < 4; i++) {
+      const n = fract(trek.stroke * 1.6 + i / 4);
+      stroke(-28 - 47 * n, 1 + 6 * n, 8 + 14 * n, 1.54, intensity * (1 - n), waterColor);
+    }
+  }
+  fg.restore();
+}
+
+// One extra pose uses the same face and palette as the standing sketch. The
+// SVG waterline clips limbs, hair and torso together, including during a dive.
+let crestId = 0;
+function seaRig() {
+  if (rig.sea) return rig.sea;
+  const figure = $(".figure", flip);
+  const group = () => document.createElementNS(figure.namespaceURI, "g");
+  const land = group();
+  land.append(...figure.children);
+  figure.append(land);
+  const swimmer = group();
+  const run = kind === "run";
+  const id = "crest" + ++crestId;
+  swimmer.innerHTML =
+    '<defs><clipPath id="' +
+    id +
+    '"><path d="M-50 -128H170V103Q142 101 106 103T42 103T-50 103Z"/></clipPath></defs>' +
+    '<g clip-path="url(#' +
+    id +
+    ')"><g class="strokePose">' +
+    '<path stroke="#77918b" stroke-width="4.7"/>' +
+    '<path stroke="#77918b" stroke-width="4.1"/>' +
+    '<path stroke="#F3F0E7" stroke-width="4.4"/>' +
+    '<path d="M-32 3Q-14 -13 3 -12Q13 -12 16 -1L10 9L-28 12Z" fill="' +
+    (run ? "#242c2c" : "#237951") +
+    '" stroke="' +
+    (run ? "#F3F0E7" : "#a0e9ab") +
+    '" stroke-width="2.1"/>' +
+    '<path d="M-4 -10L1 -3L8 -10" stroke="#a0e9ab" stroke-width="2.4"/>' +
+    "<g/>" +
+    '<path stroke="' +
+    (run ? "#242c2c" : "#1c5d40") +
+    '" stroke-width="7.5"/>' +
+    '<path stroke="#F3F0E7" stroke-width="4.8"/>' +
+    '<path stroke="' +
+    (run ? "#CCF655" : "#83df9e") +
+    '" stroke-width="3"/>' +
+    "</g></g>";
+  const stroke = $(".strokePose", swimmer);
+  const bones = [...stroke.children];
+  const face = rig.head.cloneNode(true);
+  face.removeAttribute("transform");
+  bones[5].appendChild(face);
+  figure.appendChild(swimmer);
+  const hair = $(".hairTail", face),
+    eye = $(".blink", face);
+  const defs = document.createElementNS(figure.namespaceURI, "defs");
+  defs.innerHTML = '<clipPath id="' + id + 'Bank"><path/></clipPath>';
+  figure.prepend(defs);
+  const clip = $("path", defs);
+  rig.sea = { land, swimmer, stroke, bones, hair, eye, clip };
+  return rig.sea;
+}
+function swimPose(x, y, delta) {
+  const { land, swimmer, stroke, bones, hair, eye } = seaRig();
+  land.style.display = "none";
+  swimmer.style.display = "";
+  const run = kind === "run";
+  const age = time - trek.diveAt;
+  // A spring out, tip over the crest, then a short underwater pull and release.
+  const leap = clamp((age - 0.11) / 0.48);
+  const up = 4 * leap * (1 - leap);
+  const diveIn = beat(age, 0.51, 0.705, 0.775, 1.12);
+  const streamline = beat(age, 0, 0.21, 0.72, 1.08);
+  const entering = trek.entering && age < 0.6;
+  const entry = entering ? 1 - phase(age, 0.06, 0.58) : 0;
+  const through = entering ? 0 : beat(age, 0, 0.06, 0.08, 0.19);
+  const jump = (run ? 45 : 36) * up * (1 - entry) + entry * 53;
+  const clearance = Math.max(0, 67 + availableRise(x, y, 12 * u) / u);
+  const rise = Math.min(jump, clearance) - 38 * diveIn - through * 7;
+  const tilt = mix(
+    -38 * beat(age, 0.06, 0.18, 0.263, 0.405) + 52 * beat(age, 0.35, 0.53, 0.7, 0.997),
+    21,
+    entry
+  );
+  const past = age - delta;
+  if (!trek.entering && past < 0.14 && age >= 0.14) splashAt(x - direction * 19 * u, 0.71);
+  if (past < 0.56 && age >= 0.56) splashAt(x + direction * 15 * u, 1);
+  if (past < 0.926 && age >= 0.926) splashAt(x + direction * 8 * u, 0.44);
+  const pull = drive * (1 - streamline);
+  const last = trek.stroke;
+  trek.stroke += (0.23 + drive * ((run ? 0.63 : 0.43) + 0.29 * speedUp)) * delta;
+  const cycle = trek.stroke;
+  if (pull > 0.48 && Math.floor((cycle + 0.05) * 2) !== Math.floor((last + 0.05) * 2))
+    splashAt(x + direction * 33 * u, 0.35 + 0.14 * speedUp);
+  const breath = beat(fract(cycle / 2), 0.29, 0.36, 0.46, 0.56);
+  const bob = 1.7 * wave(time, 0.61) + pull * 1.6 * wave(cycle, 2);
+  const liftHead = (1 - pull) * (5 + 4 * peekLevel) + 4 * breath + lookY * -1.5;
+  const stretch = Math.max(streamline, entry);
+  const headY = mix(-13 + 1.75 * pull - liftHead, -10, stretch);
+  const headX = mix(13 + 4 * pull, 18.5, stretch);
+  tr(stroke, shift(60, 103 - rise + bob) + " " + rot(tilt, 0, 0));
+  tr(
+    bones[5],
+    shift(headX, headY) +
+      " " +
+      rot(mix(17 * pull - 19 * breath - 10 * peekLevel, 32, stretch), 0, 0) +
+      " " +
+      shift(run ? -72 : -62, run ? -24 : -25)
+  );
+  tr(hair, rot(12 * wave(cycle * 2) + 18 * stretch, -10, 0));
+  tr(
+    eye,
+    "scale(1 " +
+      round(
+        1 -
+          0.93 *
+            Math.max(
+              beat(age, 0.435, 0.56, 0.882, 1.01),
+              beat(fract(time * 0.31), 0.971, 0.978, 0.986, 1)
+            )
+      ) +
+      ")"
+  );
+  for (let i = 0; i < 2; i++) {
+    const ph = cycle + i * 0.5;
+    const kick = mix(9 - 11 * wave(ph * 3) * pull, (i ? 3 : -6) + 3 * wave(ph * 3), stretch);
+    setSVG(
+      bones[i + 1],
+      "d",
+      "M-24 6L-38 " + round(6 + kick * 0.61) + "L-55 " + round(kick - 1) + "l-7 1"
+    );
+    // Freestyle recovery. The elbow breaks the surface before the wrist, then
+    // the hand slides in ahead of the head and pulls beneath the frame.
+    const a = ph * fullTurn;
+    const ex = mix(13, 18 * Math.cos(a) - 1, pull);
+    const ey = mix(4, -4 + 20 * Math.sin(a), pull);
+    const wx = mix(23 + 4 * Math.cos(a), 32 * Math.cos(a - 0.28) + 5, pull);
+    const wy = mix(4 + 7 * Math.sin(a), 3 + 21 * Math.sin(a - 0.28), pull);
+    const path =
+      "M-2 -4L" +
+      xy(mix(ex, 17, stretch), mix(ey, -1 + (i ? 4 : -3), stretch)) +
+      "L" +
+      xy(mix(wx, 41, stretch), mix(wy, -3 + (i ? 6 : -4), stretch));
+    if (i === 0) setSVG(bones[0], "d", path);
+    else {
+      for (const b of [bones[6], bones[7]]) setSVG(b, "d", path);
+      setSVG(
+        bones[8],
+        "d",
+        "M" + xy(mix(mix(ex, wx, 0.68), 31, stretch), mix(mix(ey, wy, 0.68), 3, stretch)) + "l2 2"
+      );
+    }
+  }
+  if (!entering || age > 0.39) contactWake(x, y, true, pull);
+}
+// The two quiet characters need somewhere dry for a camera and a laptop.
+function skiff(x, y) {
+  fg.save();
+  fg.translate(x, y);
+  fg.scale(direction * u * skiffWidth(), u);
+  fg.lineCap = fg.lineJoin = "round";
+  fg.lineWidth = 2.2;
+  fg.fillStyle = nightInk() ? "#1b493d" : "#a5dab7";
+  fg.strokeStyle = nightInk() ? "#bde6c8" : "#244538";
+  fg.beginPath();
+  fg.moveTo(-64, -14);
+  fg.quadraticCurveTo(9, -8, 66, -17);
+  fg.quadraticCurveTo(56, -1, 36, 0);
+  fg.lineTo(-45, 0);
+  fg.quadraticCurveTo(-55, -1, -64, -14);
+  fg.fill();
+  fg.stroke();
+  fg.beginPath();
+  fg.moveTo(32, -9);
+  fg.lineTo(49, -11);
+  fg.moveTo(-47, -8);
+  fg.lineTo(-33, -7);
+  fg.stroke();
+  fg.restore();
+  contactWake(x, y, false, 0);
+}
+
+// The same footfall that raises a knee advances the opposite hand. On steep
+// rock, solve for a hold on the contour, then convert it to torso coordinates.
+function climbingArm(x, shoulder, far, hx, hy, height, posture) {
+  const phaseOfGrip = fract(footCycle + (far ? 0.5 : 0));
+  const contact = 0.57;
+  const swing = clamp((phaseOfGrip - contact) / (1 - contact));
+  const free = Math.sin(Math.PI * swing);
+  const reach = phaseOfGrip < contact ? 1 - phaseOfGrip / contact : smooth(swing);
+  const forward = far ? mix(31, 50, reach) - free * 3 : mix(16, 35, reach) - free * 4;
+  const [sx, sy] = shoulder;
+  const c = Math.cos((posture * Math.PI) / 180),
+    s = Math.sin((posture * Math.PI) / 180);
+  const lip = groundAt(x + forward * u * direction);
+  const shelf = far ? 56 - 34 * reach : 68 - 22 * reach;
+  const worldY = Math.max(far ? 18 : 46, Math.max(102 + (lip - groundY) / u, shelf) - free * 9);
+  const dx = 60 + forward - hx,
+    dy = worldY - height;
+  const ax = dx * c + dy * s + hx - sx,
+    ay = -dx * s + dy * c + hy - sy;
+  const length = Math.hypot(ax, ay) || 1;
+  const span = Math.min(length, far ? 39 : 36);
+  const bend = Math.sqrt(Math.max(6, 18.75 ** 2 - (span / 2) ** 2));
+  const wx = sx + (span * ax) / length,
+    wy = sy + (span * ay) / length;
+  return {
+    ex: (sx + wx) / 2 - (bend * ay) / length,
+    ey: (sy + wy) / 2 + (bend * ax) / length,
+    wx,
+    wy,
+  };
+}
+function legLength(run) {
+  return (run ? 116 : 63) * (1 - (run ? 0.5 : 0.38) * trek.climb);
+}
+function availableRise(x, y, halfWidth) {
+  let cap = y + ctxTop - 110 * u;
+  for (const [left, right, space] of map.room) {
+    const away = Math.max(left - x - halfWidth, x - halfWidth - right, 0);
+    cap = Math.min(cap, y - space - 4 * u + away * 0.6);
+  }
+  return cap;
+}
+function terrainStep(x, y, delta, wet) {
+  if (
+    wet &&
+    !trek.swimming &&
+    !handoff &&
+    roaming() &&
+    time - trek.diveAt > 1.1 &&
+    onCoast() &&
+    direction < 0 &&
+    motionOK()
+  ) {
+    trek.diveAt = time;
+    trek.entering = true;
+  }
+  trek.swimming = wet && roaming();
+  trek.afloat = wet && !roaming();
+  const rock =
+    !wet && roaming() && ["saxer", "cliff", "evening", "glacier"].includes(places[pick].id);
+  if (!rock) {
+    trek.climb = trek.sail = trek.slide = 0;
+    return 0;
+  }
+  const front = (n) => trailY(x + direction * n * u);
+  const slope = (front(27) - front(-10)) / (37 * u);
+  const faceSlope =
+    (groundAt(x - 12 * direction * u) - groundAt(x + 30 * direction * u)) / (42 * u);
+  const uphill =
+    Math.max(phase(-slope, 0.22, 0.75), phase(faceSlope, 0.36, 0.86)) * (1 - hopHeight);
+  const speed = phase(drive, 0.1, 0.76);
+  const amount = uphill * (0.6 + 0.4 * speed);
+  trek.climb = delta ? spring(trek.climb, amount, 13, delta) : amount;
+  // A short foot-launched glide on a real drop. Leave breathing room below
+  // captions and wait for a clear landing before opening the fabric.
+  const drop = (front(62) - y) / u;
+  const room = availableRise(x, y, 74 * u) / u;
+  const descending = targetX !== null && trailY(targetX * W) - y > 9 * u;
+  const lift = phase(drop, descending ? 3 : 10, descending ? 14 : 26) * speed * phase(room, 31, 60);
+  const air = kind === "travel" && !pressed && !handoff ? lift : 0;
+  trek.sail =
+    kind === "travel" && !handoff
+      ? Math.min(
+          spring(trek.sail, air, air > trek.sail ? 5.8 : 3.3, delta),
+          phase(room, 25, 54),
+          clamp((room + 10) / 84)
+        )
+      : 0;
+  const ice = kind === "run" && places[pick].id === "glacier" && !handoff;
+  const coast = ice ? speed * phase(slope, 0.04, 0.32) * (1 - hopHeight) : 0;
+  trek.slide = ice ? spring(trek.slide, coast, 7, delta) : 0;
+  return trek.sail * (22 + 1.9 * wave(time, 0.54)) * u;
+}
+function canopy(x, baseY, spread) {
+  if (spread < 0.015) return;
+  const roll = wave(time, 0.5) * 0.045;
+  bg.save();
+  bg.translate(x, baseY);
+  bg.scale(direction * u, u);
+  const top = 13 - 49 * spread;
+  const width = 69 * spread;
+  const dx = -18 + 12 * spread;
+  bg.lineCap = bg.lineJoin = "round";
+  bg.globalAlpha = phase(spread, 0.01, 0.46);
+  const cord = (i, start, end) => {
+    const sx = dx + i * width;
+    bg.beginPath();
+    bg.moveTo(start, end);
+    bg.lineTo(sx, top + (11 * i * i + roll * i * 69) * spread);
+    bg.lineWidth = 1.5;
+    bg.strokeStyle = nightInk() ? "#d1e5d7" : "#27483c";
+    bg.stroke();
+  };
+  cord(-0.92, -20, 47);
+  cord(-0.46, -20, 47);
+  cord(0.57, 11, 45);
+  cord(0.94, 11, 45);
+  bg.translate(dx, top);
+  bg.scale(spread, spread);
+  bg.rotate(roll);
+  // A curved, ribbed ram-air wing. The lower seam and suspension lines move
+  // with the same bank so the character always hangs from the fabric.
+  bg.beginPath();
+  bg.moveTo(-70, 18);
+  bg.bezierCurveTo(-59, -12, 39, -24, 71, 18);
+  bg.quadraticCurveTo(13, -6, -70, 18);
+  bg.fillStyle = nightInk() ? "#9adca2" : "#2a7753";
+  bg.fill();
+  bg.lineWidth = 1.9;
+  bg.strokeStyle = nightInk() ? "#d5f1c9" : "#184738";
+  bg.stroke();
+  bg.beginPath();
+  bg.moveTo(-56, 13);
+  bg.quadraticCurveTo(-49, -6, -26, -5);
+  bg.quadraticCurveTo(-33, -2, -35, 9);
+  bg.closePath();
+  bg.fillStyle = nightInk() ? "#2d7a55" : "#a4dfa6";
+  bg.fill();
+  bg.strokeStyle = nightInk() ? "#427e65" : "#a9d8b8";
+  bg.lineWidth = 1.6;
+  for (const d of [-0.22, 0.11, 0.41, 0.68]) {
+    bg.beginPath();
+    bg.moveTo(69 * d, -9 + 18 * d * d);
+    bg.quadraticCurveTo(68 * d - 1, -3, 71 * d, 5 + 12 * d * d);
+    bg.stroke();
+  }
+  bg.restore();
+}
+function iceSkim(x, y) {
+  const n = trek.slide;
+  if (n < 0.04) return;
+  fg.save();
+  fg.translate(x, y);
+  fg.scale(direction * u, u);
+  fg.globalAlpha = n;
+  fg.rotate(Math.atan2(trailY(x + direction * u * 22) - trailY(x - direction * u * 22), 44 * u));
+  fg.strokeStyle = nightInk() ? "#dbefeb" : "#2b5363";
+  fg.lineCap = "round";
+  for (let i = 0; i < 8; i++) {
+    const t = fract(i * 0.34 + time * 1.9);
+    const h = 4 * t * (1 - t) * (4 + 17 * rand(i));
+    fg.lineWidth = 1.05 + 1.34 * rand(i + 8);
+    fg.globalAlpha = n * (1 - t);
+    fg.beginPath();
+    fg.moveTo(-13 - 47 * t, 2 - h);
+    fg.lineTo(-14 - 47 * t, 1 - h);
+    fg.stroke();
+  }
+  fg.restore();
+}
+function landPose(x, y) {
+  const leaving = handoff && trek.previous?.swimmer && roaming();
+  const shore = leaving
+    ? 1 - phase(handoff.elapsed, 0.06, 0.69)
+    : !handoff && onCoast() && roaming() && direction > 0
+      ? 1 - phase(x, map.toX(1040), map.toX(1040) + 36 * u)
+      : 0;
+  if (shore > 0 && !rig.sea) seaRig();
+  if (rig.sea) {
+    const { land, swimmer, clip } = rig.sea;
+    land.style.display = "";
+    swimmer.style.display = "none";
+    if (shore > 0) {
+      // The near bank occludes boots, knees, waist and finally the wake.
+      const dip = shore * 65;
+      tr(land, shift(0, dip));
+      const level = leaving ? y : surfaceAt(x);
+      const lip = 103 - dip + (level - y) / u;
+      setSVG(clip, "d", "M-50 -128H170V" + round(lip) + "H-50Z");
+      land.setAttribute("clip-path", "url(#" + clip.parentElement.id + ")");
+      if (shore > 0.45) contactWake(x, level, true, shore);
+    } else {
+      land.removeAttribute("transform");
+      land.removeAttribute("clip-path");
+    }
+  }
+  if (kind === "code") typing(time, x);
+  else onFeet(x, time);
+  if (trek.afloat) skiff(x, y);
+  if (trek.slide > 0) iceSkim(x, y);
+}
+function travelGrip(x, hx, hy, height, posture) {
+  const grip = climbingArm(x, [46, 50], false, hx, hy, height, posture);
+  const climb = trek.climb;
+  const ex = mix(mix(42, grip.ex, climb), 32, trek.sail);
+  const ey = mix(mix(65, grip.ey, climb), 49, trek.sail);
+  const wx = mix(mix(55, grip.wx, climb), 36, trek.sail);
+  const wy = mix(mix(53, grip.wy, climb), 32, trek.sail);
+  const path =
+    "M46 50Q" +
+    xy(mix(41, (46 + ex) / 2, climb), mix(55, (50 + ey) / 2, climb)) +
+    " " +
+    xy(ex, ey) +
+    "L" +
+    xy(wx, wy);
+  const [hem, sleeve, cuff, hand] = rig.tug.children;
+  setSVG(hem, "d", path);
+  setSVG(sleeve, "d", path);
+  const d = Math.hypot(wx - ex, wy - ey) || 1;
+  const dx = (wx - ex) / d,
+    dy = (wy - ey) / d;
+  setSVG(
+    cuff,
+    "d",
+    "M" + xy(wx - 6 * dx + 2 * dy, wy - 6 * dy - 2 * dx) + "l" + xy(-4 * dy, 4 * dx)
+  );
+  setSVG(hand, "d", "M" + xy(wx, wy) + "l" + xy(2 * dx, 2 * dy));
+}

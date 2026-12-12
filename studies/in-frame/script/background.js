@@ -33,7 +33,6 @@ function installScene() {
     awake &&
     !document.hidden &&
     sheet.dataset.page === "writing" &&
-    $("#specimen").hidden &&
     !!home;
   function clearPrint() {
     if (!printing) return;
@@ -260,7 +259,7 @@ function installScene() {
     return plate.canvas;
   }
   function display(next, refresh = false) {
-    if (!home || sheet.dataset.page !== "writing" || !$("#specimen").hidden) return;
+    if (!home || sheet.dataset.page !== "writing") return;
     if (preview === next && !refresh) return;
     preview = next;
     const dest =

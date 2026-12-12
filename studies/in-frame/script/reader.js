@@ -330,11 +330,17 @@ const animate = (el, frames, duration, easing = "cubic-bezier(.15,.83,.3,1)") =>
   if (!reduced.matches && el.animate) return el.animate(frames, { duration, easing });
 };
 const settings = {
-  writing: { host: coast, output: print, img: $("#p04_10"), range: [147, 26], copy: lettering },
+  writing: {
+    host: coast,
+    output: print,
+    img: $("#p" + places[0].id),
+    range: [147, 26],
+    copy: lettering,
+  },
   about: {
     host: $("#self"),
     output: $("#portrait"),
-    img: $("#p02_05"),
+    img: new Image(),
     range: [156, 27],
     copy: $("#intro").textContent.trim().replace(/\s+/g, " "),
   },
@@ -405,7 +411,7 @@ function update(force = false) {
 }
 function startLandscape() {
   for (const { img } of Object.values(settings)) {
-    if (!img.complete) img.addEventListener("load", () => update());
+    img.addEventListener("load", () => update(), { once: true });
   }
   Promise.all([document.fonts.load("550 12px GMono"), document.fonts.load("400 28px Hand")])
     .then(() => document.fonts.ready)

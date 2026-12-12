@@ -1,0 +1,62 @@
+/* Let the selected photograph light the index. The essay has its own paper. */
+#draft #skylight,
+#draft #skylight canvas {
+  position: absolute;
+  pointer-events: none;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#draft #skylight {
+  overflow: hidden;
+  transition: opacity 0.28s ease-out;
+}
+#draft.open #skylight {
+  opacity: 0;
+  transition-duration: 0.18s;
+}
+#draft:not(.open)[data-place] {
+  --fresh: var(--sunlit);
+  --text: var(--paper-ink);
+  --dull: var(--pencil);
+}
+#draft:not(.open)[data-place] .tries .kinds button[aria-pressed="true"] {
+  color: var(--foreground, var(--text));
+  background: color-mix(in srgb, var(--fresh) 10%, var(--secondary, transparent));
+}
+#draft:not(.open)[data-place] .pair #shot {
+  color: var(--local-light);
+}
+#draft:not(.paused) .sign .signature > g,
+#draft:not(.paused) .sign .nameShade {
+  transition:
+    stroke 0.32s ease,
+    fill 0.32s ease;
+}
+#draft:not(.paused) .leaf :is(time, .pull, #shot, nav a) {
+  transition: color 0.36s ease;
+}
+#draft.paused #skylight {
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  #draft #skylight {
+    transition: none;
+  }
+}
+@media (forced-colors: active) {
+  #draft #skylight {
+    display: none;
+  }
+}
+#draft .sign .nameShade {
+  fill: color-mix(in srgb, var(--fresh) 71%, #144a3e);
+  stroke: none;
+  pointer-events: none;
+}
+#draft.light .sign .nameShade {
+  fill: #054125;
+}
+#draft:not(.light) #passer .figure [stroke="#F3F0E7"] {
+  stroke: color-mix(in srgb, #f8f6ec 64%, var(--local-light));
+}

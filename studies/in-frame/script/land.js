@@ -1,171 +1,185 @@
 function interp(r, x) {
-  let k = 1;
-  while (k < r.length - 1 && r[k][0] < x) k++;
-  let a = r[k - 1],
-    b = r[k];
-  return a[1] + ((x - a[0]) * (b[1] - a[1])) / (b[0] - a[0]);
+  if (x <= r[0][0]) return r[0][1];
+  if (x >= r.at(-1)[0]) return r.at(-1)[1];
+  let low = 0,
+    high = r.length - 1;
+  while (high - low > 1) {
+    const mid = (low + high) >> 1;
+    if (r[mid][0] < x) low = mid;
+    else high = mid;
+  }
+  const [a, b] = r[low],
+    [c, d] = r[high];
+  return mix(b, d, (x - a) / (c - a));
 }
 
-const places = [
-  {
-    id: "ireland",
-    detail: "sheep",
-    name: "Ireland",
-    line: 0.346,
-    pivot: 0.74,
-    peak: 0.81,
-    levels: [146, 24],
-    pos: 75,
-    route: [0.115, 0.268, 0.46, 0.318, 0.08, 0.191, 0.41],
-  },
-  {
-    id: "valley",
-    detail: "cars",
-    name: "Switzerland",
-    line: 0.25,
-    pivot: 0.6,
-    peak: 0.62,
-    levels: [171, 33],
-    pos: 50,
-    route: [0.14, 0.296, 0.409, 0.325, 0.216, 0.08],
-  },
-  {
-    id: "rotorua",
-    detail: "birds",
-    name: "New Zealand",
-    line: 0.175,
-    pivot: 0.51,
-    peak: 0.46,
-    levels: [190, 36],
-    pos: 43,
-    route: [0.1, 0.271, 0.455, 0.32, 0.187, 0.091],
-  },
-  {
-    id: "2992",
-    detail: "3005",
-    name: "Glacier",
-    peak: 0.36,
-    levels: [100, 240],
-    pos: 50,
-    route: [0.27, 0.395, 0.476, 0.32, 0.136, 0.254],
-  },
-  {
-    id: "2529",
-    detail: "2516",
-    name: "Lake",
-    peak: 0.51,
-    levels: [206, 25],
-    pos: 50,
-    route: [0.167, 0.333, 0.461, 0.274, 0.14, 0.398],
-  },
-];
-const alpine = [
-  [0, 95],
-  [11, 90],
-  [20, 92],
-  [37, 104],
-  [42, 100],
-  [57, 106],
-  [66, 111],
-  [86, 144],
-  [92, 146],
-  [95, 130],
-  [110, 112],
-  [115, 110],
-  [121, 103],
-  [136, 96],
-  [144, 87],
-  [151, 81],
-  [169, 80],
-  [175, 88],
-  [179, 98],
-  [185, 84],
-  [191, 84],
-  [195, 89],
-  [201, 96],
-  [207, 92],
-  [214, 98],
-  [217, 109],
-  [223, 110],
-  [230, 100],
-  [244, 96],
-  [250, 124],
-  [252, 139],
-  [260, 125],
-  [268, 94],
-  [276, 88],
-  [286, 80],
-  [297, 76],
-  [305, 79],
-  [315, 112],
-  [323, 114],
-  [329, 107],
-  [335, 113],
-  [339, 96],
-  [348, 87],
-  [355, 88],
-  [365, 109],
-  [373, 110],
-  [382, 124],
-  [390, 157],
-  [395, 163],
-  [410, 153],
-  [433, 132],
-  [450, 98],
-];
-const frost = [
-  [0, 48],
-  [80, 57],
-  [168, 0],
-  [199, 53],
-  [189, 98],
-  [186, 179],
-  [192, 226],
-  [221, 238],
-  [271, 217],
-  [297, 214],
-  [325, 188],
-  [345, 165],
-  [356, 168],
-  [372, 184],
-  [426, 182],
-  [442, 198],
-  [491, 166],
-  [534, 174],
-  [582, 172],
-  [604, 127],
-  [618, 80],
-  [641, 48],
-  [665, 31],
-  [689, 24],
-  [696, 50],
-  [720, 52],
-];
-const tarn = [
-  [0, 140],
-  [177, 151],
-  [224, 182],
-  [234, 202],
-  [275, 235],
-  [260, 257],
-  [288, 256],
-  [303, 262],
-  [330, 240],
-  [359, 255],
-  [395, 266],
-  [429, 289],
-  [448, 284],
-  [468, 285],
-  [486, 290],
-  [500, 285],
-  [537, 292],
-  [574, 312],
-  [590, 269],
-  [595, 244],
-  [611, 161],
-  [645, 131],
-  [720, 122],
-];
+// The routes and weather are drawn in 2000 × 1333 reference coordinates.
+// Return to native pixels exactly once, including for the 1616 × 1080 glacier.
+// A single scale maps *both* axes. Outside the negative the sheet is transparent.
+function project(cfg, pic, W, H, x0, span, bottom) {
+  const scale = pic.naturalWidth / 2000;
+  const sw = span * scale,
+    sh = (sw * H) / W;
+  const sx = x0 * scale,
+    sy = (bottom * pic.naturalHeight) / 1333 - sh;
+  const dx = W / span,
+    dy = (dx * (2000 * pic.naturalHeight)) / (1333 * pic.naturalWidth);
+  const toX = (v) => (v - x0) * dx;
+  const toY = (v) => H + (v - bottom) * dy;
+  const fromX = (x) => x / dx + x0;
+  const fromY = (y) => (y - H) / dy + bottom;
+  return {
+    pic,
+    matte: $("#cut-" + cfg.id),
+    W,
+    H,
+    sx,
+    sy,
+    sw,
+    sh,
+    toX,
+    toY,
+    fromX,
+    fromY,
+    left: Math.max(0, toX(0)),
+    right: Math.min(W, toX(2000)),
+  };
+}
+
+// Source-space framing. Leave space for the subject below the waterline.
+// The tall walls on the coast and glacier are allowed to rise beside the text.
+function framingFor(index, W, altitude) {
+  const {
+    id,
+    frame: [minSpan, pivot, focus, near, far, top],
+  } = places[index];
+  const broad = W / altitude;
+  let span = clamp((2000 * broad) / 1.48, minSpan, 2000);
+  // Keep the entire gull or crop it out. Never split the wing at the bezel.
+  if (id === "water" && span < 2000 && (2000 - span) * pivot < 290)
+    span = broad > 1.31 ? 2000 : 1515;
+  // Wide screens see the full width of the negative. A natural crop
+  // at the top is preferable to a stretched print or vertical side seams.
+  const x = (2000 - span) * pivot;
+  const scale = W / span;
+  const base = page.getBoundingClientRect();
+  const caption = $(".leaf>footer", root).getBoundingClientRect();
+  const available = closeup
+    ? altitude * 0.66
+    : isUp()
+      ? base.bottom - caption.bottom
+      : altitude * 0.34;
+  const clearance = closeup ? altitude * 0.18 : clamp(altitude * 0.091, 52, 100);
+  let bottom = clamp(focus + Math.max(available - clearance, 75) / scale, near, far);
+  // Trade a little foreground for the tip of the ice or cliff on panoramic
+  // displays. The swimming channel and the glacier saddle must stay in shot.
+  if (!closeup && (id === "glacier" || id === "cliff")) {
+    const ice = id === "glacier";
+    const summit = ice ? 65 : 87;
+    const floor = ice ? 788 : 991;
+    bottom = Math.min(bottom, Math.max(floor, summit + (altitude - 63) / scale));
+  }
+  const H = Math.ceil(
+    Math.min(altitude, Math.max(altitude * 0.31, (bottom - top) * scale * 1.004 + 14))
+  );
+  return { x, span, bottom, H, available, top };
+}
+
+function walkingRoom(H) {
+  if (!isUp()) return [];
+  const base = page.getBoundingClientRect();
+  if (closeup) {
+    const intro = $(".studioHead", root).getBoundingClientRect();
+    const logo = sign.getBoundingClientRect();
+    const prompt = invitation.getBoundingClientRect();
+    // Reserve room for the longest gesture description, whichever coat
+    // the reader chooses. The studio heading itself spans the whole page.
+    const lines = prompt.width < 342 ? 2 : 1;
+    const bottom = Math.max(
+      intro.bottom,
+      prompt.top + lines * parseFloat(getComputedStyle(invitation).lineHeight)
+    );
+    const right = Math.min(
+      intro.right,
+      Math.max(prompt.right, intro.left + Math.min(477, base.width * 0.52))
+    );
+    return [{ left: intro.left, right, bottom }, logo].map((r) => [
+      Math.floor(r.left - base.left - 32 * u),
+      Math.ceil(r.right - base.left + 32 * u),
+      Math.ceil(r.bottom - base.bottom + H + 110 * u),
+    ]);
+  }
+  const footer = $(".leaf>footer", root).getBoundingClientRect();
+  const cards = pile.getBoundingClientRect();
+  const head = u * 103;
+  return [footer, cards].map((r, i) => [
+    Math.floor(r.left - base.left - 32 * u),
+    Math.ceil(r.right - base.left + 32 * u),
+    Math.ceil((i ? r.bottom + 12 : r.top + r.height / 2 + 17) + head - base.bottom + H),
+  ]);
+}
+
+function composition(cfg, pic, W, altitude, crop) {
+  const { x, span, H, bottom, available } = crop;
+  const frame = project(cfg, pic, W, H, x, span, bottom);
+  const { toY, fromX, left, right } = frame;
+  const ice = cfg.id === "glacier";
+  const room = walkingRoom(H);
+  const ceiling = H - available;
+  const quiet = room.length && !closeup ? (room[0][1] - room[0][0]) * 0.5 : 0;
+  const bleed = clamp(Math.min(available * 0.395, altitude * 0.163), 63, 201);
+  // A generous penumbra follows the column instead of drawing a rectangle
+  // round it. Natural relief is visible on the sides of large displays.
+  const width = clamp(W * 0.21, 111, 510);
+  const sides = Float32Array.from({ length: W + 1 }, (_, i) =>
+    quiet ? phase(Math.abs(i - W * 0.5), quiet - 13, quiet + width) : 1
+  );
+  // The left column of ice extends beyond the source. Scatter its light
+  // back into the paper along the diagonal of the wall, never a flat cap.
+  const iceFog = ice
+    ? Float32Array.from({ length: W + 1 }, (_, i) => toY(251 + 185 * phase(fromX(i), 540, 0)))
+    : null;
+  const top = toY(0);
+  // If the photograph fills the height of the screen, let the ink disperse
+  // at the upper edge. Keep lower skylines fully opaque at their true edge.
+  const crestY = altitude - H + toY(crop.top);
+  const overhead = phase(crestY, 42, -38);
+  const bank = Math.min(202, altitude * 0.27);
+  const headers = closeup
+    ? room.map(([a, b, y]) => {
+        const foot = y - 110 * u;
+        const softness = clamp(altitude * 0.19, 58, 150);
+        const reach = Float32Array.from(
+          { length: W + 1 },
+          (_, i) => 1 - phase(Math.max(a - i, i - b) + 30 * u, 0, softness * 1.35)
+        );
+        return { foot, softness, reach };
+      })
+    : [];
+  const strength = (px, py) => {
+    if (px < left || px > right || py < top) return 0;
+    const i = px | 0,
+      side = sides[i];
+    let a = overhead ? mix(1, phase(altitude - H + py, 0, bank), overhead) : 1;
+    if (ice && fromX(px) < 573 && py < iceFog[i]) a *= phase(py, top, iceFog[i]);
+    for (let j = 0; j < headers.length; j++) {
+      const { foot, softness, reach } = headers[j];
+      if (py < foot + softness) a *= 1 - 0.967 * reach[i] * (1 - phase(py, foot, foot + softness));
+    }
+    if (quiet && py < ceiling + bleed) {
+      const softness = phase(
+        py,
+        ceiling - bleed * (0.23 + side),
+        ceiling + bleed * (1 - 0.46 * side)
+      );
+      const valley = 0.022 + 0.978 * side;
+      a *= mix(valley, 1, softness);
+    }
+    return a;
+  };
+  return { ...frame, room, strength, altitude };
+}
+
 function groundAt(x) {
   if (!pathHeights || !W) return 0;
   const v = clamp(x, 0, pathHeights.length - 1);
@@ -184,14 +198,293 @@ function canvases() {
     c.lineCap = c.lineJoin = "round";
   }
 }
+
+// The outgoing and incoming prints share the bottom of the viewport.
+// The actor's feet ease between their two routes as the ink changes.
+let handoff = null,
+  pendingRidge = null;
+const cachedLand = new Map();
+const printBudget = 10_400_000;
+let cachedArea = 0;
+function shelve(token, entry) {
+  if (cachedLand.has(token)) return;
+  const area = entry.print.width * entry.print.height;
+  if (area > printBudget) return;
+  while (cachedLand.size && (cachedLand.size >= places.length || cachedArea + area > printBudget)) {
+    const [key, old] = cachedLand.entries().next().value;
+    cachedArea -= old.print.width * old.print.height;
+    cachedLand.delete(key);
+  }
+  cachedLand.set(token, entry);
+  cachedArea += area;
+}
+function previousRidge() {
+  if (!map || !motionOK() || !pathHeights || !isUp()) return null;
+  // Carry the current air and water into the first instant of the turn.
+  const air = draw(W, fxHeight);
+  air.drawImage(bg.canvas, 0, 0, W, fxHeight);
+  if (!vapor.hidden) {
+    const rect = vapor.getBoundingClientRect(),
+      land = vista.getBoundingClientRect();
+    air.drawImage(
+      vapor,
+      rect.left - land.left,
+      rect.top - land.top + ctxTop,
+      rect.width,
+      rect.height
+    );
+  }
+  return {
+    air: air.canvas,
+    print: handoff?.ctx.canvas || map.print,
+    W,
+    H: handoff?.height || H,
+    edge: Float32Array.from(rim, (y) => H - y),
+    feet: Float32Array.from(pathHeights, (y) => H - y),
+    scale: handoff?.scale ?? u,
+    actor: progress + (handoff?.offset || 0),
+    kind,
+  };
+}
+function finishRidge() {
+  if (!handoff) return;
+  if (map === handoff.next) {
+    pathHeights = handoff.next.feet;
+    rim = handoff.next.edge;
+    ridgeFill.replaceChildren(map.print);
+  }
+  handoff = null;
+  avatar.style.width = "";
+  vapor.style.opacity = "";
+}
+// Develop a whole character at a time. Ink at the lip of an ascending
+// ridge sets from the foot up. A receding peak clears in the other direction.
+// Every mark keeps the very same coordinates in both exposures.
+function exchangeTimes(old, target, w, h, height, sheetDelay, across, a, b) {
+  const size = clamp(W * 0.0057, 4.35, 6.12);
+  const dx = Math.max(1, (size * 0.602 * w) / W);
+  const dy = Math.max(1, (size * 1.04 * h) / height);
+  const row = new Uint8Array(w);
+  const times = new Uint8Array(w * h);
+  for (let j = 0; Math.round(j * dy) < h; j++) {
+    const y0 = Math.round(j * dy),
+      y1 = Math.min(h, Math.round((j + 1) * dy));
+    const y = (y0 + y1) >> 1;
+    const level = height * (1 - (y + 0.5) / h);
+    for (let i = 0; Math.round(i * dx) < w; i++) {
+      const lo = Math.round(i * dx),
+        hi = Math.min(w, Math.round((i + 1) * dx));
+      const x = (lo + hi) >> 1;
+      const col = Math.floor((x * W) / w);
+      const n = y * w + x;
+      const before = old.edge[col],
+        after = target[col];
+      const gap = after - before,
+        low = Math.min(before, after);
+      const climb = phase(Math.abs(gap), 12, 97) * phase(level, low - 68, low + 12);
+      const turn = gap ? clamp((level - before) / gap) : 0.5;
+      const depth = 1 - clamp(level / Math.max(1, low));
+      const ink = b[n] || a[n];
+      const light = ((ink >>> 8) & 255) / 255;
+      const shade = (ink === b[n] ? 1 : -1) * (0.5 - light);
+      const phaseAtMark = mix(0.37 + 0.39 * depth, 0.14 + 0.72 * turn, climb);
+      const onset =
+        sheetDelay[col] +
+        (1 - across) * clamp(phaseAtMark + 0.19 * shade + 0.13 * (rand(n) - 0.5), 0.1, 0.9);
+      row.fill(Math.round(onset * 255), lo, hi);
+    }
+    for (let y = y0; y < y1; y++) times.set(row, y * w);
+  }
+  return times;
+}
+function rebuildRidge(old, mode, dir = 1) {
+  if (!old || !map || old.W !== W || !motionOK()) return;
+  // The next proof may still be decoding. Resume the same turn after load.
+  if (map.pic.id !== "p" + places[pick].id) {
+    pendingRidge = { old, mode, dir, pick };
+    return;
+  }
+  if (old.print === map.print) return;
+  const height = Math.max(old.H, H);
+  const density = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(1400000 / (W * height)));
+  const w = Math.ceil(W * density),
+    h = Math.ceil(height * density);
+  const ctx = draw(w, h);
+  const plane = (print, size) => {
+    ctx.clearRect(0, 0, w, h);
+    ctx.drawImage(print, 0, h - (size * h) / height, w, (size * h) / height);
+    return new Uint32Array(ctx.getImageData(0, 0, w, h).data.buffer);
+  };
+  const b = plane(map.print, H),
+    a = plane(old.print, old.H);
+  const pixels = ctx.createImageData(w, h);
+  const img = new Uint32Array(pixels.data.buffer);
+  const target = Float32Array.from(map.edge, (y) => H - y);
+  const distance = Math.max(old.actor, 1 - old.actor);
+  const from = old.actor;
+  const write = mode === "line",
+    sizing = mode === "size";
+  const across = write ? 0.39 : sizing ? 0.17 : 0.32;
+  const sheetDelay = Float32Array.from(
+    { length: W },
+    (_, x) =>
+      across * (write || sizing ? Math.abs(x / W - from) / distance : dir > 0 ? 1 - x / W : x / W)
+  );
+  const onset = exchangeTimes(old, target, w, h, height, sheetDelay, across, a, b);
+  const fade = Float32Array.from({ length: 41 }, (_, i) => smooth(i / 40));
+  const duration = mode === "walk" ? 0.685 : mode === "size" ? 0.395 : write ? 0.56 : 0.505;
+  if (mode === "walk" || mode === "place") timeEntry(onset, w, h, height, duration);
+  const delay = time;
+  const drift = old.actor - progress;
+  rim = new Float32Array(W);
+  pathHeights = new Float32Array(W);
+  ctx.canvas.style.cssText = "top:auto;bottom:0;height:" + height + "px";
+  ridgeFill.replaceChildren(ctx.canvas);
+  const bounds = {
+    height,
+    ctx,
+    scale: old.scale,
+    offset: drift,
+    next: map,
+    air: old.air,
+    elapsed: 0,
+    advance() {
+      const elapsed = (this.elapsed = clamp((time - delay) / duration));
+      if (elapsed >= 1 || !motionOK()) {
+        finishRidge();
+        return;
+      }
+      const lift = phase(elapsed, 0.012, 0.98);
+      this.scale = mix(old.scale, u, lift);
+      this.offset = kind === old.kind ? drift * (1 - lift) : 0;
+      if (pick === 0) vapor.style.opacity = String(phase(elapsed, 0.45, 0.96));
+      for (let x = 0; x < W; x++) {
+        const f = smooth((elapsed - sheetDelay[x]) / (1 - across));
+        pathHeights[x] = mix(H - old.feet[x], map.feet[x], f);
+        rim[x] = H - mix(old.edge[x], target[x], f);
+      }
+      if (elapsed === 0) return;
+      // Only a narrow range of marks is wet at once. Preserve the colour
+      // of partially covered edge pixels against transparent paper.
+      const now = Math.round(elapsed * 255);
+      for (let n = 0; n < img.length; n++) {
+        const age = now - onset[n];
+        if (age < -20) {
+          img[n] = a[n];
+          continue;
+        }
+        if (age > 20) {
+          img[n] = b[n];
+          continue;
+        }
+        const t = fade[age + 20];
+        const va = a[n],
+          vb = b[n];
+        const front = (vb >>> 24) * t,
+          back = (va >>> 24) * (1 - t);
+        const alpha = front + back;
+        if (!alpha) {
+          img[n] = 0;
+          continue;
+        }
+        const w = front / alpha;
+        const r = mix(va & 255, vb & 255, w);
+        const g = mix((va >>> 8) & 255, (vb >>> 8) & 255, w);
+        const blue = mix((va >>> 16) & 255, (vb >>> 16) & 255, w);
+        img[n] = r | 0 | (g << 8) | (blue << 16) | (alpha << 24);
+      }
+      ctx.putImageData(pixels, 0, 0);
+    },
+  };
+  handoff = bounds;
+  handoff.advance();
+}
+
 let paintRequest = 0,
-  lastStamp = "";
-function ink(force = false) {
+  lastStamp = "",
+  turnDirection = 1,
+  preparing = null,
+  prepareFrame = 0;
+const printKeyFor = (index, w, h) =>
+  [
+    w,
+    h,
+    nightInk(),
+    isUp(),
+    page.clientHeight,
+    index,
+    closeup,
+    document.fonts.check("16px GMono"),
+    customLine || settings.writing.copy,
+  ].join("|");
+
+function* developLand(cfg, pic, W, crop, altitude) {
+  const frame = composition(cfg, pic, W, altitude, crop);
+  const ink = yield* inkRows(frame, cfg, customLine || settings.writing.copy);
+  const [tx, ty] = cfg.subject;
+  const plate = {
+    ...frame,
+    ...ink,
+    subjectX: clamp(frame.toX(tx) / W, 0.045, 0.955),
+    subjectY: frame.toY(ty) / frame.H,
+  };
+  yield;
+  plate.air = yield* skyImpression(cfg, plate, altitude, skyPalette[cfg.id], nightInk());
+  return plate;
+}
+
+// Start in the direction of travel. If a click beats the next frame,
+// ink() takes over the half-finished print instead of starting again.
+function prepareNeighbours() {
+  cancelAnimationFrame(prepareFrame);
+  preparing = null;
+  if (!isUp()) return;
+  const area = map.print.width * map.print.height;
+  const turns = [turnDirection, -turnDirection].slice(
+    0,
+    Math.max(0, Math.floor(printBudget / area) - 1)
+  );
+  function step() {
+    if (!isUp() || document.hidden) {
+      preparing = null;
+      return;
+    }
+    if (!root.dataset.boot && document.fonts.status === "loaded") {
+      while (!preparing) {
+        if (!turns.length) return;
+        const index = placeIndex(pick + turns.shift());
+        const crop = framingFor(index, W, page.clientHeight);
+        const token = printKeyFor(index, W, crop.H);
+        if (cachedLand.has(token)) continue;
+        const cfg = places[index],
+          pic = $("#p" + cfg.id);
+        if (!pic?.naturalWidth || !$("#cut-" + cfg.id).naturalWidth) continue;
+        preparing = { token, job: developLand(cfg, pic, W, crop, page.clientHeight) };
+      }
+      // Have the next photograph ready before a second press. Leave
+      // most of the frame to the current turn and the moving character.
+      const until = performance.now() + (handoff ? 2.8 : 5);
+      do {
+        const { done, value } = preparing.job.next();
+        if (done) {
+          shelve(preparing.token, value);
+          preparing = null;
+          break;
+        }
+      } while (performance.now() < until);
+    }
+    prepareFrame = requestAnimationFrame(step);
+  }
+  if (turns.length) prepareFrame = requestAnimationFrame(step);
+}
+function ink(force = false, drawNow = true) {
   const revision = ++paintRequest;
   const cfg = places[pick],
     pic = $("#p" + cfg.id);
-  if (!pic || !pic.naturalWidth) {
-    pic?.addEventListener(
+  if (pendingRidge && pendingRidge.pick !== pick) pendingRidge = null;
+  const loading = [pic, $("#cut-" + cfg.id)].find((image) => !image.complete);
+  if (loading) {
+    loading.addEventListener(
       "load",
       () => {
         if (revision === paintRequest) ink(true);
@@ -200,63 +493,38 @@ function ink(force = false) {
     );
     return;
   }
-  const w = vista.clientWidth,
-    h = vista.clientHeight;
-  if (!w || !h) return;
-  const token = [w, h, nightInk(), pick, closeup, customLine || settings.writing.copy].join("|");
+  const w = vista.clientWidth;
+  if (!w || !page.clientHeight || !pic.naturalWidth) return;
+  const crop = framingFor(pick, w, page.clientHeight);
+  const h = crop.H;
+  const token = printKeyFor(pick, w, h);
   if (lastStamp === token && !force) return;
+  finishRidge();
   lastStamp = token;
   W = w;
   H = h;
+  vista.style.height = H + "px";
   canvases();
-  const iw = pic.naturalWidth,
-    ih = pic.naturalHeight;
-  let sw = iw * clamp((W / H) * 0.37, 0.47, 1),
-    sh = clamp((sw * H) / W, ih * (pick === 1 ? 0.46 : 0.27), ih * 0.61);
-  let sx = (iw - sw) * cfg.pivot,
-    sy = Math.max(0, ih * cfg.line - sh * 0.16);
-  if (pick === 3) {
-    sw = iw * (W < 550 ? 0.63 : 0.94);
-    sh = ih * 0.85;
-    sx = (iw - sw) * 0.48;
-    sy = 0;
+  map = cachedLand.get(token);
+  if (!map) {
+    const job =
+      preparing?.token === token
+        ? preparing.job
+        : developLand(cfg, pic, W, crop, page.clientHeight);
+    map = finishPrint(job);
+    if (document.fonts.check("16px GMono")) shelve(token, map);
   }
-  if (pick === 4) {
-    sw = iw * (W < 550 ? 0.42 : 0.65);
-    sh = ih * 0.48;
-    sx = (iw - sw) * 0.54;
-    sy = ih * 0.31;
-  }
-  const skyline = new Float32Array(W);
-  let poly = pick === 1 ? alpine : pick === 3 ? frost : pick === 4 ? tarn : null;
-  if (poly) {
-    for (let x = 0; x < W; x++) {
-      const k = (sx + (sw * x) / W) / iw;
-      skyline[x] = clamp(
-        (H * ((interp(poly, k * (pick === 1 ? 450 : 720)) * ih) / (pick === 1 ? 300 : 480) - sy)) /
-          sh,
-        H * 0.045,
-        H * 0.83
-      );
-    }
-  }
-  const print = mountainPrint(
-    pic,
-    [sx, sy, sw, sh],
-    skyline,
-    customLine || settings.writing.copy,
-    W,
-    H,
-    cfg
-  );
-  map = { pic, sx, sy, sw, sh, W, H, print };
-  ridgeFill.replaceChildren(print);
-  if (kind === "code" || kind === "rest") {
+  rim = map.edge;
+  pathHeights = map.feet;
+  if (ridgeFill.firstChild !== map.print) ridgeFill.replaceChildren(map.print);
+  placeSky(cfg, map);
+  prepareNeighbours();
+  if (kind === "code") {
     progress = flatSpot(progress);
-    if (kind === "code") direction = progress > 0.5 ? -1 : 1;
+    direction = progress > 0.5 ? -1 : 1;
   }
-  const chimneyX = (W * (iw * 0.815 - sx)) / sw,
-    chimneyY = (H * (ih * 0.342 - sy)) / sh;
+  const chimneyX = map.toX(1630),
+    chimneyY = map.toY(456);
   const air = closeup
     ? 150
     : chimneyY +
@@ -268,35 +536,60 @@ function ink(force = false) {
     "px;top:" +
     (chimneyY - 101) +
     "px;transform-origin:102px 101px;transform:scale(" +
-    clamp(air / 91, 0.35, 0.92) +
+    clamp((air - 6) / 94, 0.32, 0.94) +
     ")";
-  vapor.hidden = pick !== 0 || isPaused;
+  vapor.hidden = pick !== 0;
+  lastVapor = -50;
   sourceWords = (customLine || settings.writing.copy).trim().replace(/\s+/g, " ");
   if (!sourceWords) sourceWords = lettering;
-  if (rig) drawFrame(0);
+  if (pendingRidge) {
+    const { old, mode, dir } = pendingRidge;
+    pendingRidge = null;
+    rebuildRidge(old, mode, dir);
+  }
+  if (readingNow()) measurePace();
+  if (rig && drawNow) drawFrame(0);
 }
-let lastVapor = -50;
+let lastVapor = -50,
+  chimneyCloud;
 function smoke() {
-  if (pick !== 0 || isPaused || time - lastVapor < 0.065) return;
+  if (pendingRidge || pick !== 0 || time - lastVapor < 1 / 32) return;
   lastVapor = time;
   vap.clearRect(0, 0, 300, 210);
-  vap.font = "500 17px GMono, monospace";
-  vap.fillStyle = nightInk() ? "#9ae6ab" : "#0a6530";
-  for (let i = 0; i < 16; i++) {
-    const n = time * 3.1 - i,
-      t = (i + fract(n)) / 16,
-      x = 201 - (86 + wind * 39) * t ** 1.5 + Math.sin(t * 8 - time * 1.25) * 19 * t;
+  const dark = nightInk();
+  chimneyCloud ??= cloudStamp(15, 0xacc4b9);
+  // A loose comma of letters, sometimes splitting as the air catches it.
+  // Leave the letter big enough to read when the available gap is small.
+  const wind = (t) => 204 - t * t * 90 - 24 * t * Math.sin(9 * t - time * 0.82);
+  vap.save();
+  for (let i = 0; i < 5; i++) {
+    const t = fract(time * 0.162 + i / 5);
+    vap.globalAlpha = beat(t, 0, 0.24, 0.46, 1) * (dark ? 0.36 : 0.51);
+    const w = 30 + 111 * t;
+    vap.drawImage(chimneyCloud, wind(t) - w / 2, 195 - 170 * t - w * 0.46, w, w * 0.91);
+  }
+  vap.font = "570 20px GMono, monospace";
+  vap.fillStyle = dark ? "#b2ebbe" : "#24553d";
+  vap.textAlign = "center";
+  for (let i = 0; i < 10; i++) {
+    const n = time * 1.72 - i,
+      age = (i + fract(n)) / 10;
+    const letter = Math.floor(n) + sourceWords.length * 20;
+    const lean = wave((letter % 13) / 13 + age * 1.13);
+    const ox = wind(age) + lean * 29 * age;
+    const oy = 199 - 173 * age + age * 5 * wave(age + letter * 0.31);
     vap.save();
-    vap.translate(x, 201 - t * 171);
-    vap.rotate(-0.16 - 0.48 * t + 0.19 * Math.sin(time + t * 11));
-    vap.globalAlpha = 0.83 * (1 - t);
-    vap.fillText(sourceWords[(Math.floor(n) + sourceWords.length * 20) % sourceWords.length], 0, 0);
+    vap.translate(ox, oy);
+    vap.rotate(-0.16 - 0.46 * age + 0.33 * lean);
+    vap.globalAlpha = beat(age, 0, 0.08, 0.23, 0.97) * 0.86;
+    vap.fillText(sourceWords[letter % sourceWords.length], 0, 0);
     vap.restore();
   }
+  vap.restore();
 }
 function flatSpot(x) {
   if (!pathHeights || !W || !map) return x;
-  const span = (kind === "code" ? 43 : 54) * u;
+  const span = (kind === "run" ? 24 : kind === "code" ? 43 : 54) * u;
   const boundary = kind === "code" ? (x > 0.53 ? 0.94 : 0.43) : 0.86;
   const last = Math.min(W - span - 6, W * boundary);
   let best = Infinity,

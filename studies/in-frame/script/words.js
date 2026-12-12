@@ -46,6 +46,7 @@ function typing(now, x) {
       round(0.12 + 0.88 * raised) +
       " 0 0) translate(-83 -74)"
   );
+  tr(rig.prompt, direction < 0 ? "translate(185 0) scale(-1 1)" : "");
   rig.caret.style.opacity = raised * (fract(now * 1.25) < 0.62 ? 1 : 0.08);
   if (!chunk && !editing) extractLine();
   if (!still && !editing && begin > 0.56 && time - manualAt > 0.9) {
@@ -63,6 +64,7 @@ function typing(now, x) {
     bob = wave(now, 0.45);
   tr(rig.body, shift(0, 0.5 * bob + a * 0.66) + " " + rot(a * 1.5, 38, 86));
   tr(rig.head, rot((time - typedAt > 0.4 ? -8 : 1) + bob * 2 + a * 2, 60, 41));
+  tr(rig.hair, rot(-8 * crosswind(now, x), -10, 0));
   swingEye(1.05);
   const limbs = rig.keys;
   tr(limbs[0], rot((typed % 2 === 0 ? a * 9 : 0) - 1.5, 42, 65));
@@ -82,17 +84,18 @@ function typing(now, x) {
   bg.font = "590 " + font + "px GMono, monospace";
   bg.textBaseline = "alphabetic";
   const dx = bg.measureText("M").width;
-  const avail = Math.max(3, Math.floor((side - 52 * u - 7) / dx) - 1);
+  const offset = (trek.afloat ? 70 : 52) * u;
+  const avail = Math.max(3, Math.floor((side - offset - 7) / dx) - 1);
   const shown = wordy.slice(-avail);
   const start =
     direction > 0
-      ? Math.min(x + 51 * u, W - (shown.length + 1.5) * dx)
-      : Math.max(7, x - 53 * u - (shown.length + 1) * dx);
+      ? Math.min(x + offset, W - (shown.length + 1.5) * dx)
+      : Math.max(7, x - offset - (shown.length + 1) * dx);
 
   for (let i = 0; i <= shown.length; i++) {
     const a = start + i * dx,
-      z = groundAt(a + dx * 0.5) - 4;
-    const slope = Math.atan2(groundAt(a + dx) - groundAt(a - dx), dx * 2) * 0.7;
+      z = trailY(a + dx * 0.5) - 4;
+    const slope = Math.atan2(trailY(a + dx) - trailY(a - dx), dx * 2) * 0.7;
     bg.save();
     bg.translate(a, z + settle * font);
     bg.rotate(slope);
@@ -143,14 +146,7 @@ function wordChanged() {
   }
 }
 function refreshUndo() {
-  undo.hidden = !(
-    historyLines.length &&
-    kind === "code" &&
-    !editing &&
-    isUp() &&
-    !cameraOpen() &&
-    !reel
-  );
+  undo.hidden = !(historyLines.length && kind === "code" && !editing && isUp() && !reel);
 }
 function cancelTyping(refocus = true) {
   if (!editing) return;
@@ -167,35 +163,14 @@ function cancelTyping(refocus = true) {
   drawFrame(0);
 }
 function pourInk(line) {
-  const before = map?.print;
+  const before = previousRidge();
   customLine = line;
   paragraphAt = 0;
   chunk = "";
   typedAt = time;
   manualAt = time;
   ink(true);
-  if (before && before !== map.print && motionOK()) {
-    const old = document.createElement("span");
-    old.className = "oldHill";
-    old.style.cssText =
-      "display:block;position:absolute;inset:0;pointer-events:none;overflow:hidden";
-    before.style.cssText = "width:100%;height:100%;display:block";
-    old.append(before);
-    ridgeFill.after(old);
-    const wipe = artistMotion(
-      old,
-      [
-        { clipPath: "inset(0 0 0 0)", opacity: 1 },
-        { clipPath: "inset(100% 0 0 0)", opacity: 0.34 },
-      ],
-      615,
-      { easing: "cubic-bezier(.39,.05,.22,1)" }
-    );
-    wipe.finished.then(
-      () => old.remove(),
-      () => old.remove()
-    );
-  }
+  rebuildRidge(before, "line");
   switchSound("write");
   refreshUndo();
   say(line ? "Line printed on the landscape." : "The essay is back on the landscape.");

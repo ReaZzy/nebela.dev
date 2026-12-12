@@ -1,6 +1,15 @@
 function beam() {
-  const paths = $$("path", sign);
+  const paths = $$("path", readingNow() ? sign.lastElementChild : sign.firstElementChild);
   if (!motionOK()) return;
+  const shade = $(".nameShade", sign);
+  if (shade && !readingNow()) {
+    shade.getAnimations().forEach((a) => a.cancel());
+    shade.animate([{ opacity: 0 }, { opacity: 1 }], {
+      duration: 170,
+      delay: 215,
+      fill: "backwards",
+    });
+  }
   paths.forEach((g, i) => {
     g.getAnimations().forEach((a) => a.cancel());
     const n = g.getTotalLength();
@@ -26,6 +35,39 @@ const tip = $("#suggest");
 let tipTime = 0,
   spacePress = "",
   fingerAt = 0;
+// Follow the same photograph whether it is approached from the menu or the stack.
+let scouting = false;
+function watch(link, enter, leave = () => {}) {
+  link.addEventListener("pointerenter", (e) => {
+    if (e.pointerType !== "touch") enter();
+  });
+  link.addEventListener("pointerleave", leave);
+  link.addEventListener("focusin", (e) => {
+    if (e.target.matches(":focus-visible")) enter();
+  });
+  link.addEventListener("focusout", leave);
+}
+for (const el of [$("#take"), pile]) {
+  watch(
+    el,
+    () => {
+      if (kind !== "travel" || closeup || !isUp() || pressed || reel || isPaused) return;
+      scouting = true;
+      const point = printButtons[0].getBoundingClientRect();
+      look({ clientX: point.left + point.width / 2, clientY: point.top });
+      face(Math.sign(focusX - progress));
+    },
+    () => {
+      if (!scouting) return;
+      scouting = false;
+      if (kind === "travel" && !pressed) face(Math.sign(goal - progress));
+    }
+  );
+}
+for (const name of [sign, $('a[href="#about"]', leaf)])
+  watch(name, () => {
+    if (isUp() && !root.dataset.boot) beam();
+  });
 function hideTip() {
   clearTimeout(tipTime);
   tip.hidden = true;
@@ -33,8 +75,8 @@ function hideTip() {
 }
 function showTip(message) {
   hideTip();
-  if (readingNow() || cameraOpen() || closeup || reel || editing) return;
-  $("span", tip).textContent = message || roles[fact.indexOf(kind)][3];
+  if (readingNow() || closeup || reel || editing) return;
+  $("span", tip).textContent = message || invitation.textContent;
   tip.hidden = false;
   artistMotion(
     tip,
@@ -50,9 +92,224 @@ function showTip(message) {
     else hideTip();
   }, 4250);
 }
+
+// Preserve the two controls that exist on both layouts. The remaining lines
+// retract in reading order. Make a short-lived paper copy before display:none
+// so measuring the incoming title never displaces the real article.
+const turns = new Set();
+function turn(node, frames, ms, delay = 0, after) {
+  if (!node || !motionOK()) return;
+  const effect = artistMotion(node, frames, ms, {
+    delay,
+    fill: "backwards",
+    easing: "cubic-bezier(.27,.07,.2,1)",
+  });
+  turns.add(effect);
+  const done = () => {
+    turns.delete(effect);
+    after?.();
+  };
+  effect.finished.then(done, done);
+}
+function cancelTurns() {
+  for (const a of turns) a.cancel();
+  turns.clear();
+  for (const old of $$(".retract", reader)) old.remove();
+}
+function retract(source, lag, travel) {
+  const dims = source.getBoundingClientRect();
+  if (!dims.width || !dims.height) return;
+  const copy = source.cloneNode(true);
+  copy.inert = true;
+  copy.ariaHidden = true;
+  const originals = [source, ...source.querySelectorAll("*")];
+  const clones = [copy, ...copy.querySelectorAll("*")];
+  clones.forEach((element, i) => {
+    const original = originals[i],
+      style = getComputedStyle(original);
+    element.removeAttribute("id");
+    if (element instanceof HTMLCanvasElement) {
+      element.getContext("2d").drawImage(original, 0, 0);
+      return;
+    }
+    if (element instanceof SVGElement) return;
+    for (const prop of [
+      "font",
+      "fontVariationSettings",
+      "color",
+      "letterSpacing",
+      "lineHeight",
+      "display",
+      "whiteSpace",
+      "margin",
+      "padding",
+      "gap",
+      "textWrap",
+      "textAlign",
+      "width",
+      "height",
+    ])
+      element.style[prop] = style[prop];
+    element.style.pointerEvents = "none";
+  });
+  const base = reader.getBoundingClientRect();
+  copy.classList.add("retract");
+  Object.assign(copy.style, {
+    position: "absolute",
+    zIndex: 3,
+    margin: "0",
+    left: dims.left - base.left + "px",
+    top: dims.top - base.top + "px",
+    width: dims.width + "px",
+    height: dims.height + "px",
+    transform: "none",
+    pointerEvents: "none",
+  });
+  reader.append(copy);
+  turn(
+    copy,
+    [
+      { clipPath: "inset(-12px -5px -12px -5px)", translate: "0 0", opacity: 1 },
+      {
+        clipPath: travel > 0 ? "inset(94% 0 0 0)" : "inset(0 0 94% 0)",
+        translate: "0 " + travel + "px",
+        opacity: 0.08,
+      },
+    ],
+    149,
+    lag,
+    () => copy.remove()
+  );
+}
+function modeFrom(on) {
+  if (!motionOK()) return;
+  const before = [
+    sign,
+    on ? label : placeName,
+    $(on ? "#beforeShot" : "#prevPlace"),
+    $(on ? "#afterShot" : "#nextPlace"),
+  ].map((el) => el.getBoundingClientRect());
+  cancelTurns();
+  if (on) {
+    retract($(".lead", leaf), 0, -13);
+    retract($(".mast nav", leaf), 0, -9);
+    retract(pile, 15, 12);
+    for (const link of $$("footer > a", leaf))
+      if (link.closest("footer").parentNode === leaf) retract(link, 0, 8);
+  } else {
+    retract(voice, 0, -12);
+    retract(invitation, 15, -9);
+  }
+  return before;
+}
+function modeTo(old, on) {
+  if (!old) return;
+  const controls = [
+    sign,
+    on ? placeName : label,
+    $(on ? "#prevPlace" : "#beforeShot"),
+    $(on ? "#nextPlace" : "#afterShot"),
+  ];
+  controls.forEach((el, i) => {
+    const from = old[i],
+      to = el.getBoundingClientRect();
+    if (!from.width || !to.width) return;
+    const dx = from.left - to.left + (from.width - to.width) / 2;
+    const dy = from.top - to.top + (from.height - to.height) / 2;
+    // Leave the physical print controls in a single motion, then hand the
+    // eye to the newly exposed line. The mark keeps its actual proportions.
+    const magnification =
+      i === 0 ? from.width / to.width : i === 1 ? clamp(from.width / to.width, 0.78, 1.3) : 1;
+    const travel = i === 0 ? 358 : 248;
+    const layer = i === 0 ? "6" : "5";
+    turn(
+      el,
+      [
+        {
+          translate: round(dx) + "px " + round(dy) + "px",
+          scale: String(magnification),
+          zIndex: layer,
+          opacity: 1,
+        },
+        {
+          translate: round(dx * 0.54) + "px " + round(dy * 0.54 - (i === 0 ? 8 : 4)) + "px",
+          scale: String((magnification + 1) / 2),
+          zIndex: layer,
+          opacity: i === 0 ? 1 : 0.69,
+          offset: 0.46,
+        },
+        { translate: "0 0", scale: "1", zIndex: layer, opacity: 1 },
+      ],
+      travel,
+      i === 0 ? 0 : 67
+    );
+  });
+  const enter = on
+    ? [voice, invitation]
+    : [
+        $(".mast nav", leaf),
+        $(".lead time", leaf),
+        $(".lead h1", leaf),
+        $(".pull", leaf),
+        $(".leaf > footer > a", root),
+      ];
+  enter.forEach((el, i) => {
+    turn(
+      el,
+      [
+        { clipPath: "inset(0 0 100% 0)", opacity: 0.4 },
+        { clipPath: "inset(0 0 0% 0)", opacity: 1 },
+      ],
+      174,
+      (on ? 218 : 147) + i * 17
+    );
+  });
+  if (!on) stackFold(false, 159);
+}
+function stackFold(folded, lag = 0) {
+  const stride = printButtons[1].offsetLeft - printButtons[0].offsetLeft;
+  printButtons.forEach((card, i) => {
+    const packed = {
+      visibility: "visible",
+      translate: round((1 - i) * stride * 0.73) + "px 19px",
+      scale: ".83",
+      opacity: 0,
+      rotate: (1 - i) * 6 + "deg",
+    };
+    const loose = {
+      visibility: "visible",
+      translate: "0 0",
+      scale: "1",
+      opacity: 1,
+      rotate: "0deg",
+    };
+    turn(
+      card,
+      folded ? [loose, packed] : [packed, loose],
+      folded ? 190 : 242,
+      lag + (folded ? 2 - i : i) * 21
+    );
+  });
+}
+function readingTurn(opening) {
+  cancelTurns();
+  if (!motionOK() || reader.scrollTop > 1) return;
+  stackFold(opening);
+  const retired = { visibility: "visible", translate: "0 6px", opacity: 0 };
+  const shown = { visibility: "visible", translate: "0 0", opacity: 1 };
+  const reveal = [retired, shown],
+    conceal = [shown, retired];
+  for (const el of $$(".leaf>footer>a,.printLabel,#beforeShot,#afterShot", root)) {
+    if (!el.hidden) turn(el, opening ? conceal : reveal, opening ? 135 : 206, opening ? 0 : 64);
+  }
+  turn($(opening ? "#strip" : ".tries", root), reveal, 185);
+  paceTransition(opening);
+  carryArrow(opening);
+}
 function switchSize(on) {
-  const before = rectLocal(avatar),
-    from = rectLocal(sign);
+  if (closeup === on) return;
+  const before = previousRidge(),
+    shared = modeFrom(on);
   closeup = on;
   hideTip();
   root.classList.toggle("closeup", on);
@@ -64,62 +321,18 @@ function switchSize(on) {
     on ? "M3 7h4V3m6 0v4h4M3 13h4v-4m6 0v4h4" : "M7 3H3v4m10-4h4v4M3 13v4h4m10-4v4h-4"
   );
   ink(true);
-  const e = edge();
-  progress = clamp(progress, e, 1 - e);
-  goal = clamp(goal, e, 1 - e);
-  if (kind === "rest" || kind === "code") {
-    progress = flatSpot(progress);
+  progress = onCourse(progress);
+  goal = onCourse(goal);
+  if (kind === "code") {
+    if (!onLake() && !onCoast()) progress = onCourse(flatSpot(progress));
     if (kind === "code") direction = progress > 0.5 ? -1 : 1;
   }
   contactPrint();
   placeStory();
-  if (kind === "rain") clearAir();
-  if (cameraOpen()) {
-    viewport();
-    arrangeFlight(cam.exiting);
-  }
+
+  rebuildRidge(before, "size");
   drawFrame(0);
-  const after = rectLocal(avatar),
-    to = rectLocal(sign);
-  if (before.w && after.w) {
-    const q = before.w / after.w;
-    const dx = before.x - after.x,
-      dy = before.y - after.y;
-    artistMotion(
-      avatar,
-      [
-        { translate: dx + "px " + dy + "px", scale: String(q) },
-        { translate: "0 0", scale: "1" },
-      ],
-      355
-    );
-  }
-  if (!cameraOpen()) {
-    artistMotion(
-      sign,
-      [
-        { translate: from.x - to.x + "px " + (from.y - to.y) + "px", scale: String(from.w / to.w) },
-        { translate: "0 0", scale: "1" },
-      ],
-      375
-    );
-    artistMotion(
-      $(".lead"),
-      [
-        { opacity: 0, translate: "0 8px" },
-        { opacity: 1, translate: "0 0" },
-      ],
-      260
-    );
-    artistMotion(
-      $(".studioHead"),
-      [
-        { opacity: 0, translate: "0 -7px" },
-        { opacity: 1, translate: "0 0" },
-      ],
-      220
-    );
-  }
+  modeTo(shared, on);
 }
 function flipPerson() {
   const n = fact.indexOf(kind);
@@ -157,54 +370,54 @@ function atEdge() {
   root.classList.toggle("edgeRight", interest && focusX > 0.915 && kind === "travel");
 }
 function startAct() {
-  if (!isUp() || cameraOpen() || editing) return;
+  if (!isUp() || editing) return;
   if (reel) stopReel();
   hideTip();
   pressed = true;
   holdAt = time;
   fingerAt = performance.now();
   interest = true;
+  if (kind === "photo" && frozen()) drawFrame(0);
   if (kind === "travel") {
     if (Math.abs(focusX - progress) > 0.06) face(Math.sign(focusX - progress));
     if (frozen()) {
       peekLevel = 1;
       drawFrame(0);
     }
-  } else if (kind === "rain") startWind(focusX);
-  else if (kind === "rest") touchSky(focusX);
+  }
 }
 function endAct(brief, cancel = false) {
   if (!pressed) return;
   pressed = false;
-  if (kind === "rain") releaseWind(cancel);
-  if (kind === "rest") releaseSky(cancel);
+
   if (cancel) return;
   if (kind === "travel") {
     peekLevel = frozen() ? 0 : peekLevel;
     walkTo(focusX);
   }
   if (kind === "run" && brief) hop();
-  if (kind === "photo") openView();
+  if (kind === "photo") {
+    lookUntil = time + (brief ? 1.6 : 0.28);
+    if (frozen()) drawFrame(0);
+  }
   if (kind === "code") startTyping();
 }
 function tapRidge() {
-  if (!isUp() || cameraOpen()) return;
+  if (!isUp()) return;
   focusX = progress < 0.45 ? 0.72 : 0.23;
   focusY = 0.37;
   startAct();
   endAct(true);
 }
 root.addEventListener("pointermove", (e) => {
-  if (isUp() && !cameraOpen() && !reel && e.pointerType !== "touch" && e.target.closest(".page"))
-    look(e);
+  if (isUp() && !reel && e.pointerType !== "touch" && e.target.closest(".page")) look(e);
 });
 vista.onpointermove = (e) => {
-  if (!isUp() || reel || cameraOpen()) return;
+  if (!isUp() || reel) return;
   interest = true;
   look(e);
   atEdge();
-  if (pressed && kind === "rain") swipeWind(focusX);
-  if (pressed && kind === "rest") moveSun(focusX);
+
   if (pressed && kind === "travel" && Math.abs(focusX - progress) > 0.085)
     face(Math.sign(focusX - progress));
 };
@@ -221,7 +434,7 @@ vista.onpointercancel = () => {
   atEdge();
 };
 vista.onpointerdown = (e) => {
-  if (!isUp() || cameraOpen() || editing || e.button !== 0 || !e.isPrimary) return;
+  if (!isUp() || editing || e.button !== 0 || !e.isPrimary) return;
   touchOrigin = e.pointerId;
   vista.setPointerCapture?.(touchOrigin);
   look(e);
@@ -240,14 +453,13 @@ vista.onclick = (e) => {
   if (!e.detail && isUp() && !spacePress) tapRidge();
 };
 vista.onkeydown = (e) => {
+  if (e.defaultPrevented) return;
   let offset = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: 1, ArrowDown: -1 }[e.key];
   if (!isUp() || !offset) return;
   e.preventDefault();
   e.stopPropagation();
   if (kind === "travel")
     walkTo(offset < 0 ? Math.max(0, progress - 0.18) : Math.min(1, progress + 0.18));
-  else if (kind === "rain") blowAcross(offset);
-  else if (kind === "rest") nudgeSun(offset);
   else if (kind === "code") typeMore(true);
   else tapRidge();
 };
@@ -255,15 +467,14 @@ root.addEventListener("click", (e) => {
   const link = e.target.closest('a[href^="#"]');
   if (!link || e.metaKey || e.ctrlKey || e.shiftKey) return;
   e.preventDefault();
-  leavePhoto(true);
   hideTip();
   const target = link.hash.slice(1);
   if (target === "photos") {
-    album(0);
+    album(false);
     return;
   }
   if (target === "essay" && readingNow() && link.classList.contains("headline")) {
-    go("writing");
+    go(returnTo);
     return;
   }
   go(target, true, false, link === back);
@@ -274,39 +485,32 @@ function syncPage() {
   hideTip();
   if (editing) cancelTyping(false);
   vista.tabIndex = isUp() ? 0 : -1;
+  lane.hidden = !readingNow();
+  sign.setAttribute(
+    "aria-label",
+    readingNow() ? "Maksym Nebela · back to writing" : "Maksym Nebela · next character"
+  );
+  sign.title = readingNow() ? "Back to writing" : "Next character";
   if (readingNow()) {
-    leavePhoto(true);
     placeStory();
-    offsetPair();
-    if (!beforeReading) beforeReading = kind;
-    changeRole("rest", { keep: true, quiet: true });
-    if (reader.scrollTop < 1)
-      artistMotion(
-        $("#reading>p:nth-of-type(2)"),
-        [
-          { opacity: 0, translate: "0 4px" },
-          { opacity: 1, translate: "0 0" },
-        ],
-        166
-      );
+    const first = !beforeReading;
+    if (first) beforeReading = kind;
+    measurePace();
+    if (first && !closeup && time > 0) readingTurn(true);
   } else if (isUp()) {
     back.hidden = $("#revisit").hidden;
     reader.scrollTop = 0;
     placeStory();
     ink(true);
-    if (beforeReading) {
-      const k = beforeReading;
-      beforeReading = null;
-      changeRole(k, { keep: true, quiet: true });
-    }
-  } else leavePhoto(true);
+    if (beforeReading) readingTurn(false);
+    beforeReading = null;
+  } else beforeReading = null;
   refreshUndo();
   wake();
 }
 new MutationObserver(syncPage).observe(sheet, { attributes: true, attributeFilter: ["data-page"] });
 new MutationObserver(() => {
   placeStory();
-  offsetPair();
 }).observe(root, { attributes: true, attributeFilter: ["class"] });
 $("#remember").addEventListener("click", () => {
   customLine = "";
@@ -316,9 +520,6 @@ $("#remember").addEventListener("click", () => {
   ink(true);
   back.hidden = $("#revisit").hidden;
 });
-$("#proceed").onclick = () =>
-  reader.scrollTo({ top: reader.clientHeight - 12, behavior: motionOK() ? "smooth" : "auto" });
-reader.addEventListener("scroll", wake, { passive: true });
 document.addEventListener("keydown", (e) => {
   if (
     !isUp() ||
@@ -332,13 +533,8 @@ document.addEventListener("keydown", (e) => {
     return;
   if (e.key === "Escape") {
     if (reel) stopReel();
-    else if (cameraOpen()) leavePhoto();
     else if (editing) cancelTyping();
     else if (closeup) switchSize(false);
-    e.preventDefault();
-    return;
-  }
-  if (camKeys(e, true)) {
     e.preventDefault();
     return;
   }
@@ -360,7 +556,7 @@ document.addEventListener("keydown", (e) => {
     if (!e.repeat) switchSize(!closeup);
     return;
   }
-  if (cameraOpen() || editing) return;
+  if (editing) return;
   if (kind === "code" && e.key === "i") {
     e.preventDefault();
     startTyping();
@@ -385,10 +581,6 @@ document.addEventListener("keydown", (e) => {
 });
 document.addEventListener("keyup", (e) => {
   if (!isUp() || e.target.matches("input,textarea,select")) return;
-  if (camKeys(e, false)) {
-    e.preventDefault();
-    return;
-  }
   if (e.code === "Space" && spacePress) {
     const p = spacePress;
     spacePress = "";
@@ -398,13 +590,13 @@ document.addEventListener("keyup", (e) => {
   }
 });
 function lostFocus() {
+  scouting = false;
   if (!reel) {
     if (pressed) endAct(false, true);
     touchOrigin = null;
     spacePress = "";
     interest = false;
     atEdge();
-    if (liveCam() && cam.fireAt === null) cancelShutter();
   }
 }
 window.addEventListener("blur", lostFocus);
@@ -415,24 +607,22 @@ document.addEventListener("visibilitychange", () => {
   } else wake();
 });
 new IntersectionObserver((es) => {
-  inView = es[0].isIntersecting;
+  inView = es[es.length - 1].isIntersecting;
   if (!inView) hush();
   else wake();
 }).observe(page);
-reduced.addEventListener("change", () => switchMotion(reduced.matches));
-new ResizeObserver(() => {
-  if (!vista.clientWidth) return;
-  if (cameraOpen()) {
-    viewport();
-    arrangeFlight(cam.exiting);
-  }
-  ink();
-  if (kind === "rain") clearAir();
-}).observe(vista);
+window.addEventListener("pageshow", wake);
+// Keep one playback state. A deliberate resume lasts until the next system
+// preference change or reload, including when it happens during the intro.
+reduced.addEventListener("change", (event) => switchMotion(event.matches));
+const frameResize = new ResizeObserver(() => {
+  if (vista.clientWidth) ink();
+});
+frameResize.observe(vista);
+frameResize.observe(page);
 document.fonts.ready.then(() => {
-  ink(true);
+  ink();
   placeStory();
-  offsetPair();
 });
 back.hidden = $("#revisit").hidden;
 choosePlace(0, false);

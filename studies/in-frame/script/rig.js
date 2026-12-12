@@ -11,6 +11,7 @@ function prepare() {
     top: get(".lid"),
     keys: [get(".typeleft"), get(".typeright")],
     caret: get(".caret"),
+    prompt: get(".prompt"),
   };
   part.limbs = [get(".back"), get(".front")].filter(Boolean).map((g) => ({
     shin: g.firstElementChild,
@@ -26,13 +27,6 @@ function prepare() {
     part.glint = get(".glint");
     part.strap = get(".strap");
   }
-  if (kind === "rest") {
-    for (const name of ["bentLeg", "otherShoe", "crease", "heel", "reach", "shut"])
-      part[name] = get("." + name);
-    part.hand = [...part.reach.children];
-    part.ankle = get(".heel-leg");
-  }
-
   if (kind === "run") {
     const watch = document.createElementNS("http://www.w3.org/2000/svg", "circle");
     for (const [k, v] of Object.entries({
@@ -44,11 +38,6 @@ function prepare() {
       watch.setAttribute(k, v);
     part.body.append(watch);
     part.watch = watch;
-  }
-  if (kind === "rain") {
-    for (const name of ["shell", "hemShade", "drawcord", "toggle", "zipPull", "drop"])
-      part[name] = get("." + name);
-    part.arms = [get(".farSleeve"), get(".nearSleeve")].map((g) => [...g.children]);
   }
   rig = part;
 }
@@ -67,34 +56,39 @@ function footPlan(index, x, hipX, run, driveNow, step, push) {
   const ph = fract(step + 0.5 * index),
     leg = rig.limbs[index];
   const contact = run ? 0.296 : 0.515,
-    length = run ? 116 : 63;
+    length = legLength(run);
   const t = clamp((ph - contact) / (1 - contact));
   const rise = Math.sin(t * Math.PI);
   const ground = ph < contact;
   let dx = ground ? (contact / 2 - ph) * length : contact * length * (smooth(t) - 0.5);
   if (run) dx += rise * (-14 + 19 * phase(t, 0.38, 0.76));
-  const reach = kind === "photo" ? 13 + push * 4 : kind === "rain" ? 14 : kind === "run" ? 10 : 11;
+  const reach = kind === "photo" ? 13 + push * 4 : kind === "run" ? 10 : 11;
   dx = mix(index ? reach : -reach, dx, driveNow);
   if (run && hopHeight > 0) dx = mix(dx, index ? 21 : -24, hopHeight);
+  dx = mix(dx, index ? 16 : -10, trek.slide);
+  dx = mix(dx, index ? 17 : 3, trek.sail);
   const px = hipX + dx,
     absX = x + (px - 60) * u * direction;
-  const lip = (groundAt(absX) - groundY) / u;
+  const lip = handoff ? 0 : clamp((trailY(absX) - groundY) / u, -16, 16);
   const angle =
-    (Math.atan2(groundAt(absX + u * 5 * direction) - groundAt(absX - u * 5 * direction), 10 * u) *
+    (Math.atan2(trailY(absX + u * 5 * direction) - trailY(absX - u * 5 * direction), 10 * u) *
       180) /
     Math.PI;
-  const up = rise * (run ? 20 + 5 * (1 - t) : 7.8) * driveNow;
-  const toe = clamp(angle, -24, 24) + rise * (run ? 71 : 32) * (1.55 - t) * driveNow;
+  const up = rise * (run ? 20 + 5 * (1 - t) : 7.8 + 5 * trek.climb) * driveNow * (1 - trek.slide);
+  const toe =
+    clamp(angle, -24 - 17 * trek.climb, 24 + 14 * trek.slide) +
+    rise * (run ? 71 : 32) * (1.55 - t) * driveNow * (1 - trek.slide);
   let py = 100 + lip - up;
   if (run && hopHeight > 0)
     py = mix(py, index ? 85 - 6 * hopHeight : 84 + 3 * hopHeight, hopHeight);
+  py = mix(py, (index ? 94 : 100) + 2 * wave(time, 0.76), trek.sail);
   return {
     leg,
     px,
     py,
     dx,
-    toe: run ? mix(toe, index ? -20 : 63, hopHeight) : toe,
-    ground: ground && hopHeight < 0.1,
+    toe: run ? mix(toe, index ? -20 : 63, hopHeight) : mix(toe, index ? 2 : 29, trek.sail),
+    ground: (ground || trek.slide > 0.2) && hopHeight < 0.1 && trek.sail < 0.24,
     ph,
     absX,
     tip: Math.max(1, Math.sqrt(Math.max(4, (run ? 38.6 : 34.1) ** 2 - dx ** 2))),
@@ -139,19 +133,15 @@ function legPose(foot, hx, hy, run) {
   tr(leg.shoe, shift(px, py) + " rotate(" + round(toe) + ") scale(" + (run ? 1.12 : 0.94) + ")");
 }
 function onFeet(x, now) {
-  if (kind === "rain") {
-    walkInRain(x, now);
-    return;
-  }
   const run = kind === "run",
     photo = kind === "photo";
   const hx = run ? 54 : photo ? 55 : 59,
     hy = run ? 66 : photo ? 70 : 71;
-  const d = drive,
+  const d = drive * (1 - trek.sail) * (1 - trek.slide),
     swing = Math.cos(fullTurn * footCycle) * d,
     step = Math.sin(footCycle * fullTurn * 2);
   const grade = clamp(
-    (groundAt(x + direction * 14 * u) - groundAt(x - direction * 14 * u)) / (28 * u),
+    (trailY(x + direction * 14 * u) - trailY(x - direction * 14 * u)) / (28 * u),
     -0.49,
     0.49
   );
@@ -171,19 +161,30 @@ function onFeet(x, now) {
   );
   for (const foot of legs)
     if (foot.ground || d < 0.33) height = Math.max(height, foot.py - foot.tip);
-  const duck = lift * 4.6 + unwind * 4 + launch * 6 + impact * 5;
-  height += duck;
+  const lean = handoff && trek.entering && roaming() ? phase(now - trek.diveAt, -0.142, 0) : 0;
+  const duck = lift * 4.6 + unwind * 4 + launch * 6 + impact * 5 + lean * 7;
+  height += duck + 1.8 * trek.climb + 2.4 * trek.slide;
+  height = mix(height, 69, trek.sail);
   const inclination = run ? mix(-14, 2, d) + unwind * 22 : photo ? lift * 4 : 3 * d;
+  const gust = crosswind(now, x);
   const posture =
-    inclination -
+    inclination +
+    lean * 27 -
+    gust * (photo ? 1 : 2.8) -
     grade * 12 * d +
+    (run ? -5 : 7) * trek.climb -
+    13 * trek.sail -
+    7 * trek.slide +
     0.9 * breath +
-    (run ? speedUp * 7 + launch * 10 + impact * 9 - 6 * hopHeight : 0) +
-    (photo ? 1.8 * beat(now - shutter, 0, 0.05, 0.07, 0.22) : 0);
+    (run ? speedUp * 7 + launch * 10 + impact * 9 - 6 * hopHeight : 0);
   if (rig.hair)
     tr(
       rig.hair,
-      rot(4 * d * wave(now, run ? 3.5 : 2) + 12 * speedUp + 15 * hopHeight - 10 * impact, -10, 0)
+      rot(
+        4 * d * wave(now, run ? 3.5 : 2) + 12 * speedUp + 15 * hopHeight - 10 * impact - 11 * gust,
+        -10,
+        0
+      )
     );
   tr(rig.body, shift(0, height - hy) + " " + rot(posture, hx, hy));
   for (const foot of legs) legPose(foot, hx, height, run);
@@ -197,7 +198,7 @@ function onFeet(x, now) {
         beat(now - startTime, 0.2, 0.48, 0.58, 0.91)
       );
     const scan = beat(t, 0.65, 1.36, 2.1, 2.6);
-    const scout = Math.max(scan * 0.97, peekLevel);
+    const scout = Math.max(scan * 0.97, peekLevel) * (1 - trek.climb) * (1 - trek.sail);
     tr(rig.head, rot(gaze * 0.8 - 11 * scout + pull * 6 - 1.6 * step * d - posture * 0.4, 60, 41));
     tr(
       rig.bag,
@@ -208,17 +209,33 @@ function onFeet(x, now) {
     tr(rig.tug, shift(1.7 * pull, -1.7 * pull) + " " + rot(-14 * pull - 2.7 * swing, 46, 49));
     const a = ((-26 * swing + 4 * breath) * Math.PI) / 180;
     const steer = (focusY - 0.2) * 2;
-    const ex =
+    let ex =
       mix(69 + Math.cos(a) * 9 - Math.sin(a) * 14, 88, scout) + 4 * Math.sin(scout * Math.PI);
-    const ey = mix(46 + Math.sin(a) * 9 + Math.cos(a) * 14, 43 + steer, scout);
-    const wx =
+    let ey = mix(46 + Math.sin(a) * 9 + Math.cos(a) * 14, 43 + steer, scout);
+    let wx =
       mix(69 + Math.cos(a) * 6 - Math.sin(a) * 25, 79, scout) + 7 * Math.sin(scout * Math.PI);
-    const wy = mix(46 + Math.sin(a) * 6 + Math.cos(a) * 25, 23 + steer, scout);
+    let wy = mix(46 + Math.sin(a) * 6 + Math.cos(a) * 25, 23 + steer, scout);
+    if (trek.climb > 0 || trek.sail > 0) {
+      const far = climbingArm(x, [69, 46], true, hx, hy, height, posture);
+      ex = mix(mix(ex, far.ex, trek.climb), 84, trek.sail);
+      ey = mix(mix(ey, far.ey, trek.climb), 47, trek.sail);
+      wx = mix(mix(wx, far.wx, trek.climb), 84, trek.sail);
+      wy = mix(mix(wy, far.wy, trek.climb), 29, trek.sail);
+    }
+    travelGrip(x, hx, hy, height, posture);
+    setSVG(b[0], "stroke", trek.climb > 0.38 && nightInk() ? "#468a66" : "#164434");
     setSVG(b[0], "d", "M69 46L" + round(ex) + " " + round(ey) + "L" + round(wx) + " " + round(wy));
     setSVG(
       b[1],
       "d",
-      "M" + round(wx) + " " + round(wy) + "l" + round(-0.5 + 7 * scout) + " " + round(3 - 4 * scout)
+      "M" +
+        round(wx) +
+        " " +
+        round(wy) +
+        "l" +
+        round(-0.5 + 7 * scout) +
+        " " +
+        round(3 - 4 * scout - 5.7 * trek.climb)
     );
     if (scout > 0.3 && rig.body.lastElementChild !== b[1]) {
       rig.body.append(b[0], b[1]);
@@ -226,23 +243,19 @@ function onFeet(x, now) {
       rig.body.prepend(b[0], b[1]);
     }
   } else if (photo) photograph(now);
-  else if (run) runner(now, unwind, posture);
+  else if (run) runner(now, unwind, posture, x, hx, hy, height);
 }
 function photograph(now) {
   const c = rig.camera,
-    b = rig.chest,
-    age = now - shutter;
-  const reading = Math.max(
-    beat(age, 0.24, 0.68, 1.57, 2.11),
-    cam.viewing && cameraOpen() ? cam.position : 0
-  );
-  const kick = beat(age, 0, 0.038, 0.057, 0.167);
+    b = rig.chest;
+  const reading =
+    frozen() || reel ? 0 : beat((now - startTime) % 12, 0.35, 1.03, 1.76, 2.51) * (1 - lift);
   const a = lift;
-  const hand = cam.holding ? 0.86 : kick;
+  const hand = lift * 0.64;
   const breath = wave(now, 0.41);
-  const cx = mix(76 + reading * 4, 80.8, a) - 1.4 * kick + Math.sin(a * Math.PI) * 4;
-  const cy = mix(58 + breath * 0.8 - reading * 6.2, 31.8, a) - 0.85 * kick;
-  const angle = mix(11 + reading * 13, frameAim, a) - kick * 3;
+  const cx = mix(76 + reading * 4, 80.8, a) + Math.sin(a * Math.PI) * 4;
+  const cy = mix(58 + breath * 0.8 - reading * 6.2, 31.8, a);
+  const angle = mix(11 + reading * 13, frameAim, a);
   const rad = (angle * Math.PI) / 180;
   const rotatePoint = (x, y) => [
     cx + x * Math.cos(rad) - y * Math.sin(rad),
@@ -286,12 +299,9 @@ function photograph(now) {
   );
   tr(rig.finger, shift(0.4 * hand, hand * 0.98));
   tr(rig.glint, shift(0.38 * reading, -0.72 * a));
-  tr(
-    rig.head,
-    rot(-17 * a + 0.39 * frameAim * a + 13 * reading + 1.36 * breath + kick * 1.7, 58, 42)
-  );
+  tr(rig.head, rot(-17 * a + 0.39 * frameAim * a + 13 * reading + 1.36 * breath, 58, 42));
 }
-function runner(now, unwind, posture) {
+function runner(now, unwind, posture, x, hx, hy, height) {
   const b = rig.chest,
     checking =
       Math.max(
@@ -328,6 +338,19 @@ function runner(now, unwind, posture) {
       ey = mix(ey, 59, unwind);
       wx = mix(wx, near ? 70 : 79, unwind);
       wy = mix(wy, near ? 69 : 67, unwind);
+    }
+    if (trek.climb > 0) {
+      const grip = climbingArm(x, [sx, sy], !near, hx, hy, height, posture);
+      ex = mix(ex, grip.ex, trek.climb);
+      ey = mix(ey, grip.ey, trek.climb);
+      wx = mix(wx, grip.wx, trek.climb);
+      wy = mix(wy, grip.wy, trek.climb);
+    }
+    if (trek.slide > 0) {
+      ex = mix(ex, near ? 41 : 85, trek.slide);
+      ey = mix(ey, near ? 53 : 43, trek.slide);
+      wx = mix(wx, near ? 25 : 98, trek.slide);
+      wy = mix(wy, near ? 50 : 34, trek.slide);
     }
     return {
       d:

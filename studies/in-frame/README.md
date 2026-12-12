@@ -1,34 +1,45 @@
 # In frame
 
-An offline study for nebela.dev. The published essay and five landscapes share the same type. The characters walk on the contour of the selected photograph.
+An offline sketch of nebela.dev. The essay supplies the letters that form the landscape. The character follows the terrain in each photograph.
 
-From the repository root, run
+Run `node build.mjs` in this folder and open `dist/index.html`. An optional output path builds a single HTML file wherever you choose. The build uses Node.js built-ins. Astro leaves this sketch out of the site.
 
-```sh
-node studies/in-frame/build.mjs
-```
+## Reading
 
-Open `studies/in-frame/dist/index.html` in a browser. The build uses only Node.js built-ins. An optional output path produces a standalone HTML file anywhere you choose. Astro does not include this study in the site.
+Select the headline. The title and first paragraph stay in place as the L1.5 signature changes to L1. The walker on the ridge follows your reading position in the left margin on wide screens and just below the text on smaller screens. Drag along the ridge or focus it and use the arrow keys to move through the essay. Select **Writing** or press **Escape** to return.
 
-## Try it
+**Mark place** saves a passage in this browser. The **Markdown** link saves a copy of the essay.
 
-Choose a character with `1`–`6` or cycle with `j` and `k`. Use `c` for a close-up, `a` for the whole sequence and `Esc` to go back. Sound is opt-in. The sketch respects reduced motion.
+## Photographs
 
-| Character | Gesture on the landscape                                                                                                              |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| Travel    | Hold to look ahead. Release to walk or tap an edge to move to another place.                                                          |
-| Photo     | Open the camera, drag to frame and tap to focus. Hold Shoot to focus and release to capture. Tap your print to review or save a JPEG. |
-| Rain      | Tap to brace. Hold to build a gust or swipe sideways to knock him over. Release to let him recover.                                   |
-| Run       | Tap to jump or hold to pick up speed.                                                                                                 |
-| Code      | Press `i` to type, `Enter` to print your line and `u` to undo it.                                                                     |
-| Rest      | Drag the sun along the ridge. Tap to watch it set or rise.                                                                            |
+Use the arrows or swipe across the stack to change the landscape. The front print opens the original. The place name opens the same photograph printed with words from the essay. These eight pictures form the **On the ridge** album. The other albums are available in Photos.
 
-The camera works with the included photographs. It keeps one capture per place in memory until you reload. The essay’s Revisit control saves a marked passage in the browser.
+The sky, ground, and reading strip all come from the selected photograph. Look closely at the green letters in Nebela to see the ridge. Opening the essay fades the sky and leaves a miniature of the landscape to track your place.
 
-## Editing
+Each view crops its photograph at a single scale. Lightroom Classic’s Select Landscape masks preserve small features such as chimneys, gaps between branches, and the overhang in the ice. The foreground stays fixed while a separate layer adds steam, drifting snow, spray, and reflected light. Pause motion to hold the weather and character still.
 
-- `build.mjs` defines the cast, assembles the two script scopes in order and embeds the assets.
-- `art/` holds the signature, figures and shared wraparound glasses.
-- `script/acts.js` controls the rain and the fall. `script/rest.js` places the sun behind each skyline.
-- `script/print.js` paints the landscape with text. `style/home.css` styles the print stack.
+## Characters
+
+| Key | Character | Gesture on the landscape                                                     |
+| --- | --------- | ---------------------------------------------------------------------------- |
+| 1   | Travel    | Hold to look ahead. Release to walk or tap an edge to move to another place. |
+| 2   | Photo     | Point at a detail. Hold to look through the lens.                            |
+| 3   | Run       | Tap to jump or hold to pick up speed.                                        |
+| 4   | Code      | Press `i` to type, `Enter` to print a line and `u` to undo it.               |
+
+Try **Travel** on the Irish coast. Tap the water to dive, then tap the rock to swim ashore and climb. On a steep descent the canopy opens if there’s space. **Run** can leap, swim, and slide down the ice. **Photo** and **Code** use a skiff on the water.
+
+Cycle with `j` and `k`. Use `c` for a close-up and `a` to play all four. **Intro** or `r` replays E-ink Ridgeline. Sound starts muted. The sketch follows the system preference for reduced motion.
+
+## Source
+
+- `build.mjs` defines the cast, assembles the scripts and embeds the assets.
+- `places.mjs` defines the framing and walking route for each of the seven supplied photographs and the glacier. The stack, intro and reading trail share this order.
+- `art/landscape/` contains the eight refined masks at native resolution. Alpha controls coverage. Gray identifies surfaces such as water, grass and ice.
+- `art/` holds both signatures, four characters and the original essay drawings.
+- `script/land.js` projects the source and handles transitions. `script/print.js` prints the essay through the masks and finds nearby footholds.
+- `script/terrain.js` handles swimming, shore contact, climbing, gliding, and the skiff.
+- `script/skylight.js` samples the light above each ridge and shades the index and signature.
+- `script/scenery.js` anchors the movement to each photograph. `script/photos.js` controls the print stack.
+- `script/arrows.js` follows the title into the essay. `script/pace.js` draws a separate crop for the reading position.
 - `style/layout.css` includes the font notices for Geist, Geist Mono and Newsreader.

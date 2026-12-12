@@ -1,3 +1,4 @@
+import { places } from "./places.mjs";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname, extname, join, resolve } from "node:path";
@@ -15,13 +16,12 @@ const characters = [
     "Hold to look ahead. Tap either edge to travel on.",
     "daypack",
   ],
-  ["photo", "Photo", "One more frame.", "Tap the photographer to open the camera.", "camera"],
   [
-    "rain",
-    "Rain",
-    "Just a bit windy.",
-    "Hold the ridge to blow him over. Swipe to change the wind.",
-    "rain",
+    "photo",
+    "Photo",
+    "Waiting for the light.",
+    "Point to a view. Hold to look through the lens.",
+    "camera",
   ],
   ["run", "Run", "Just to the next hill.", "Tap to jump. Hold to pick up the pace.", "run"],
   [
@@ -30,13 +30,6 @@ const characters = [
     "One line at a time.",
     "Tap the hill or press i to type. Enter prints your line.",
     "code",
-  ],
-  [
-    "rest",
-    "Rest",
-    "I’ll stay a little longer.",
-    "Tap to watch the sunset. Drag the sun along the ridge.",
-    "rest",
   ],
 ];
 const controls = characters
@@ -67,6 +60,7 @@ const cast = Object.fromEntries(
 const scripts = (names) => names.map((name) => read("script/" + name + ".js")).join("\n\n");
 const code = [
   "(()=>{'use strict';",
+  "const places=" + JSON.stringify(places) + ";",
   scripts(["reader", "gallery", "pages", "bookmark", "background", "navigation"]),
   ";(function(){",
   "const roles=" +
@@ -78,26 +72,45 @@ const code = [
     "base",
     "print",
     "land",
+    "skylight",
+    "scenery",
     "rig",
-    "acts",
-    "rest",
+    "terrain",
     "words",
     "foley",
     "motion",
     "photos",
-    "depth",
-    "camera",
+    "pace",
     "story",
     "events",
+    "boot",
+    "replay",
+    "arrows",
   ]),
   "})();})()",
 ].join("\n");
+const byline = read("art/marks/L1-field-notes.svg").replace('role="img"', 'aria-hidden="true"');
 const parts = {
+  byline,
   controls,
-  camera: read("camera.template.html"),
-  signature: read("art/signature.svg"),
-  eyewear: read("art/eyewear.svg"),
-  styles: ["layout", "reading", "home", "camera", "window"]
+  editor: read("editor.template.html"),
+  signature: read("art/signature.svg") + byline,
+  selections: places
+    .map(({ id }) => `<img alt="" id="cut-${id}" src="{{art/landscape/${id}.png}}" />`)
+    .join("\n"),
+  plates: places
+    .map(
+      ({ id, file }) =>
+        '<img alt="" id="p' +
+        id +
+        '" src="{{photos/' +
+        (file === "glacier" ? "" : "selected/") +
+        file +
+        '.jpg}}" />'
+    )
+    .join("\n"),
+  replay: read("replay.template.html"),
+  styles: ["layout", "reading", "home", "window", "boot", "replay", "arrows", "pace", "skylight"]
     .map((name) => read("style/" + name + ".css"))
     .join("\n"),
   script: code,

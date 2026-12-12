@@ -6,7 +6,10 @@ const frame = $("#still"),
 const pad = (n) => String(n).padStart(2, "0");
 let roll = 0,
   index = 10;
-const linkFor = (src) => $("#p" + src).getAttribute("src");
+// Off-page photographs stay inert until their album or the portrait is opened.
+const archive = $("#rolls").content;
+const linkFor = (src) =>
+  (document.getElementById("p" + src) || archive.getElementById("p" + src)).getAttribute("src");
 function film(n, dir = 0) {
   const series = rolls[roll],
     total = series.pics.length;
@@ -62,20 +65,9 @@ function showPhoto(which, pic) {
 }
 function installGallery() {
   rolls.push({
-    title: "Photo archive",
+    title: "On the ridge",
     id: null,
-    pics: [
-      { src: "ireland", alt: "A house in long grass" },
-      { src: "sheep", alt: "A sheep in the Irish hills" },
-      { src: "valley", alt: "Peaks in Switzerland" },
-      { src: "cars", alt: "Red gondolas over a valley" },
-      { src: "rotorua", alt: "Steam over the crater" },
-      { src: "birds", alt: "Birds on a grey lake" },
-      { src: "2992", alt: "A peak between two walls of ice" },
-      { src: "3005", alt: "Spires of ice in cloud" },
-      { src: "2529", alt: "A wooden bench looking over a mountain lake" },
-      { src: "2516", alt: "Mountains across the lake" },
-    ],
+    pics: places.map((p) => ({ src: p.id, alt: p.alt })),
   });
   rolls.forEach((r, k) => select.add(new Option(r.title, String(k))));
   select.onchange = () => series(+select.value);
@@ -120,7 +112,7 @@ function installGallery() {
     const d = e.clientX > r.left + r.width * 0.5 ? 1 : -1;
     film(index + d, d);
   });
-  coast.addEventListener("click", () => showPhoto(0, 10));
+  coast.addEventListener("click", () => showPhoto(rolls.length - 1, 0));
   $("#self").addEventListener("click", () => showPhoto(3, 5));
 }
 

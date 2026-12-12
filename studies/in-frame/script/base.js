@@ -19,8 +19,6 @@ const inkLayer = $("#outside"),
 const bg = inkLayer.getContext("2d"),
   fg = cueLayer.getContext("2d");
 const printButtons = $$(".printPhoto", root),
-  framer = $("#composeShot"),
-  shotcard = $("#shotcard"),
   back = $("#returnMark");
 const fullTurn = 2 * Math.PI,
   mix = (a, b, t) => a + (b - a) * t,
@@ -68,10 +66,9 @@ let targetX = null,
   focusAt = -99,
   focusX = 0.47,
   focusY = 0.47,
-  interest = false,
-  wind = 0;
+  interest = false;
 let lift = 0,
-  shutter = -8,
+  lookUntil = -8,
   cue = -10,
   frameAim = 0;
 let typed = 0,
@@ -103,6 +100,7 @@ const setSVG = (el, attr, val) => {
   if (el) el.setAttribute(attr, val);
 };
 const tr = (el, t) => setSVG(el, "transform", t);
+const xy = (x, y) => round(x) + " " + round(y);
 const shift = (x, y) => "translate(" + round(x) + " " + round(y) + ")";
 const rot = (a, x, y) => "rotate(" + round(a) + " " + x + " " + y + ")";
 const artistMotion = (e, f, m, opts = {}) => {
@@ -112,11 +110,9 @@ const artistMotion = (e, f, m, opts = {}) => {
 const ctrlKeys = $$(".kinds button", root);
 const labels = {
   travel: "Hold to look ahead. Release to walk. Walk to either edge to change places.",
-  photo: "Open the camera",
-  rain: "Hold for a gust or swipe to blow him over.",
+  photo: "Hold to look through the lens. Tap to look in that direction.",
   run: "Tap to jump. Hold to run faster.",
   code: "Write a line on the ridge",
-  rest: "Tap to watch the sunset. Drag or use the arrow keys to move the sun.",
 };
 const setAlpha = (node, n) => {
   node.style.opacity = String(Math.round(n * 1000) / 1000);
@@ -131,7 +127,7 @@ const rectLocal = (el, ref = page) => {
     h: el.offsetHeight || a.height,
   };
 };
-const status = $("#shotStatus"),
+const status = $("#sceneStatus"),
   say = (s) => {
     status.textContent = s;
   };

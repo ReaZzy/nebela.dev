@@ -1,38 +1,43 @@
-<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Maksym on a run in lilac socks and lime shoes" class="figure" viewBox="0 0 120 116" stroke-linecap="round" stroke-linejoin="round" fill="none">
-<g class="back" style="transform-origin:54px 66px">
-<path d="M54 66L39 82L16 69" stroke="#77918b" stroke-width="5" fill="none" />
-<path d="M24 74L16 69" stroke="#C5A1FF" stroke-width="6" fill="none" />
-<g transform="translate(16 69) rotate(116) scale(1.08)">
-<path d="M-3 -5Q0 -2 3 -5L8 -2Q14 -2 13 2Q7 4 -4 3Z" stroke="none" stroke-width="0" fill="#CCF655" />
-<path d="M-4 3Q8 4 13 2" stroke="#F3F0E7" stroke-width="1.5" fill="none" />
-</g>
-</g>
-<g class="front" style="transform-origin:54px 65px">
-<path d="M54 65L78 69L87 93" stroke="#F3F0E7" stroke-width="5.6" fill="none" />
-<path d="M83 84L87 93" stroke="#C5A1FF" stroke-width="6.6" fill="none" />
-<g transform="translate(88 93) rotate(-10) scale(1.16)">
-<path d="M-3 -5Q0 -2 3 -5L8 -2Q14 -2 13 2Q7 4 -4 3Z" stroke="none" stroke-width="0" fill="#CCF655" />
-<path d="M-4 3Q8 4 13 2" stroke="#F3F0E7" stroke-width="1.5" fill="none" />
-</g>
-</g>
-<g class="body" style="transform-origin:54px 66px">
-<path d="M68 43L80 57Q83 56 92 43" stroke="#77918b" stroke-width="4.4" fill="none" />
-<path d="M90 47L93 42" stroke="#F3F0E7" stroke-width="4.3" fill="none" />
-<path d="M46 59L61 59L68 62L65 72L55 70L50 77L39 71Z" stroke="#F3F0E7" stroke-width="1.8" fill="#242c2c" />
-<path d="M49 61Q54 51 56 45L53 42L60 35Q68 34 74 40L80 47L73 53L70 50L63 63Z" stroke="#F3F0E7" stroke-width="2.3" fill="#242c2c" />
-<path d="M64 39L67 44L69 42M67 52l3 -1" stroke="#9ce7a2" stroke-width="1.65" fill="none" />
-<g class="nod" style="transform-origin:70px 38px">
-<g transform="translate(72 24) rotate(9) scale(0.96)">
-<path class="hairTail" d="M-11 -7C-18 -3 -12 7 -23 10L-17 11L-21 15Q-15 17 -10 14L-12 18Q-2 17 2 11Z" stroke="none" stroke-width="0" fill="#AD713D" />
-<path d="M-9 -10Q4 -18 13 -7Q19 3 11 11Q4 17 -7 12Q-15 7 -12 0Z" stroke="#F3F0E7" stroke-width="2.7" fill="#141817" />
-<use class="wraparound" href="#wraps" transform="translate(1.7 .6) rotate(-4 4 0) scale(.98)"/>
-<path d="M-13 12Q-13 7 -15 5L-18 7L-17 -2L-22 -1Q-19 -5 -16 -7L-21 -10Q-16 -9 -12 -14C-8 -18 -3 -17 0 -16C4 -19 13 -16 16 -11L18 -5Q11 -6 7 -10Q4 -6 -3 -4Q-9 -1 -9 6L-7 11Q-14 8 -13 1L-14 9L-17 14Z" stroke="none" stroke-width="0" fill="#e8b772" />
-<path d="M-15 -8Q-4 -18 4 -14M-12 0Q-11 -7 -3 -9M6 -14Q11 -14 15 -9" stroke="#efd09b" stroke-width="2" fill="none" />
-<path d="M-19 11Q-15 9 -15 2M-11 -4Q-8 -9 -1 -11" stroke="#AD713D" stroke-width="1.6" fill="none" />
-</g>
-</g>
-<path d="M57 44L41 40L27 52" stroke="#F3F0E7" stroke-width="4.6" fill="none" />
-<path d="M35 44L39 48" stroke="#9ce7a2" stroke-width="2.8" fill="none" />
-<path d="M28 52L26 51" stroke="#F3F0E7" stroke-width="3.8" fill="none" />
-</g>
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Maksym · Race kit" class="figure" viewBox="0 0 120 116" stroke-linecap="round" stroke-linejoin="round" fill="none">
+  <g class="back">
+    <path d="M54 66L37 79L18 68" stroke="#77918b" stroke-width="5"/>
+    <path d="M27 73L18 68" stroke="#C5A1FF" stroke-width="6.6"/>
+    <g transform="translate(18 68) rotate(118) scale(1.12)">
+      <path d="M-4 -4Q1 -.2 4 -5L8.7 -2.7Q12.4 -3.1 14.2 -.5Q13.4 3.2 6 3.2H-4.1Z" fill="#CCF655"/>
+      <path d="M-4.1 2.7Q10 4 14 .3" stroke="#F3F0E7" stroke-width="1.9"/>
+      <path d="M.3 -2L5 -.7" stroke="#242c2c" stroke-width="1.35"/>
+    </g>
+  </g>
+  <g class="front">
+    <path d="M54 65L76 69L87 94" stroke="#F3F0E7" stroke-width="5.6"/>
+    <path d="M82 84L87 94" stroke="#C5A1FF" stroke-width="7.2"/>
+    <g transform="translate(87 94) rotate(-8) scale(1.12)">
+      <path d="M-4 -4Q1 -.2 4 -5L8.7 -2.7Q12.4 -3.1 14.2 -.5Q13.4 3.2 6 3.2H-4.1Z" fill="#CCF655"/>
+      <path d="M-4.1 2.7Q10 4 14 .3" stroke="#F3F0E7" stroke-width="1.9"/>
+      <path d="M.3 -2L5 -.7" stroke="#242c2c" stroke-width="1.35"/>
+    </g>
+  </g>
+  <g class="body">
+    <path d="M68 43L80 57Q83 56 92 43" stroke="#77918b" stroke-width="4.5"/>
+    <path d="M90 47L93 42" stroke="#F3F0E7" stroke-width="4.4"/>
+    <path d="M46 59L61 59L68 62L65 72L55 70L49 77L39 71Z" fill="#242c2c" stroke="#F3F0E7" stroke-width="1.85"/>
+    <path d="M49 61Q54 51 56 45L53 42L60 35Q68 34 74 40L80 47L73 53L70 50L63 63Z" fill="#242c2c" stroke="#F3F0E7" stroke-width="2.15"/>
+    <path d="M64 39L67 44L69 42M67 52l3 -1" stroke="#a0e9ab" stroke-width="1.7"/>
+    <g class="nod">
+      <g transform="translate(72 24) rotate(9) scale(0.96)">
+        <path class="hairTail" d="M-10 -9Q-14 -7 -16 -2C-18 5 -19 6 -24 7L-19 10L-21 13Q-16 15 -10 12L-11 16Q-2 15 0 9Z" fill="#ab6e38"/>
+        <path d="M-10 -10Q4 -18 13 -7Q18.6 3 11 11Q4 17 -7 12Q-15 6 -12 0Z" fill="#141817" stroke="#F3F0E7" stroke-width="2.7"/>
+        <g class="wraparound" transform="translate(1 .6) rotate(-3 4 0) scale(.96)">
+          <path d="M-8 -3Q2 -5.8 15 -4L17 -3L14.6 3.2L9.1 4L6 .1L3.7 4L-4.5 4.2Z" fill="#183338" stroke="#e7f2eb" stroke-width="1.28"/>
+          <path d="M-3 -2l2.5 3.3M10 -2l1.5 2.1" stroke="#a2e8b5" stroke-width="1.55"/>
+        </g>
+        <path d="M-12 9L-14 4Q-14 8 -19 11L-17 3L-23 4L-16 -3L-22 -4L-16 -9C-10 -16 -7 -17 0 -16Q11 -19 17 -7Q12 -6 7 -11Q4 -7 -3 -5Q-10 -3 -9 6L-7 11Z" fill="#e8b772"/>
+        <path d="M-14 -8Q-5 -16 2 -14M6 -14Q11 -14 15 -9" stroke="#efd09b" stroke-width="1.9"/>
+        <path d="M-12 0Q-10 -6 -4 -8" stroke="#ab6e38" stroke-width="1.6"/>
+      </g>
+    </g>
+    <path d="M57 44L41 40L27 52" stroke="#F3F0E7" stroke-width="4.8"/>
+    <path d="M35 44L39 48" stroke="#a0e9ab" stroke-width="2.9"/>
+    <path d="M28 52L26 51" stroke="#F3F0E7" stroke-width="4.5"/>
+  </g>
 </svg>

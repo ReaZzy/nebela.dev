@@ -1,5 +1,3 @@
-#space #bench,
-#space #backBench,
 #space:has(#paper[data-page="writing"]) #paper,
 #space:has(#paper:not([data-page="writing"])) #draft {
   display: none !important;
@@ -171,34 +169,11 @@
 #draft .arr {
   color: var(--fresh);
 }
-#draft .photoeye {
-  color: var(--text);
-}
 #draft #slope {
   fill: var(--pine);
   font:
     550 3.8px/1 GMono,
     monospace;
-}
-#draft .flash {
-  opacity: 0;
-}
-#draft #lens {
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 110ms;
-}
-#draft.looking #lens {
-  opacity: 1;
-}
-#draft.looking .flash {
-  opacity: 1;
-}
-#draft .birds {
-  animation: birds 6s ease-in-out infinite alternate;
-}
-#draft .lake {
-  animation: ripples 3s ease-in-out infinite alternate;
 }
 #draft .accent path:first-child {
   transform-origin: -4px -26px;
@@ -217,24 +192,6 @@
   }
   to {
     transform: rotate(13deg);
-  }
-}
-@keyframes birds {
-  from {
-    transform: translate(1px, 0);
-  }
-  to {
-    transform: translate(10px, -3px);
-  }
-}
-@keyframes ripples {
-  from {
-    opacity: 0.42;
-    transform: translateX(-1px);
-  }
-  to {
-    opacity: 0.66;
-    transform: translateX(1px);
   }
 }
 #draft time {
@@ -943,7 +900,7 @@
   #draft #shot {
     font-size: 11px;
   }
-  #draft:has(#returnMark:not([hidden])) .leaf > footer > a:first-child {
+  #draft:has(#returnMark:not([hidden])) .leaf > footer > a:first-of-type {
     display: none;
   }
 }
@@ -1003,7 +960,8 @@
   --markH: clamp(34px, 6.45cqw, 56px);
 }
 #draft #scroll {
-  padding: 9px 16px calc(29cqh - 2px);
+  /* Share the vertical gap with the walker on short laptop displays. */
+  padding: 9px 16px calc(29cqh - 2px + clamp(0px, 160px - 19cqh, 4cqh));
   isolation: isolate;
 }
 #draft .leaf {
@@ -1073,17 +1031,6 @@
 #draft .leaf > footer {
   margin-top: clamp(11px, 2.8cqh, 30px);
 }
-#draft .leaf #proceed {
-  position: absolute;
-  opacity: 0;
-  pointer-events: none;
-  color: var(--fresh);
-}
-#draft.open .leaf #proceed {
-  visibility: visible;
-  opacity: 1;
-  pointer-events: auto;
-}
 #draft #scroll .vista {
   position: absolute;
   inset: auto 0 0 0;
@@ -1117,18 +1064,6 @@
   height: 105px;
   pointer-events: none;
 }
-#draft #lens {
-  position: absolute;
-  pointer-events: none;
-  display: block;
-  width: clamp(86px, 16cqw, 135px);
-  height: auto;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  border: 1.25px solid var(--fresh);
-  background: var(--glass);
-  transition: opacity 0.15s;
-}
 #draft #slope {
   animation: appear 0.38s ease-out;
 }
@@ -1139,9 +1074,6 @@
   to {
     clip-path: inset(0);
   }
-}
-#draft .vista .photoeye {
-  color: var(--text);
 }
 #draft .leaf .pair button {
   font-size: 13px;
@@ -1374,71 +1306,12 @@
 #draft .printPhoto canvas[hidden] {
   display: none;
 }
-#draft #cameraHint {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 2px);
-  padding: 0;
-  text-align: right;
-  font:
-    430 11px/1.1 GSans,
-    sans-serif;
-  letter-spacing: -0.02em;
-  color: var(--dull);
-}
-#draft .leaf #proceed {
-  left: 0;
-  top: 50%;
-  transform: translateY(-50%);
-}
 #draft #scroll .vista {
-  cursor: crosshair;
+  cursor: pointer;
   touch-action: pan-y;
 }
 #draft.open #scroll .vista {
   cursor: default;
-}
-#draft #finder {
-  position: absolute;
-  display: none;
-  pointer-events: none;
-  filter: drop-shadow(0 1px 2px #000b);
-  background: rgba(182, 251, 189, 0.065);
-  color: #fffef0;
-}
-#draft.light #finder {
-  color: #1b3526;
-  filter: drop-shadow(0px 1px 1px white);
-}
-#draft.framing #finder {
-  display: block;
-}
-#draft #finder i {
-  position: absolute;
-  display: block;
-  width: 16px;
-  height: 14px;
-  border: solid currentColor;
-  border-width: 2px 0 0 2px;
-}
-#draft #finder i:nth-child(1) {
-  top: 0;
-  left: 0;
-}
-#draft #finder i:nth-child(2) {
-  top: 0;
-  right: 0;
-  transform: rotate(90deg);
-}
-#draft #finder i:nth-child(3) {
-  bottom: 0;
-  right: 0;
-  transform: rotate(180deg);
-}
-#draft #finder i:nth-child(4) {
-  bottom: 0;
-  left: 0;
-  transform: rotate(270deg);
 }
 #draft #vapor {
   pointer-events: none;
@@ -1491,9 +1364,6 @@
   #draft .leaf .mast {
     margin-bottom: 3.9cqh;
   }
-  #draft #cameraHint {
-    font-size: 10px;
-  }
   #draft .leaf > footer > a {
     font-size: 11.5px;
   }
@@ -1529,39 +1399,10 @@
     --cardW: 45px;
   }
 }
-#draft .pair #composeShot {
-  position: absolute;
-  top: calc(100% + 1px);
-  right: 0;
-  font:
-    430 11px/1.1 GSans,
-    sans-serif;
-  letter-spacing: -0.02em;
-  color: var(--dull);
-  display: flex;
-  gap: 4px;
-  align-items: center;
-  padding: 2px 0;
-}
-#draft .pair #composeShot svg {
-  width: 13px;
-  height: 11px;
-}
-#draft .pair #composeShot:hover {
-  color: var(--fresh);
-}
 #draft .pair .printLabel {
   transform: translateY(-5px);
 }
 @container (max-width:550px) {
-  #draft .pair #composeShot {
-    font-size: 10px;
-    gap: 3px;
-  }
-  #draft .pair #composeShot svg {
-    width: 11px;
-    height: 10px;
-  }
   #draft .pair .printLabel {
     min-width: 69px;
     transform: translateY(-5px);
@@ -1584,9 +1425,6 @@
   #draft .pair .printLabel {
     min-width: 60px;
   }
-  #draft .pair #composeShot {
-    font-size: 9px;
-  }
   #draft .leaf > footer > a {
     font-size: 11px;
   }
@@ -1606,11 +1444,6 @@
 }
 #draft .pair .printLabel {
   transform: translateY(-6px);
-}
-#draft .pair #composeShot,
-#draft #cameraHint {
-  font-size: clamp(10px, 1.66cqw, 12px);
-  color: var(--dull);
 }
 #draft #traveler {
   position: absolute;
@@ -1655,10 +1488,6 @@
   stroke: var(--edge);
   stroke-width: 0.7;
 }
-#draft #traveler #snap {
-  stroke: var(--lime);
-  opacity: 0;
-}
 #draft #traveler #stance {
   opacity: 0.55;
 }
@@ -1682,10 +1511,6 @@
   #draft .pair #shot {
     font-size: 14px;
     letter-spacing: -0.035em;
-  }
-  #draft .pair #composeShot,
-  #draft #cameraHint {
-    font-size: 10px;
   }
   #draft .leaf .pair {
     gap: 0;
