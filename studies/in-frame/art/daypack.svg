@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Maksym carrying his daypack" class="figure" viewBox="0 0 120 116" stroke-linecap="round" stroke-linejoin="round" fill="none">
+<g class="back" style="transform-origin:59px 71px">
+<path d="M59 71L48 88L34 97" stroke="#bf8851" stroke-width="6" fill="none" />
+<g transform="translate(33 97) rotate(24) scale(0.91)">
+<path d="M-3 -5Q0 -2 3 -5L8 -2Q14 -2 13 2Q7 4 -4 3Z" stroke="none" stroke-width="0" fill="#77918b" />
+<path d="M-4 3Q8 4 13 2" stroke="#F3F0E7" stroke-width="1.5" fill="none" />
+</g>
+</g>
+<g class="front" style="transform-origin:59px 71px">
+<path d="M59 71L72 84L78 101" stroke="#e9cd9f" stroke-width="6.2" fill="none" />
+<g transform="translate(78 101) rotate(-6) scale(0.93)">
+<path d="M-3 -5Q0 -2 3 -5L8 -2Q14 -2 13 2Q7 4 -4 3Z" stroke="none" stroke-width="0" fill="#F3F0E7" />
+<path d="M-4 3Q8 4 13 2" stroke="#F3F0E7" stroke-width="1.5" fill="none" />
+</g>
+</g>
+<g class="body" style="transform-origin:59px 71px">
+<path d="M69 46L78 60L75 71" stroke="#288259" stroke-width="7" fill="none" />
+<path d="M74 71L74.4 74" stroke="#F3F0E7" stroke-width="3.6" fill="none" />
+<g class="pack" style="transform-origin:47px 40px">
+<path d="M43 40Q35 31 32 43" stroke="#9cafa9" stroke-width="2.4" fill="none" />
+<path d="M48 40C42 37 34 37 31 46L26 62Q25 70 43 70L53 45Z" stroke="#9cafa9" stroke-width="2.45" fill="#263934" />
+<path d="M29 52Q35 55 42 54L39 66M34 55L33 59" stroke="#9cafa9" stroke-width="1.9" fill="none" />
+<path d="M31 49l2 -5" stroke="#9ce7a2" stroke-width="2.4" fill="none" />
+</g>
+<path d="M53 43L61 38L70 41L72 51L70 73Q60 76 44 70L45 49Z" stroke="#9ce7a2" stroke-width="2.3" fill="#288259" />
+<path d="M56 44L63 59L68 43L63 40Z" stroke="#F3F0E7" stroke-width="1.8" fill="#555f5d" />
+<path d="M63 59L63 72" stroke="#9ce7a2" stroke-width="1.7" fill="none" />
+<path d="M49 50Q39 43 41 36Q48 33 60 39L57 47Z" stroke="#288259" stroke-width="2.5" fill="#174933" />
+<g class="nod" style="transform-origin:60px 41px">
+<g transform="translate(62 25) rotate(-4) scale(1.055)">
+<path class="hairTail" d="M-12 -7Q-16 -5 -16 2Q-16 9 -21 11L-16 11L-19 15Q-13 16 -9 13L-10 17Q-5 15 -1 9Z" stroke="none" stroke-width="0" fill="#AD713D" />
+<path d="M-9 -10Q4 -18 13 -7Q19 3 11 11Q4 17 -7 12Q-15 7 -12 0Z" stroke="#F3F0E7" stroke-width="2.7" fill="#141817" />
+<g class="blink" style="transform-origin:10px 1px">
+<path d="M10 0l-.1 2.1" stroke="#F3F0E7" stroke-width="2.7" fill="none" />
+</g>
+<path d="M-10 9L-14 3Q-14 9 -18 11Q-16 4 -18 0L-21 1Q-20 -4 -15 -7L-20 -9C-12 -10 -10 -19 1 -16Q12 -20 17 -6Q11 -6 6 -11Q3 -7 -3 -5C-10 -2 -12 4 -7 12Z" stroke="none" stroke-width="0" fill="#e8b772" />
+<path d="M-14 -8Q-4 -16 2 -14M-12 -1Q-10 -6 -3 -9M6 -14Q11 -14 15 -9" stroke="#efd09b" stroke-width="1.9" fill="none" />
+<path d="M-17 11Q-13 8 -14 4M-11 -5Q-8 -9 -1 -11" stroke="#AD713D" stroke-width="1.55" fill="none" />
+<path d="M4 -13C12 -10 6 -4 5 1" stroke="#efd09b" stroke-width="1.9" fill="none" />
+</g>
+</g>
+<path d="M47 43Q57 47 53 60M69 43Q72 48 70 55" stroke="#141817" stroke-width="4.8" fill="none" />
+<path d="M57 63l-5 5M67 63l2 4" stroke="#174933" stroke-width="2" fill="none" />
+<g class="tug" style="transform-origin:46px 49px">
+<path d="M46 50Q41 55 42 65L55 53" stroke="#9ce7a2" stroke-width="9.3" fill="none" />
+<path d="M46 50Q41 55 42 65L55 53" stroke="#288259" stroke-width="6.4" fill="none" />
+<path d="M48.5 55.8L53 60" stroke="#174933" stroke-width="2.25" fill="none" />
+<path d="M54 54l2 -2" stroke="#F3F0E7" stroke-width="5.6" fill="none" />
+</g>
+<path d="M58 45l2 6" stroke="#9ce7a2" stroke-width="1.6" fill="none" />
+</g>
+</svg>

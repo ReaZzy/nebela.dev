@@ -1,0 +1,101 @@
+<section id="cam" aria-label="Camera" role="region" hidden>
+  <div class="camdesk">
+    <div class="places">
+      <button id="leaveCamera" aria-label="Close camera">
+        <svg
+          viewBox="0 0 24 20"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M21 10Q11 9 3 10m7-7L3 10l7 6" /></svg
+        ><span>Back</span>
+      </button>
+      <div id="camPlace">
+        <button id="camPrev" aria-label="Previous landscape">‹</button><span id="camWhere"></span
+        ><button id="camNext" aria-label="Next landscape">›</button>
+      </div>
+    </div>
+    <div id="shell">
+      <i class="dials"></i><i class="eyecup"><b></b></i>
+      <div class="topPlate">
+        <span class="meterSlits"></span><span class="maker">α <em>7C</em><b>Ⅱ</b></span>
+      </div>
+      <div class="lens">
+        <button
+          id="lcd"
+          aria-label="Viewfinder. Drag to frame, tap to focus. Use arrow keys to pan."
+          aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown"
+          type="button"
+        >
+          <canvas width="972" height="648" id="live"></canvas>
+          <span class="camGuides" aria-hidden="true"></span>
+          <span id="af" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+          <span class="camRead" aria-hidden="true"><b id="afIndicator"></b>AF-S</span>
+          <span id="blackout"></span>
+        </button>
+      </div>
+      <div class="grip">
+        <button
+          id="release"
+          aria-label="Take photo"
+          aria-keyshortcuts="Space"
+          title="Press to focus. Release to take a photo."
+        >
+          <i></i><span>Shoot</span>
+        </button>
+        <div class="ev" role="group" aria-label="Exposure compensation">
+          <span
+            id="evText"
+            role="slider"
+            aria-label="Exposure compensation"
+            tabindex="0"
+            aria-valuemin="-2"
+            aria-valuemax="2"
+            aria-valuenow="0"
+            title="Drag left or right to adjust exposure"
+            >0 EV</span
+          >
+          <div class="evKeys">
+            <button id="darker" aria-label="Darker" title="Less exposure">−</button
+            ><button id="lighter" aria-label="Brighter" title="More exposure">+</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p id="cameraGuide"></p>
+    <div class="reviewBar">
+      <button id="retake">Shoot again</button>
+      <a id="takeFile" download="frame.jpg"
+        ><svg
+          viewBox="0 0 20 20"
+          fill="none"
+          stroke="currentColor"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          stroke-width="1.5"
+        >
+          <path d="M10 2v11m-4-4 4 4 4-4M3 13v4h14v-4" /></svg
+        >Save JPEG</a
+      >
+    </div>
+  </div>
+</section>
+<div id="flyingPrint" aria-hidden="true"><canvas width="960" height="640"></canvas></div>
+<p id="shotStatus" class="sr" role="status" aria-live="polite"></p>
+<div id="suggest" hidden><span></span></div>
+<form id="editor" autocomplete="off" hidden>
+  <label for="phrase">i</label>
+  <input
+    id="phrase"
+    maxlength="86"
+    spellcheck="false"
+    placeholder="Type a line…"
+    aria-label="Type a line for the hills"
+  />
+  <button type="submit" id="writeNow">Print ↵</button
+  ><button type="button" id="dismissEdit" title="Cancel" aria-label="Cancel">×</button>
+</form>
+<button id="undoInk" aria-label="Undo the line printed on the landscape" hidden>↶ Undo</button>

@@ -1,0 +1,32 @@
+html {
+  color-scheme: dark;
+  background: #0f1211;
+  --foreground: #def3dd;
+  --muted-foreground: #a8b2a9;
+  --secondary: #25382b;
+}
+#draft .page {
+  height: calc(100dvh - 44px);
+  border-radius: 0;
+}
+html:has(#draft.light) {
+  color-scheme: light;
+  background: #f1f1ec;
+  --foreground: #183b23;
+  --muted-foreground: #545c55;
+  --secondary: #d8e6d9;
+}
+#space:has(#paper:not([data-page="writing"], [data-page="essay"])) {
+  background: white;
+}
+#paper {
+  color-scheme: light;
+}
+#space {
+  container-type: inline-size;
+}
+@container (max-width:500px) {
+  #draft .page {
+    height: calc(100dvh - 72px);
+  }
+}

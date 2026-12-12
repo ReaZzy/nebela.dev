@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Maksym checking his camera" class="figure" viewBox="0 0 120 116" stroke-linecap="round" stroke-linejoin="round" fill="none">
+<g class="back" style="transform-origin:54px 70px">
+<path d="M54 70L45 84L40 100" stroke="#77918b" stroke-width="4.9" fill="none" />
+<g transform="translate(40 100) rotate(3) scale(0.91)">
+<path d="M-3 -5Q0 -2 3 -5L8 -2Q14 -2 13 2Q7 4 -4 3Z" stroke="none" stroke-width="0" fill="#a4b9b1" />
+<path d="M-4 3Q8 4 13 2" stroke="#F3F0E7" stroke-width="1.5" fill="none" />
+</g>
+</g>
+<g class="front" style="transform-origin:56px 70px">
+<path d="M56 70L69 85L69 101" stroke="#F3F0E7" stroke-width="4.8" fill="none" />
+<g transform="translate(69 101) rotate(-3) scale(0.93)">
+<path d="M-3 -5Q0 -2 3 -5L8 -2Q14 -2 13 2Q7 4 -4 3Z" stroke="none" stroke-width="0" fill="#F3F0E7" />
+<path d="M-4 3Q8 4 13 2" stroke="#F3F0E7" stroke-width="1.5" fill="none" />
+</g>
+</g>
+<g class="body" style="transform-origin:56px 70px">
+<path d="M66 49Q77 69 84 60" stroke="#77918b" stroke-width="4.6" fill="none" />
+<path d="M48 42Q55 39 61 39L71 44L76 54L68 57L66 52L66 72Q55 75 43 70L47 53L43 59L35 53L41 45Z" stroke="#e57969" stroke-width="2.2" fill="#b44b47" />
+<path d="M53 41Q57 48 65 43M38 52l6 4" stroke="#fa9984" stroke-width="1.8" fill="none" />
+<path class="strap" d="M47 43Q56 74 74 60M66 45Q69 62 77 63" stroke="#141817" stroke-width="4" fill="none" />
+<g class="nod" style="transform-origin:58px 42px">
+<g transform="translate(61 26.8) rotate(18) scale(1.075)">
+<path d="M-12 -7Q-16 -5 -16 2Q-16 9 -21 11L-16 11L-19 15Q-13 16 -9 13L-10 17Q-5 15 -1 9Z" stroke="none" stroke-width="0" fill="#AD713D" />
+<path d="M-9 -10Q4 -18 13 -7Q19 3 11 11Q4 17 -7 12Q-15 7 -12 0Z" stroke="#F3F0E7" stroke-width="2.7" fill="#141817" />
+<g class="blink" style="transform-origin:10px 1px">
+<path d="M10 0l-.1 2.1" stroke="#F3F0E7" stroke-width="2.7" fill="none" />
+</g>
+<path d="M-10 9L-14 3Q-14 9 -18 11Q-16 4 -18 0L-21 1Q-20 -4 -15 -7L-20 -9C-12 -10 -10 -19 1 -16Q12 -20 17 -6Q11 -6 6 -11Q3 -7 -3 -5C-10 -2 -12 4 -7 12Z" stroke="none" stroke-width="0" fill="#e8b772" />
+<path d="M-14 -8Q-4 -16 2 -14M-12 -1Q-10 -6 -3 -9M6 -14Q11 -14 15 -9" stroke="#efd09b" stroke-width="1.9" fill="none" />
+<path d="M-17 11Q-13 8 -14 4M-11 -5Q-8 -9 -1 -11" stroke="#AD713D" stroke-width="1.55" fill="none" />
+<path d="M4 -13C12 -10 6 -4 5 1" stroke="#efd09b" stroke-width="1.9" fill="none" />
+<use class="wraparound" href="#wraps" transform="translate(-1 -14.1) rotate(-3) scale(.98)"/>
+</g>
+</g>
+<g class="scope">
+<path d="M40 57L49 68Q60 66 70 59" stroke="#F3F0E7" stroke-width="4.3"/>
+<g transform="translate(78 58) rotate(10)">
+<g stroke="#191d1f" stroke-width=".75" stroke-linejoin="round">
+ <path d="M-12 -4.6Q-12 -7 -10 -7H5L10 -5V5.8L7 7H-10Q-12 7 -12 4Z" fill="#242b2b" stroke="#e0e1d8" stroke-width="1.16"/>
+ <path d="M-12 -4V-6Q-12 -7.3 -10 -7.3H5L10 -5.7V-3.1L6 -3.8Z" fill="#e1e1da" stroke="none"/>
+ <path d="M-10 -8.2H-6M-3 -8.1H.3" stroke="#adb4b2" stroke-width="1.65"/>
+ <rect x="-13.3" y="-6" width="4.2" height="3.5" rx=".7" fill="#191f22" stroke="#caced0" stroke-width=".68"/>
+ <path d="M-7.9 -3L-2.6 -3.9L-1.6 6.4L-8.5 6.5Z" fill="#454d4a"/>
+ <path d="M4 -4.9C2 -3.4 2.4 4.2 4.3 5.2" stroke="#ff9a49" stroke-width="2.1"/>
+ <path d="M6 -5.4 16 -5.15Q19.5 -4.5 19.5 0Q19.5 5.6 16 6.2L6 5.8Q3.4 0 6 -5.4Z" fill="#222828" stroke="#bec6c4" stroke-width="1.12"/>
+ <path d="M9 -4.8Q7 .6 9.2 5.2" stroke="#7d8786" stroke-width="1"/>
+ <ellipse cx="16.2" cy=".35" rx="3.6" ry="5.52" fill="#131b1c" stroke="#e3e1d8" stroke-width="1.1"/>
+ <ellipse cx="16.36" cy=".4" rx="2.15" ry="3.8" fill="#2b5b59"/>
+ <path class="glint" d="M15.8 -1.6l-.3 1.2" stroke="#beedd9" stroke-width="1.24"/>
+ <path d="M1.6 -5.4l1.2 .1" stroke="#181d1c" stroke-width="1"/>
+</g>
+<path class="finger" d="M-9.3 -1.3Q-7.5 -6 -5.7 -5.2L-3.6 -5.2" stroke="#F3F0E7" stroke-width="2.05"/>
+</g>
+<path d="M58 62l2 5" stroke="#9cafa9" stroke-width="3.8"/>
+<path d="M58 62l2 4" stroke="#263934" stroke-width="2.2"/>
+<path d="M67 59L70 60" stroke="#F3F0E7" stroke-width="4.4"/>
+<path d="M80 66Q85 69 90 65" stroke="#9cafa9" stroke-width="3.45"/>
+</g>
+</g>
+</svg>

@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" style="position:absolute">
+  <defs>
+    <linearGradient id="tinted-glass" x1="0" y1="0" x2=".12" y2="1">
+      <stop stop-color="#647782"/>
+      <stop offset=".36" stop-color="#354451"/>
+      <stop offset=".53" stop-color="#483e49"/>
+      <stop offset="1" stop-color="#936570"/>
+    </linearGradient>
+    <g id="wraps" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M-12 -1.7L-6.2 -3.4L-4.9 -2.2L-11 .2Z" fill="#19252d" stroke="#7b94a0" stroke-width=".58"/>
+      <path d="M-7.9 -2.8Q-4 -5 5.7 -5.2Q13.9 -5.4 17.1 -3.1L16.6 .1L13.4 4.1L9 4.4Q8 4.3 7.3 2.8L5.5 -.8Q5.2 -1.4 4.8 -.5L2.3 4Q2 4.6 .8 4.7L-5.7 5L-7.7 .6Z" fill="url(#tinted-glass)" stroke="#b3bfca" stroke-width=".78"/>
+      <path d="M-7.6 -2.3Q-2.3 -4.7 4.7 -4.3L2.8 -3L-2 -2.5L-6.6 -.2ZM6.7 -4.2Q12 -4.5 16.4 -2.8L15.6 -.2L12.1 -1.9Z" fill="#adc4ce" opacity=".8"/>
+      <path d="M-7.9 -3Q-2 -5.3 5.6 -5.6Q13 -6 17.6 -3.5L17.1 -1.6Q12.4 -3.7 7.1 -3.4L8.7 1.6L7.8 2.4L5.3 -1.3L2.8 2.5L2 2L3.8 -3.3Q-2.2 -3.3-7.6 -.9Z" fill="#13202a"/>
+      <path d="M-8 -3.3Q-2 -5.8 5.8 -5.9Q13 -6.2 17.5 -3.8" fill="none" stroke="#95acb4" stroke-width=".81"/>
+      <path d="M-9.6 -2L-7.6 -2.5" stroke="#c9d4d1" stroke-width=".95"/>
+    </g>
+  </defs>
+</svg>

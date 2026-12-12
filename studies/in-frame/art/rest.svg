@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Maksym lying back on his daypack" class="figure" viewBox="0 0 120 116" stroke-linecap="round" stroke-linejoin="round" fill="none">
+<g class="straightLeg">
+<path class="heel-leg" d="M59 96Q79 97 104 98" stroke="#bf8851" stroke-width="6.8"/>
+<g class="heel" transform="translate(104 98) rotate(-73)">
+<path d="M-3 -5Q0 -2 3 -5L8 -2Q14 -2 13 2Q7 4 -4 3Z" fill="#a0b6ab"/>
+<path d="M-4 3Q8 4 13 2" stroke="#F3F0E7" stroke-width="1.6"/>
+<path d="M3 -4l-2 2" stroke="#263934" stroke-width="1.4"/>
+</g>
+</g>
+<path class="bentLeg" d="M60 96L77 73L91 99" stroke="#e9cd9f" stroke-width="7.5"/>
+<path class="crease" d="M59 99L65 86M76 78l4 -2" stroke="#cfa56a" stroke-width="1.7"/>
+<g class="otherShoe" transform="translate(91 99)">
+<path d="M-3 -5Q0 -2 3 -5L8 -2Q14 -2 13 2Q7 4 -4 3Z" fill="#f3f0e7"/>
+<path d="M-4 3Q8 4 13 2M4 -2l-1 1" stroke="#a0b6ab" stroke-width="1.4"/>
+</g>
+<g class="pack">
+ <path d="M10 90Q.5 87 5 95L13 96" stroke="#728b83" stroke-width="2.3"/>
+ <path d="M11 102Q4 99 8 88Q10 80 20 80H40L45 100Q25 103 11 102Z" stroke="#a3b6ad" stroke-width="2.3" fill="#273c35"/>
+ <path d="M9 90Q24 93 37 88M15 92l1 7" stroke="#93aba0" stroke-width="1.9"/>
+ <path d="M10 87l4 -1" stroke="#9ce7a2" stroke-width="2.5"/>
+</g>
+<g class="body">
+ <path d="M44 83L25 90L19 72" stroke="#267750" stroke-width="7"/>
+ <path d="M29 81Q32 73 43 75Q59 79 66 92L62 101L40 100Q33 95 29 81Z" stroke="#9ce7a2" stroke-width="2.3" fill="#288259"/>
+ <path d="M42 77L63 92M51 94l3 4M39 78l10 3" stroke="#a6e8ac" stroke-width="1.6"/>
+ <path d="M28 82Q25 92 37 95L44 86" stroke="#88ca8e" stroke-width="2" fill="#194b36"/>
+ <g class="nod" style="transform-origin:60px 41px">
+<g transform="translate(29 68) rotate(-51) scale(.96)">
+<path d="M-12 -7Q-16 -5 -16 2Q-16 9 -21 11L-16 11L-19 15Q-13 16 -9 13L-10 17Q-5 15 -1 9Z" stroke="none" stroke-width="0" fill="#AD713D" />
+<path d="M-9 -10Q4 -18 13 -7Q19 3 11 11Q4 17 -7 12Q-15 7 -12 0Z" stroke="#F3F0E7" stroke-width="2.7" fill="#141817" />
+<path class="shut" d="M9.3 -.5Q11.4 .3 10.1 2.65" stroke="#F3F0E7" stroke-width="1.45" opacity="0"/>
+<g class="blink" style="transform-origin:10px 1px">
+<path d="M10 0l-.1 2.1" stroke="#F3F0E7" stroke-width="2.7" fill="none" />
+</g>
+<path d="M-10 9L-14 3Q-14 9 -18 11Q-16 4 -18 0L-21 1Q-20 -4 -15 -7L-20 -9C-12 -10 -10 -19 1 -16Q12 -20 17 -6Q11 -6 6 -11Q3 -7 -3 -5C-10 -2 -12 4 -7 12Z" stroke="none" stroke-width="0" fill="#e8b772" />
+<path d="M-14 -8Q-4 -16 2 -14M-12 -1Q-10 -6 -3 -9M6 -14Q11 -14 15 -9" stroke="#efd09b" stroke-width="1.9" fill="none" />
+<path d="M-17 11Q-13 8 -14 4M-11 -5Q-8 -9 -1 -11" stroke="#AD713D" stroke-width="1.55" fill="none" />
+<path d="M4 -13C12 -10 6 -4 5 1" stroke="#efd09b" stroke-width="1.9" fill="none" />
+</g>
+</g>
+ <g class="reach">
+  <path d="M40 85Q50 91 56 89L63 83" stroke="#9ce7a2" stroke-width="9.3"/>
+  <path d="M40 85Q50 91 56 89L63 83" stroke="#288259" stroke-width="6"/>
+  <path d="M63 84l4 -3" stroke="#F3F0E7" stroke-width="4"/>
+  <path d="M66 81l3 -2" stroke="#F3F0E7" stroke-width="2.1"/>
+ </g>
+</g>
+</svg>
