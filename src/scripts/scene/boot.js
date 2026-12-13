@@ -2,7 +2,7 @@ import { draw, clamp, beat, phase, round } from "./math.js";
 import { W, H, vista, vapor, costume, u, direction, nightInk, map, progress } from "./engine.js";
 import { grain } from "./print.js";
 import { inWater, surfaceAt } from "./terrain.js";
-function boot() {
+function boot(reloading) {
   const overlay = draw(W, H).canvas,
     ctx = overlay.getContext("2d"),
     extra = 0;
@@ -65,7 +65,6 @@ function boot() {
     const wet = inWater(progress * W);
     land(age, wet ? 12 : 36);
     if (age < 0.016) return;
-    if (!impressions) impressions = paperPasses();
     if (heel == null || age < 0.138) heel = Math.round(progress * W + direction * u * 9);
     const run = Math.max(heel, W - heel);
     const level = wet ? surfaceAt(heel) : 0;
@@ -73,17 +72,19 @@ function boot() {
     const radius = phase(age, 0.12, 0.411) * run;
     const a = Math.max(0, Math.floor(heel - radius)),
       b = Math.min(W - 1, Math.ceil(heel + radius));
-    const first = phase(age, 0.024, 0.143);
     ctx.save();
-    ctx.imageSmoothingEnabled = false;
-    // The last imprint lingers until the foot hits. The display then
-    // refreshes in short, staggered lines from the point of contact.
-    ctx.globalAlpha = first * 0.61;
-    ctx.drawImage(impressions[0], 0, 0, W, H);
-    ctx.globalAlpha = 1;
+    // Replay the heel strike and staggered reveal on reload, but paint
+    // directly in the final palette without the two e-ink exposures.
+    if (!reloading) {
+      impressions ??= paperPasses();
+      ctx.imageSmoothingEnabled = false;
+      ctx.globalAlpha = phase(age, 0.024, 0.143) * 0.61;
+      ctx.drawImage(impressions[0], 0, 0, W, H);
+      ctx.globalAlpha = 1;
+    }
     const row = Math.max(3, Math.round(H / 42));
-    const levels = [impressions[1], map.print];
-    for (let j = 0; j < 2; j++) {
+    const levels = reloading ? [map.print] : [impressions[1], map.print];
+    for (let j = 0; j < levels.length; j++) {
       ctx.save();
       ctx.beginPath();
       for (let y = 0, i = 0; y < H; y += row, i++) {
@@ -98,7 +99,7 @@ function boot() {
       }
       ctx.clip();
       ctx.clearRect(0, 0, W, H);
-      ctx.imageSmoothingEnabled = !!j;
+      ctx.imageSmoothingEnabled = levels[j] === map.print;
       ctx.drawImage(levels[j], 0, 0, W, H);
       ctx.restore();
     }

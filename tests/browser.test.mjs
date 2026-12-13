@@ -151,6 +151,43 @@ for (const engine of [chromium, webkit]) {
       assert.ok(await page.evaluate(() => window.gaps.every((gap) => Math.abs(gap) < 1)));
     });
 
+    await suite.test("Reload replays the grounded ridge and keeps the footer alive", async (t) => {
+      const page = await visit(browser, t, { reducedMotion: "no-preference" });
+      await page.goto(host + "/");
+      await page.addInitScript(() => {
+        window.ridgeFrames = [];
+        const draw = CanvasRenderingContext2D.prototype.drawImage;
+        CanvasRenderingContext2D.prototype.drawImage = function (source, ...args) {
+          if (this.canvas.classList.contains("opening")) {
+            window.ridgeFrames.push({
+              fullColor:
+                source === document.querySelector(".print canvas") && this.globalAlpha === 1,
+              bottom: this.canvas.getBoundingClientRect().bottom,
+            });
+          }
+          return draw.call(this, source, ...args);
+        };
+      });
+      await page.reload();
+      await page.locator(".land[data-ready]:not([data-boot])").waitFor();
+      const bottom = await page
+        .locator(".land")
+        .evaluate((el) => el.getBoundingClientRect().bottom);
+      const frames = await page.evaluate(() => window.ridgeFrames);
+      assert.ok(frames.length > 1);
+      assert.ok(frames.every((frame) => frame.fullColor && Math.abs(frame.bottom - bottom) < 1));
+      const pose = await page.locator(".actor").evaluate((el) => el.style.transform);
+      await page.waitForFunction(
+        (initial) => document.querySelector(".actor").style.transform !== initial,
+        pose
+      );
+      const sky = await page.locator(".outside").evaluate((canvas) => canvas.toDataURL());
+      await page.waitForFunction(
+        (initial) => document.querySelector(".outside").toDataURL() !== initial,
+        sky
+      );
+    });
+
     await suite.test("Reload keeps first-paint geometry while modules are delayed", async (t) => {
       const paths = [
         "/",
@@ -214,7 +251,6 @@ for (const engine of [chromium, webkit]) {
             );
             assert.deepEqual(await page.evaluate(measure), initial, width + "px " + path);
             assert.deepEqual(await page.evaluate(() => window.entries), [], path);
-            assert.equal(await page.locator(".land[data-boot]").count(), 0, path);
           }
           /* oxlint-enable no-await-in-loop */
           await page.goto(host + post);

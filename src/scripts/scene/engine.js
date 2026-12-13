@@ -1068,12 +1068,8 @@ async function mount(index, pic, travel, callback, current) {
   }
   if (changed) rebuildRidge(before, travel ? "walk" : "place", dir);
   root.dataset.ready = "true";
-  if (
-    first &&
-    motionOK() &&
-    !document.documentElement.matches("[data-navigation], [data-reload]")
-  ) {
-    opening = boot();
+  if (first && motionOK() && !document.documentElement.hasAttribute("data-navigation")) {
+    opening = boot(document.documentElement.hasAttribute("data-reload"));
     began = time;
     root.dataset.boot = "step";
     opening.refresh(0);
