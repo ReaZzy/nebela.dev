@@ -1031,6 +1031,39 @@ for (const engine of [chromium, webkit]) {
       }
     );
 
+    await suite.test("Photo labels and actions stay anchored throughout the fade", async (t) => {
+      const page = await visit(browser, t, { width: 320, reducedMotion: "no-preference" });
+      await page.goto(host + "/photos/on-the-ridge/");
+      await page.locator(".photo-index a[aria-current]").waitFor();
+      await settleType(page);
+      const positions = await page.evaluate(async () => {
+        const sample = () => {
+          const caption = document.querySelector(".album figure:not([hidden]) figcaption");
+          return ["strong", "p", ".save"].flatMap((selector) => {
+            const { x, y, width } = caption.querySelector(selector).getBoundingClientRect();
+            return [x, y, width];
+          });
+        };
+        // The next photo has no Instagram link. Check the transition itself
+        // as well as the positions before and after the image decodes.
+        const frames = new Set([JSON.stringify(sample())]);
+        document.querySelector(".pager a:last-child").click();
+        const deadline = performance.now() + 5000;
+        do {
+          // Sample consecutive animation frames in order.
+          // oxlint-disable-next-line no-await-in-loop
+          await new Promise(requestAnimationFrame);
+          frames.add(JSON.stringify(sample()));
+          if (performance.now() > deadline) throw new Error("Photo did not settle");
+        } while (
+          document.querySelector("#saxer").hidden ||
+          document.querySelector("[data-outgoing]")
+        );
+        return [...frames];
+      });
+      assert.equal(positions.length, 1, JSON.stringify(positions));
+    });
+
     await suite.test(
       "Portrait and landscape frames keep gallery navigation in place",
       async (t) => {
