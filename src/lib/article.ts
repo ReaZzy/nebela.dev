@@ -68,21 +68,17 @@ function notes(el: Element) {
   if ("dataFootnoteBackref" in props) props.role = "doc-backlink";
 }
 
-function captionedImage(block: Element) {
+function standaloneImage(block: Element) {
   const [img] = block.children;
-  if (
-    block.children.length !== 1 ||
-    img?.type !== "element" ||
-    img.tagName !== "img" ||
-    !img.properties.title
-  )
-    return;
+  if (block.children.length !== 1 || img?.type !== "element" || img.tagName !== "img") return;
   const src = String(img.properties.src);
-  const [caption, comment] = String(img.properties.title).split("*");
+  const [caption, comment] = String(img.properties.title ?? "").split("*");
   delete img.properties.title;
   const figure = h("figure", { className: src.endsWith(".svg") ? "graph" : "sketch" }, [
     img,
-    h("figcaption", h("p", comment ? [caption, h("em", comment)] : caption)),
+    ...(caption || comment
+      ? [h("figcaption", h("p", comment ? [caption, h("em", comment)] : caption))]
+      : []),
   ]);
   Object.assign(block, figure);
 }
@@ -132,9 +128,6 @@ function enhance(root: Root, chart: string | undefined) {
       const src = String(image.properties.src);
       if (chart && src === "/writing/visibility.svg") {
         const svg = fromHtml(chart.trim(), { fragment: true }).children[0] as Element;
-        svg.properties = { ...svg.properties, ariaHidden: "true", focusable: "false" };
-        delete svg.properties.ariaLabel;
-        delete svg.properties.role;
         el.children[0] = svg;
       } else {
         image.properties.loading = "lazy";
@@ -167,7 +160,7 @@ async function compilePost(post: BlogPost) {
   const artwork: Promise<void>[] = [];
   visit(root, "element", (el) => {
     const p = el.properties;
-    if (el.tagName === "p") captionedImage(el);
+    if (el.tagName === "p") standaloneImage(el);
     if (el.tagName === "img") {
       const src = String(p.src);
       images.push(absolute(src));
