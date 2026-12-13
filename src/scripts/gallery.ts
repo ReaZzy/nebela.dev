@@ -1,4 +1,54 @@
-export {};
+import { attachZoom } from "./zoom";
+const lightbox = document.querySelector<HTMLDialogElement>("#lightbox")!;
+if (typeof lightbox.showModal === "function") attachZoom(lightbox, ".album .enlarge");
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+let pending: HTMLElement | undefined;
+
+function crossfade(from: number, to: number) {
+  const image = shots[to].querySelector("img")!;
+  if (!pending) {
+    const old = shots[from].querySelector("img")!;
+    const rect = old.getBoundingClientRect();
+    const album = shots[from].parentElement!;
+    const box = album.getBoundingClientRect();
+    pending = old.cloneNode() as HTMLImageElement;
+    pending.setAttribute("aria-hidden", "true");
+    Object.assign(pending.style, {
+      position: "absolute",
+      pointerEvents: "none",
+      top: rect.top - box.top + "px",
+      left: rect.left - box.left + "px",
+      width: rect.width + "px",
+      height: rect.height + "px",
+    });
+    album.append(pending);
+  }
+  const ghost = pending;
+  image.style.opacity = "0";
+  const direction = to > from ? 1 : -1;
+  const reveal = () => {
+    image.style.opacity = "";
+    if (current !== to || pending !== ghost) return;
+    pending = undefined;
+    const fade = ghost.animate([{ opacity: 1 }, { opacity: 0 }], 135);
+    fade.onfinish = () => ghost.remove();
+    image.animate(
+      [
+        { opacity: 0, translate: direction * 9 + "px 0" },
+        { opacity: 1, translate: "0 0" },
+      ],
+      { duration: 175, easing: "ease-out" }
+    );
+  };
+  image.decode().then(reveal, reveal);
+  count.animate(
+    [
+      { opacity: 0.42, translate: "0 3px" },
+      { opacity: 1, translate: "0 0" },
+    ],
+    125
+  );
+}
 
 // All frames and their fragment links are present before this single-frame enhancement.
 const shots = [...document.querySelectorAll<HTMLElement>(".album figure")];
@@ -16,10 +66,12 @@ function show(scroll = false) {
   if (current >= 0 && location.hash && selected < 0) return;
   const index = Math.max(0, selected);
   if (current !== index) {
-    current = index;
+    const from = current;
     // A hidden lazy image can have no request yet. Start the selected frame
     // immediately so its intrinsic dimensions and pixels are ready together.
     shots[index].querySelector("img")!.loading = "eager";
+    if (from >= 0 && !reduced.matches) crossfade(from, index);
+    current = index;
     shots.forEach((shot, i) => {
       shot.hidden = i !== index;
       if (i === index) links[i].setAttribute("aria-current", "location");
@@ -45,6 +97,7 @@ for (const link of [...links, previous, next]) {
 }
 document.addEventListener("keydown", (event) => {
   if (
+    lightbox.open ||
     event.defaultPrevented ||
     event.metaKey ||
     event.ctrlKey ||

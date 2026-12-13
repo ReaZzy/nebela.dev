@@ -1,3 +1,4 @@
+import { attachZoom } from "./zoom";
 import trail from "@/content/reading-trail.json";
 
 const bar = document.querySelector<HTMLElement>(".way")!;
@@ -137,31 +138,18 @@ function enhance() {
     });
   }
   const picture = document.querySelector<HTMLDialogElement>("#picture")!;
-  const region = picture.querySelector("div")!;
-  for (const a of document.querySelectorAll<HTMLAnchorElement>(".prose .sketch a")) {
-    a.addEventListener("click", (event) => {
-      if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
-      event.preventDefault();
-      const drawing = a.querySelector("img")!.cloneNode() as HTMLImageElement;
-      drawing.loading = "eager";
-      region.replaceChildren(drawing);
-      picture.showModal();
-      region.scrollTo(0, 0);
-    });
-  }
-  for (const modal of [dialog, picture]) {
-    modal.addEventListener("click", (event) => {
-      if (event.target !== modal) return;
-      const rect = modal.getBoundingClientRect();
-      if (
-        event.clientX < rect.left ||
-        event.clientX > rect.right ||
-        event.clientY < rect.top ||
-        event.clientY > rect.bottom
-      )
-        modal.close();
-    });
-  }
+  attachZoom(picture, ".prose .sketch a");
+  dialog.addEventListener("click", (event) => {
+    if (event.target !== dialog) return;
+    const rect = dialog.getBoundingClientRect();
+    if (
+      event.clientX < rect.left ||
+      event.clientX > rect.right ||
+      event.clientY < rect.top ||
+      event.clientY > rect.bottom
+    )
+      dialog.close();
+  });
   resize();
   if (compact && location.hash === "#contents") trigger.click();
   new ResizeObserver(resize).observe(bar);

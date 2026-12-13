@@ -6,6 +6,8 @@ export function bindFigure(figure: SVGElement) {
   return {
     legs: figure.querySelectorAll(".back,.front"),
     body: figure.querySelector(".body"),
+    arm: figure.querySelector(".tug"),
+    finger: figure.querySelector(".finger"),
     nod: figure.querySelector(".nod"),
     blink: figure.querySelector(".blink"),
     typeleft: figure.querySelector(".typeleft"),
@@ -24,6 +26,7 @@ export function poseLegs(
   stride: number,
   size: number,
   run: boolean,
+  incline: number,
   groundAtOffset: (offset: number) => number
 ) {
   const hipX = run ? 54 : 59;
@@ -57,7 +60,11 @@ export function poseLegs(
       `translate(${footX} ${footY}) rotate(${rise * speed * (run ? 47 : 14)}) scale(${run ? 1.12 : 0.94})`
     );
   });
-  const lean = (run ? 4 : 2) * Math.cos(stride * Math.PI * 2) * speed;
+  transform(
+    figure.arm,
+    "rotate(" + (incline * -25 + Math.sin(stride * Math.PI * 2) * speed * 7) + " 46 50)"
+  );
+  const lean = incline * 13 + (run ? 4 : 2) * Math.cos(stride * Math.PI * 2) * speed;
   transform(figure.body, `translate(0 ${-bounce}) rotate(${lean} ${hipX} ${hipY})`);
 }
 
@@ -71,6 +78,7 @@ export function animateFigure(figure: Figure, time: number) {
     transform(figure.typeright, `rotate(${Math.sin(time * 18 + 2) * 3} 52 55)`);
   } else if (figure.scope) {
     const lift = clamp((Math.sin(time * 1.4 - 1) - 0.2) * 1.6, 0, 1);
+    transform(figure.finger, "translate(0 " + (lift > 0.98 && time % 4.5 < 1.9 ? 1 : 0) + ")");
     transform(figure.scope, `rotate(${-lift * 39} 41 56)`);
     transform(nod, `rotate(${lift * 9} 60 41)`);
   }

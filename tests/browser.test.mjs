@@ -11,12 +11,12 @@ const host = "https://nebela.dev";
 const post = "/blog/fe-sdet-fe-here-is-why/";
 const axe = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 
-async function visit(browser, t, { width = 390, script = true } = {}) {
+async function visit(browser, t, { width = 390, script = true, reducedMotion = "reduce" } = {}) {
   const page = await browser.newPage({
     viewport: { width, height: width < 360 ? 568 : 844 },
     javaScriptEnabled: script,
     colorScheme: width < 800 ? "dark" : "light",
-    reducedMotion: "reduce",
+    reducedMotion,
   });
   const errors = [];
   page.setDefaultTimeout(7500);
@@ -42,6 +42,67 @@ for (const engine of [chromium, webkit]) {
   test(engine.name(), async (suite) => {
     const browser = await engine.launch();
     suite.after(() => browser.close());
+
+    await suite.test(
+      "N5 motion plays on arrival, scene changes and photo navigation",
+      async (t) => {
+        const page = await visit(browser, t, { width: 1200, reducedMotion: "no-preference" });
+        await page.addInitScript(() => {
+          window.pageAnimations = [];
+          window.addEventListener("pagereveal", (event) => {
+            event.viewTransition?.ready.then(() => {
+              window.pageAnimations = document
+                .getAnimations()
+                .map((animation) => animation.animationName);
+            });
+          });
+          window.ridges = 0;
+          const observer = new MutationObserver((records) => {
+            for (const change of records) {
+              if (
+                change.target.matches(".ridge polyline") &&
+                change.target.parentNode.getAnimations().length
+              )
+                window.ridges++;
+            }
+          });
+          observer.observe(document, {
+            subtree: true,
+            attributes: true,
+            attributeFilter: ["points"],
+          });
+        });
+        await page.goto(host + "/");
+        await page.waitForFunction(() => window.ridges > 0);
+        await page.locator(".land[data-running=true]").waitFor();
+        const initial = await page.locator(".actor").evaluate((el) => el.style.transform);
+        await page.waitForFunction(
+          (before) => document.querySelector(".actor").style.transform !== before,
+          initial
+        );
+        await page.locator("[data-place=steam]").click();
+        await page.waitForFunction(() => window.ridges > 1);
+        const running = () =>
+          page.locator(".weather").evaluate((el) => el.getAnimations()[0].playState);
+        assert.equal(await running(), "running");
+        await page.locator(".motion").click();
+        assert.equal(await running(), "paused");
+        await page.locator(".motion").click();
+        await page.locator("#view").click();
+        await page.locator("#steam:not([hidden])").waitFor();
+        await page.waitForFunction(() => window.pageAnimations.includes("arrive"));
+        await page.locator("#steam .enlarge").click();
+        await page.locator("#lightbox[open] img").waitFor();
+        await page.keyboard.press("Escape");
+        await page.locator("#steam .enlarge:focus").waitFor();
+        await page.keyboard.press("ArrowRight");
+        await page.waitForFunction(
+          () =>
+            document.querySelector(".album figure:not([hidden])").id !== "steam" &&
+            !document.querySelector(".album > img")
+        );
+      }
+    );
 
     await suite.test("All four characters animate and respond to the motion control", async (t) => {
       const page = await visit(browser, t);

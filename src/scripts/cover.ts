@@ -9,6 +9,7 @@ const small = matchMedia("(max-width:48rem)");
 let selected = 0;
 
 function select(index: number, focus = false) {
+  const changed = index !== selected;
   selected = (index + frames.length) % frames.length;
   const frame = frames[selected];
   const id = frame.dataset.place as Scene;
@@ -16,6 +17,14 @@ function select(index: number, focus = false) {
   history.replaceState({ ...history.state, scene: id }, "");
   view.href = frame.href;
   label.textContent = "View " + frame.dataset.label;
+  if (changed && !matchMedia("(prefers-reduced-motion: reduce)").matches)
+    label.animate(
+      [
+        { opacity: 0, transform: "translateY(4px)" },
+        { opacity: 1, transform: "none" },
+      ],
+      165
+    );
   frames.forEach((f, i) => {
     f.tabIndex = i === selected ? 0 : -1;
     f.setAttribute("aria-pressed", String(i === selected));
@@ -35,6 +44,7 @@ frames.forEach((frame, i) => {
   frame.setAttribute("role", "button");
   frame.addEventListener("click", (event) => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    if (i === selected) return;
     event.preventDefault();
     select(i, true);
   });
@@ -49,6 +59,11 @@ frames.forEach((frame, i) => {
       End: frames.length - 1,
       " ": i,
     };
+    if (event.key === " " && i === selected) {
+      event.preventDefault();
+      frame.click();
+      return;
+    }
     if (Object.hasOwn(offsets, event.key)) {
       event.preventDefault();
       select(offsets[event.key], true);

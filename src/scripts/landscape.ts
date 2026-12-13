@@ -1,9 +1,19 @@
+import { createExposure } from "./develop";
 import { bindFigure, poseLegs, animateFigure, clamp } from "./figure";
 import { sceneStyle } from "@/utils/scene";
 import { terrain, type Scene } from "@/content/terrain";
 
 const land = document.querySelector<HTMLElement>(".land")!;
 const plate = land.querySelector<HTMLElement>(".plate")!;
+const exposure = createExposure(plate);
+let initialized = false;
+let destination: number | undefined;
+let jump = 0;
+let depth = 0;
+const canopy = plate.querySelector<SVGElement>(".canopy")!;
+let glide = 0,
+  landing = 0,
+  lastFlight = -16;
 const actor = land.querySelector<HTMLButtonElement>(".actor")!;
 const motion = land.querySelector<HTMLButtonElement>(".motion")!;
 const smoke = land.querySelector<HTMLElement>(".smoke")!;
@@ -70,54 +80,113 @@ function measure() {
 }
 
 export function setScene(id: Scene) {
+  const nextPath = terrain[id][small.matches ? "phone" : "wide"];
+  if (initialized && nextPath === path) return;
+  if (initialized && !paused) exposure.freeze();
+  initialized = true;
   scene = id;
   land.dataset.art = id;
   for (const [key, value] of Object.entries(sceneStyle(id))) {
     land.style.setProperty(key, value);
   }
-  path = terrain[id][small.matches ? "phone" : "wide"];
+  path = nextPath;
+  destination = undefined;
+  glide = landing = 0;
+  jump = 0;
+  depth = path.stops[0] < path.wet ? 1 : 0;
   x = path.stops[0];
   stop = 0;
   stride = 0;
-  rest = 1.4;
+  rest = 0.6;
   facing = 1;
   measure();
+  if (!paused) {
+    void exposure.reveal(path.ground);
+    appear();
+  }
+}
+
+function appear() {
+  actor.animate(
+    [
+      { opacity: 0, scale: 0.82 },
+      { opacity: 1, scale: 1.04, offset: 0.7 },
+      { opacity: 1, scale: 1 },
+    ],
+    { duration: 270, easing: "ease-out" }
+  );
 }
 
 function draw(delta: number) {
   if (!width || !height) return;
   const standing = character === 0 || character === 2;
   const hold = actor.matches(":focus-visible,:hover");
-  let speed = 0;
-  if (standing && !hold && !paused) {
+  let speed = 0,
+    incline = 0;
+  if (standing && (!hold || destination !== undefined) && !paused) {
     rest -= delta;
     if (rest <= 0) {
-      const target = path.stops[(stop + 1) % path.stops.length];
+      const target = destination ?? path.stops[(stop + 1) % path.stops.length];
       const distance = target - x;
       facing = distance >= 0 ? 1 : -1;
       const run = character === 2;
       const step = run ? 92 : 58;
       const pace = (((step * size) / 120) * (run ? 1.34 : 0.86) * 1000) / width;
       speed = Math.min(1, 0.26 + Math.abs(distance) / 35, 0.2 - rest * 3);
+      const ahead = ground(x + (facing * size * 280) / width);
+      const slope = (ahead - ground(x)) / size;
+      incline = clamp(-slope * 3, 0, 1);
+      // A sustained drop needs enough headroom to open the wing and land.
+      const reach = Math.min(Math.abs(distance), (size * 950) / width);
+      const end = x + facing * reach;
+      if (
+        character === 0 &&
+        !landing &&
+        !jump &&
+        time - lastFlight > 16 &&
+        ["saxer", "evening", "glacier", "cliff"].includes(scene) &&
+        slope > 0.085 &&
+        reach * width > 450 * size &&
+        ground(x) > clearance + size * 0.72 &&
+        ground(end) - ground(x) > size * 0.48
+      ) {
+        landing = end;
+        lastFlight = time;
+      }
+      if (landing && (landing - x) * facing < 10) landing = 0;
+      speed *= (1 + glide * 0.8) / (1 + Math.abs(slope) * 2);
+      if (run && slope > 0.24 && !jump && x >= path.wet) jump = 1;
       const move = Math.min(Math.abs(distance), delta * pace * speed);
       stride = (stride + (move * width) / 1000 / ((step * size) / 120)) % 1;
       x += move * facing;
       if (move >= Math.abs(distance)) {
         rest = run ? 1.45 : 3.2;
-        stop = (stop + 1) % path.stops.length;
+        if (destination !== undefined) destination = undefined;
+        else stop = (stop + 1) % path.stops.length;
       }
     }
   }
-  const wet = standing && x < path.wet;
+  const wet = x < path.wet;
+  depth += (Number(wet) - depth) * Math.min(1, delta * 9);
+  jump = Math.max(0, jump - delta * 1.85);
+  const lift = 4 * jump * (1 - jump);
+  const bob = Math.sin(time * 3.8) * 0.026;
+  if (!speed || character !== 0 || wet || jump) landing = 0;
+  glide += (Number(!!landing) - glide) * Math.min(1, delta * 8);
+  if (glide < 0.01) glide = 0;
+  canopy.style.opacity = String(glide);
+  if (glide)
+    canopy.style.transform = "scale(" + glide + ") rotate(" + Math.sin(time * 3) * 3 + "deg)";
+  const offset = size * (depth * (0.51 + bob) - lift * 0.39 - glide * 0.23);
   const y = ground(x);
   const figure = figures[desk ? 0 : character];
   const left = clamp((x * width) / 1000, size / 2 + width * 0.01, width * 0.99 - size / 2);
-  actor.style.transform = `translate(${left}px, ${y + (wet ? size * 0.51 : 0)}px)`;
+  actor.style.transform = `translate(${left}px, ${y + offset}px)`;
   actor.style.setProperty("--facing", String(facing));
-  actor.classList.toggle("swimming", wet);
+  actor.classList.toggle("swimming", depth > 0.43 && lift < 0.36);
   if (standing)
-    poseLegs(figure, speed, y, stride, size, character === 2, (offset) =>
-      ground(x + (offset * facing * 1000) / width)
+    poseLegs(figure, speed * (1 - glide), y, stride, size, character === 2, incline, (dx) =>
+      ground(x + (dx * facing * 1000) / width)
     );
   animateFigure(figure, time);
   if (!smoke.hidden) {
@@ -142,6 +211,11 @@ function tick(now: number) {
 }
 function sync() {
   const moving = !paused && visible && !document.hidden;
+  land.dataset.running = String(moving);
+  if (paused) {
+    exposure.clear();
+    actor.getAnimations().forEach((animation) => animation.cancel());
+  }
   land.dataset.paused = String(paused);
   motion.title = paused ? "Play motion" : "Pause motion";
   motion.setAttribute("aria-label", motion.title);
@@ -158,17 +232,46 @@ function updateCharacter() {
 }
 if (!desk) {
   actor.disabled = false;
+  actor.setAttribute("aria-keyshortcuts", "ArrowLeft ArrowRight");
   actor.removeAttribute("aria-hidden");
   actor.addEventListener("click", () => {
     character = (character + 1) % characters.length;
     rest = 0.85;
     updateCharacter();
+    if (!paused) appear();
+  });
+  function travel(position: number) {
+    if (paused) return;
+    if (character === 1 || character === 3) {
+      character = 0;
+      updateCharacter();
+    }
+    destination = clamp(position, 45, 955);
+    rest = 0;
+    jump = 1;
+  }
+  plate.addEventListener("click", (event) => {
+    if (!actor.contains(event.target as Node))
+      travel(((event.clientX - plate.getBoundingClientRect().left) * 1000) / width);
+  });
+  actor.addEventListener("keydown", (event) => {
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      event.preventDefault();
+      travel(x + (event.key === "ArrowLeft" ? -110 : 110));
+    }
   });
   updateCharacter();
 }
-try {
-  paused = reduce.matches || localStorage.getItem("motion") === "paused";
-} catch {}
+function readMotion() {
+  paused = reduce.matches;
+  try {
+    paused ||= localStorage.getItem("motion") === "paused";
+  } catch {
+    /* Storage is optional. */
+  }
+  sync();
+}
+readMotion();
 motion.hidden = false;
 motion.addEventListener("click", () => {
   paused = !paused;
@@ -178,9 +281,9 @@ motion.addEventListener("click", () => {
   sync();
 });
 small.addEventListener("change", () => setScene(scene));
-reduce.addEventListener("change", () => {
-  paused = reduce.matches;
-  sync();
+reduce.addEventListener("change", readMotion);
+window.addEventListener("pageshow", (event) => {
+  if (event.persisted) readMotion();
 });
 document.addEventListener("visibilitychange", sync);
 new IntersectionObserver(([entry]) => {
