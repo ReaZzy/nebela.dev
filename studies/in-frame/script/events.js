@@ -487,6 +487,7 @@ function syncPage() {
   if (editing) cancelTyping(false);
   vista.tabIndex = isUp() ? 0 : -1;
   lane.hidden = !readingNow();
+  if (lane.hidden) leaveTrail();
   sign.setAttribute(
     "aria-label",
     readingNow() ? "Maksym Nebela · back to writing" : "Maksym Nebela · next character"

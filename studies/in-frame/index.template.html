@@ -154,15 +154,22 @@
           <div id="paceLane" hidden>
             <canvas aria-hidden="true"></canvas>
             <span id="paceWalker" aria-hidden="true"></span>
-            <output aria-hidden="true">0%</output>
-            <input
-              id="readPosition"
-              type="range"
-              min="0"
-              max="1000"
-              value="0"
-              aria-label="Reading position"
-            />
+            <div class="trailStops" aria-hidden="true"></div>
+            <div class="trailHint" aria-hidden="true">
+              <span></span><output>0%</output>
+            </div>
+            <button type="button" id="readPosition" aria-label="Show chapters" aria-controls="chapterMap" aria-expanded="false" aria-describedby="trailHelp"></button>
+            <span id="trailHelp" class="hiddenText">Tap for chapters. Drag along the trail to preview a section and release to jump. Use the left and right arrows to move between chapters.</span>
+            <nav id="chapterMap" aria-label="Chapters" hidden>
+              <header><span>Chapters</span><span class="where"></span><button aria-label="Close chapters" type="button"><svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14"><path d="M3 3l10 10M13 3 3 13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button></header>
+              <div class="itinerary">
+                <ol></ol>
+                <div class="margin">
+                  <span class="thread" aria-hidden="true"><b></b></span>
+                  <input aria-label="Reading position" aria-orientation="vertical" type="range" min="0" max="1000" step="1" value="0">
+                </div>
+              </div>
+            </nav>
           </div>
 
           <div id="scroll" tabindex="0" role="region" aria-label="Essay text">
@@ -1299,6 +1306,7 @@
                     anything.<br />Thank you for reading!
                   </p>
 
+                  <div id="signOff" aria-hidden="true">{{byline}}</div>
                   <footer class="sub">
                     <a
                       href="https://nebela.dev/blog/fe-sdet-fe-here-is-why/"

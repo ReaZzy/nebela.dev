@@ -110,16 +110,17 @@ function measurePace() {
       }
     }
   }
+  measureStops();
   matchPace();
 }
 function matchPace() {
   paceFrame = 0;
   if (!readingNow() || !paceGround || lane.hidden) return;
-  const ratio = clamp(reader.scrollTop / Math.max(1, reader.scrollHeight - reader.clientHeight));
+  const ratio = scrub?.preview ?? trailFraction();
   const amount = Math.round(100 * ratio),
     width = walker.offsetWidth;
   const inset = width * 0.51;
-  const x = inset + ratio * Math.max(1, paceWidth - 2 * inset);
+  const x = trailX(ratio);
   const step = motionOK() ? Math.sin((x - inset) * 0.48) : 0;
   const ix = Math.floor(x - 0.5);
   const ground = mix(paceGround[ix], paceGround[Math.min(ix + 1, paceWidth - 1)], fract(x - 0.5));
@@ -148,34 +149,18 @@ function matchPace() {
   tr(paceBody, rot(2 * step - lean, 59, 71));
   const travelled = ratio === 0 ? 0 : ratio === 1 ? 100 : (100 * x) / paceWidth;
   paceTrace.style.clipPath = "inset(0 " + (100 - travelled) + "% 0 0)";
-  meter.value = Math.round(ratio * 1000);
-  meter.setAttribute("aria-valuetext", amount + " percent through the article");
-  pct.textContent = amount + "%";
+  showTrailState(ratio, amount);
 }
 function schedulePace() {
   if (!paceFrame && readingNow()) paceFrame = requestAnimationFrame(matchPace);
 }
-meter.oninput = () => {
-  reader.scrollTop = ((reader.scrollHeight - reader.clientHeight) * meter.value) / 1000;
-  matchPace();
-};
-meter.onkeydown = (e) => {
-  const dir = { ArrowRight: 1, ArrowLeft: -1, ArrowDown: 1, ArrowUp: -1, PageDown: 1, PageUp: -1 }[
-    e.key
-  ];
-  if (!dir) return;
-  e.preventDefault();
-  reader.scrollBy({
-    top: dir * (reader.clientHeight - lane.clientHeight) * 0.77,
-    behavior: motionOK() ? "smooth" : "auto",
-  });
-};
 reader.addEventListener("scroll", schedulePace, { passive: true });
 const paceResize = new ResizeObserver(() => {
   if (readingNow()) measurePace();
 });
 paceResize.observe(lane);
 paceResize.observe(story);
+paceResize.observe(reader);
 function paceTransition(opening) {
   if (!motionOK() || reader.scrollTop > 1) return;
   const full = { opacity: 1, visibility: "visible", transform: "none" };

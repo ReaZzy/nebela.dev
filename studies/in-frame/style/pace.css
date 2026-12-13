@@ -32,24 +32,6 @@
   pointer-events: none;
   isolation: isolate;
 }
-#draft #paceLane input {
-  position: absolute;
-  z-index: 3;
-  inset: auto 0 0 0;
-  display: block;
-  width: 100%;
-  height: max(44px, 100%);
-  cursor: ew-resize;
-  margin: 0;
-  opacity: 0;
-  pointer-events: auto;
-  touch-action: pan-y;
-}
-#draft #paceLane:has(input:focus-visible) {
-  outline: 1.5px solid var(--fresh);
-  outline-offset: -1px;
-  border-radius: 4px;
-}
 #draft #paceLane canvas {
   position: absolute;
   bottom: 0;
@@ -83,32 +65,6 @@
 }
 #draft.light #paceWalker svg [fill="#141817"] {
   fill: #faf9ef;
-}
-#draft #paceLane output {
-  position: absolute;
-  left: calc(100% + 3px);
-  bottom: 18%;
-  opacity: 0;
-  color: var(--dull);
-  font:
-    450 10.5px/1.2 GMono,
-    monospace;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: -0.03em;
-  transition: opacity 140ms;
-}
-#draft #paceLane:has(input:is(:focus-visible, :active)) output {
-  opacity: 1;
-}
-@media (hover: hover) {
-  #draft #paceLane:has(input:hover) output {
-    opacity: 1;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  #draft #paceLane output {
-    transition: none;
-  }
 }
 /* A 1160px page has room beside the column after its two 16px insets. */
 @container (min-width:1128px) {

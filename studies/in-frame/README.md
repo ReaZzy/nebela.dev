@@ -6,7 +6,11 @@ Run `node build.mjs` in this folder and open `dist/index.html`. An optional outp
 
 ## Reading
 
-Select the headline. The same field notes signature, title and first paragraph stay in place. The walker on the ridge follows your reading position in the left margin on wide screens and just below the text on smaller screens. Hover, touch or focus the trail to see the percentage. Drag along the ridge or focus it and use the arrow keys to move through the essay. Select **Writing** or press **Escape** to return.
+Select the headline. The same field notes signature, title and first paragraph stay in place. The walker on the ridge follows your reading position in the left margin on wide screens and just below the text on smaller screens. Tap the trail to open **Chapters**. Choose a heading or drag the vertical bookmark to move through the essay. A second tap closes the index.
+
+Drag along the landscape to preview a section name and percentage while the text stays in place. Release to jump, or slide off the trail vertically to cancel. With the trail focused, the arrow keys step between chapters, Home and End go to the ends, and Enter opens the index. Escape closes the index first, then returns to Writing.
+
+The closing signature draws once per visit to the essay. Paused and reduced-motion readers see the ink immediately.
 
 **Mark place** saves a passage in this browser. The **Markdown** link saves a copy of the essay.
 
@@ -44,4 +48,5 @@ Cycle with `j` and `k`. Use `c` for a close-up and `a` to play all four. **Intro
 - `script/skylight.js` samples the light above each ridge and shades the index and signature.
 - `script/scenery.js` anchors the movement to each photograph. `script/photos.js` controls the print stack.
 - `script/arrows.js` follows the title into the essay. `script/pace.js` draws a separate crop for the reading position.
+- `script/trail.js` measures chapter positions, previews sections and writes the closing signature. `style/trail.css` lays out the index and its touch targets.
 - `style/layout.css` includes the font notices for Geist, Geist Mono and Newsreader.

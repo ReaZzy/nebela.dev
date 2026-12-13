@@ -81,6 +81,7 @@ const code = [
     "motion",
     "photos",
     "pace",
+    "trail",
     "story",
     "events",
     "boot",
@@ -110,7 +111,18 @@ const parts = {
     )
     .join("\n"),
   replay: read("replay.template.html"),
-  styles: ["layout", "reading", "home", "window", "boot", "replay", "arrows", "pace", "skylight"]
+  styles: [
+    "layout",
+    "reading",
+    "home",
+    "window",
+    "boot",
+    "replay",
+    "arrows",
+    "pace",
+    "skylight",
+    "trail",
+  ]
     .map((name) => read("style/" + name + ".css"))
     .join("\n"),
   script: code,
