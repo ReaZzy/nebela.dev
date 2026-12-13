@@ -6,6 +6,14 @@ import WorkExperience from "@/components/WorkExperience.astro";
 import Icon from "@/components/Icon.astro";
 import { ME, person } from "@/constants/me";
 import "@/styles/profile.css";
+
+const interests = [
+  ["code", "I use nvim btw"],
+  ["run", "run marathons"],
+  ["photo", "enjoy photography"],
+  ["walk", "love traveling"],
+  ["read", "read technical books"],
+];
 ---
 
 <Layout
@@ -18,11 +26,21 @@ import "@/styles/profile.css";
     <Header />
     <main id="main" tabindex="-1">
       <div class="intro">
-        <h1>Hi, I’m {ME.name}.</h1>
+        <div class="greeting">
+          <h1>Hi, I’m {ME.name}.</h1>
+          <span class="portrait" aria-hidden="true"></span>
+        </div>
         <p>
-          I’m interested in software architecture, distributed systems, and applied AI. I{" "}
-          <s>use nvim btw</s>, run marathons, enjoy photography, love traveling, and read technical
-          books.
+          I’m interested in software architecture, distributed systems, and applied AI.
+          {interests.map(([character, label], index) => (
+            <>
+              {index === 0 ? " " : index === interests.length - 1 ? ", and " : ", "}
+              <button type="button" disabled data-interest={character}>
+                {label}
+              </button>
+            </>
+          ))}
+          .
         </p>
         <div class="contact">
           <a href={ME.email}>
@@ -42,5 +60,20 @@ import "@/styles/profile.css";
       <WorkExperience />
     </main>
   </div>
+  <template id="reading-prop">
+    <svg xmlns="http://www.w3.org/2000/svg">
+      <g class="book" stroke-width="1.7" stroke-linejoin="round">
+        <path d="M66 51 84 57 103 50 98 72 80 77 63 71Z" fill="#b65c39" stroke="#572f20" />
+        <path
+          d="M67 52 69 48Q80 49 84 55Q93 48 102 48L102 52 84 58Z"
+          fill="#fff1cd"
+          stroke="#765338"
+        />
+        <path d="M84 58 80 76M68 57 78 60M68 61 74 63" stroke="#ffda94" />
+        <path d="M64 68 69 69" stroke="#F3F0E7" stroke-width="4" />
+        <path d="M94 51 93 60 96 58 98 60 99 50Z" fill="#285346" />
+      </g>
+    </svg>
+  </template>
   <Landscape />
 </Layout>

@@ -5,9 +5,50 @@
   margin-top: 0.85rem;
   max-width: 56ch;
 }
-.intro > p s {
-  text-decoration-thickness: 1.5px;
-  color: var(--dim);
+.greeting {
+  display: flex;
+  align-items: center;
+  gap: min(2vw, 0.6rem);
+}
+.portrait {
+  flex: none;
+  width: min(15vw, clamp(3.5rem, 8vw, 5rem));
+  aspect-ratio: 120 / 116;
+}
+.portrait svg {
+  display: block;
+  width: 100%;
+}
+.intro [data-interest] {
+  display: inline;
+  max-width: 100%;
+  color: var(--fir);
+  font-weight: 540;
+  background: linear-gradient(var(--tint), var(--tint)) bottom / 100% 42% no-repeat;
+  border-radius: 0.15em;
+}
+.intro [data-interest]:disabled {
+  cursor: text;
+}
+.intro [data-interest]:is(:enabled:hover, :focus-visible, [aria-pressed="true"]) {
+  background-size: 100% 100%;
+}
+.intro [data-interest][aria-pressed="true"] {
+  text-decoration: underline;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .intro [data-interest] {
+    transition: background-size 140ms ease-out;
+  }
+  .portrait svg {
+    animation: greet 190ms ease-out;
+  }
+  @keyframes greet {
+    from {
+      opacity: 0;
+      transform: translateY(3px) scale(0.94);
+    }
+  }
 }
 :is(.intro, .cv header) .contact {
   margin-top: 0.75rem;

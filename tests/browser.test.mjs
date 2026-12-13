@@ -567,6 +567,38 @@ for (const engine of [chromium, webkit]) {
       );
     });
 
+    await suite.test(
+      "About interests select matching portraits and landscape characters",
+      async (t) => {
+        const page = await visit(browser, t);
+        await page.goto(host + "/about/");
+        const land = page.locator(".land");
+        const choose = async (name, part) => {
+          const button = page.locator('[data-interest="' + name + '"]');
+          await button.click();
+          assert.equal(await button.getAttribute("aria-pressed"), "true");
+          assert.equal(await page.locator('[data-interest][aria-pressed="true"]').count(), 1);
+          assert.equal(await land.getAttribute("data-character"), name);
+          assert.equal(await page.locator(".portrait " + part).count(), 1);
+          assert.equal(await land.locator(".pose " + part).count(), 1);
+        };
+        await page.locator(".land[data-ready]").waitFor();
+        await choose("code", ".laptop");
+        await choose("run", ".front");
+        await choose("photo", ".scope");
+        await choose("walk", ".pack");
+        await choose("read", ".book");
+        await land.locator(".actor").click();
+        assert.equal(
+          await page.locator("[data-interest=walk]").getAttribute("aria-pressed"),
+          "true"
+        );
+        await page.locator("[data-interest=read]").press("Enter");
+        assert.equal(await land.getAttribute("data-character"), "read");
+        assert.equal(await land.getAttribute("data-paused"), "true");
+      }
+    );
+
     await suite.test("All four characters animate and respond to the motion control", async (t) => {
       const page = await visit(browser, t);
       await page.goto(host + "/");

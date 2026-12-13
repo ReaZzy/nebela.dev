@@ -5,6 +5,7 @@ import {
   setPaused,
   step,
   cycle,
+  selectCharacter,
   cancelPress,
   press,
   aim,
@@ -35,6 +36,7 @@ const names: Record<string, string> = {
   photo: "Photographer",
   run: "Runner",
   code: "Programmer",
+  read: "Reader",
 };
 
 function tick(now: number) {
@@ -81,7 +83,11 @@ function load(src: string) {
   }
   return pending;
 }
+const interests = document.querySelectorAll<HTMLButtonElement>(".intro [data-interest]");
 function describe(name: string) {
+  for (const button of interests) {
+    button.setAttribute("aria-pressed", String(button.dataset.interest === name));
+  }
   land.dataset.character = name;
   actor.title = "Next character · " + names[name] + " selected";
   actor.setAttribute("aria-label", actor.title);
@@ -143,6 +149,18 @@ export function setScene(id: Scene) {
   void render(crossing);
 }
 if (!desk) {
+  if (interests.length) {
+    selectCharacter("walk");
+    describe("walk");
+    for (const button of interests) {
+      button.disabled = false;
+      button.addEventListener("click", () => {
+        const name = button.dataset.interest!;
+        selectCharacter(name);
+        describe(name);
+      });
+    }
+  }
   actor.addEventListener("click", () => {
     const kind = cycle();
     if (kind) describe(kind === "travel" ? "walk" : kind);

@@ -60,6 +60,9 @@ const expanded = root.matches(".archive > .land, .profile > .land");
 const photoPair = $(".rail") || root;
 const cast = [...flip.children].map((node) => node.cloneNode(true));
 const roles = ["travel", "photo", "run", "code"];
+const portrait = $(".intro .portrait");
+const book = $("#reading-prop")?.content.querySelector(".book");
+let reading = false;
 const nightInk = () => document.documentElement.dataset.theme === "dark";
 const motionOK = () => !isPaused;
 const frozen = () => isPaused;
@@ -259,8 +262,13 @@ function rebuildRidge(old, mode, dir = 1) {
   handoff.advance();
 }
 
+function characterFigure() {
+  const figure = cast[roles.indexOf(kind)].cloneNode(true);
+  if (reading) $(".laptop", figure).replaceWith(book.cloneNode(true));
+  return figure;
+}
 function prepare() {
-  flip.replaceChildren(cast[roles.indexOf(kind)].cloneNode(true));
+  flip.replaceChildren(characterFigure());
   const get = (sel) => $(sel, flip);
   const part = {
     body: get(".body"),
@@ -787,6 +795,14 @@ function typeMore(byHand) {
 function typing(now, x) {
   const begin = now - startTime,
     still = isPaused;
+  if (reading) {
+    const breath = wave(now, 0.38);
+    tr(rig.head, rot(5 + breath * 2, 60, 41));
+    tr(rig.body, shift(0, 0.6 * breath));
+    tr(rig.hair, rot(-8 * crosswind(now, x), -10, 0));
+    swingEye(1.05);
+    return;
+  }
   const raised = still ? 1 : phase(begin, 0.04, 0.48);
   const nowKey = beat(time - keyPulse, 0, 0.03, 0.075, 0.19);
   tr(
@@ -919,18 +935,29 @@ function advance(delta) {
   }
 }
 function cycle() {
-  if (!map) return;
-  stopOpening();
-  endChange();
-  coatSwap = snapshotBody();
-  kind = roles[(roles.indexOf(kind) + 1) % roles.length];
+  if (book && kind === "code" && !reading) return selectCharacter("read");
+  return selectCharacter(roles[(roles.indexOf(kind) + 1) % roles.length]);
+}
+export function selectCharacter(name) {
+  // Reading shares the seated rig, with its own prop and idle motion.
+  const next = name === "walk" ? "travel" : name === "read" ? "code" : name;
+  if (!roles.includes(next) || (name === "read" && !book)) return;
+  if (map) {
+    stopOpening();
+    endChange();
+    coatSwap = snapshotBody();
+  }
+  reading = name === "read";
+  kind = next;
+  if (portrait) portrait.replaceChildren(characterFigure());
+  if (!map) return name;
   pressed = false;
   lift = speedUp = hopHeight = 0;
   startTime = time;
   prepare();
   initRoute(true);
   drawFrame(0);
-  return kind;
+  return reading ? "read" : kind;
 }
 function aim(x, y, inside) {
   focusX = x;
@@ -951,7 +978,7 @@ function press(value, tap = false) {
   if (kind === "travel") walkTo(focusX);
   if (kind === "run" && tap) hop();
   if (kind === "photo") lookUntil = time + 1.6;
-  if (kind === "code") typeMore(true);
+  if (kind === "code" && !reading) typeMore(true);
   drawFrame(0);
 }
 function nudge(dir) {
