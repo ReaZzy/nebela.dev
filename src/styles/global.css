@@ -323,6 +323,8 @@ details[open] > summary .chev {
   gap: 0.2em;
   min-height: 44px;
   color: var(--fir);
+}
+.formats > div a {
   text-decoration: underline;
 }
 .formats textarea {
@@ -533,7 +535,7 @@ details[open] > summary .chev {
   :root {
     --dim: var(--ink);
   }
-  a:not(.frame) {
+  a:not(.frame, [aria-current]) {
     text-decoration: underline;
   }
 }

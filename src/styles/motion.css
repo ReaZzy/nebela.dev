@@ -254,21 +254,6 @@
       rotate 180ms var(--settle),
       transform 180ms var(--settle);
   }
-  :is(a, button):is(:hover, :focus-visible) .forward {
-    translate: 4px 0;
-  }
-  :is(a, button):is(:hover, :focus-visible) .back {
-    translate: -4px 0;
-  }
-  a:hover .external {
-    translate: 2px -2px;
-  }
-  a:hover .download {
-    translate: 0 3px;
-  }
-  :is(button, a, summary):active .icon {
-    scale: 0.83;
-  }
   /* Change the complete palette as one image. Interpolating ink and
      paper separately produces grey-on-grey frames halfway through. */
   :root[data-switching] body * {
@@ -292,18 +277,8 @@
       clip-path: circle(145vmax at var(--switch-x) var(--switch-y));
     }
   }
-  .tone:focus .icon,
-  .motion:focus .icon {
-    animation: turn 220ms var(--settle);
-  }
   .formats [role="status"]:not(:empty) {
     animation: unfold 165ms var(--settle);
-  }
-  .posts h2 a:is(:hover, :focus-visible) .forward {
-    animation: point 310ms var(--settle);
-  }
-  .tone:hover .icon {
-    rotate: 18deg;
   }
   .credit .scope {
     transition: rotate 240ms var(--settle);
@@ -339,13 +314,6 @@
     translate: 0 8px;
   }
 }
-@keyframes turn {
-  from {
-    opacity: 0;
-    scale: 0.65;
-    rotate: -35deg;
-  }
-}
 @keyframes focus-camera {
   0%,
   32%,
@@ -358,33 +326,11 @@
     rotate: -39deg;
   }
 }
-@keyframes point {
-  from {
-    transform: translateX(-3px);
-  }
-  55% {
-    transform: translateX(3px);
-  }
-  to {
-    transform: translateX(0);
-  }
-}
-
 .pen-arrow {
   width: 1.55em;
   overflow: visible;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .pen-arrow {
-    transition: transform 165ms var(--settle);
-  }
-  .read:is(:hover, :focus-visible) .pen-arrow {
-    transform: translateX(4px);
-  }
-  .read:active .pen-arrow {
-    transform: translateX(2px);
-    transition-duration: 70ms;
-  }
   .toc summary .icon {
     transition: rotate 155ms var(--settle);
   }

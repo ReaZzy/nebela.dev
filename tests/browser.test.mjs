@@ -642,6 +642,10 @@ for (const engine of [chromium, webkit]) {
           const button = page.locator('[data-interest="' + name + '"]');
           await button.click();
           assert.equal(await button.getAttribute("aria-pressed"), "true");
+          assert.doesNotMatch(
+            await button.evaluate((el) => getComputedStyle(el).textDecorationLine),
+            /underline/
+          );
           assert.equal(await page.locator('[data-interest][aria-pressed="true"]').count(), 1);
           assert.equal(await land.getAttribute("data-character"), name);
           assert.equal(await page.locator(".intro .figure").count(), 0);
@@ -717,6 +721,47 @@ for (const engine of [chromium, webkit]) {
         assert.deepEqual(lines, ["none", "none", "none"]);
         await brand.click();
         await page.waitForURL(host + "/");
+      }
+    );
+
+    await suite.test(
+      "Hover leaves icons still and selected photos have no underline",
+      async (t) => {
+        const page = await visit(browser, t, { width: 1440, reducedMotion: "no-preference" });
+        const checkIcon = async (selector) => {
+          const icon = page.locator(selector).first();
+          await icon.hover();
+          const moving = await icon.evaluate((el) =>
+            el
+              .getAnimations()
+              .some((animation) =>
+                animation.effect
+                  .getKeyframes()
+                  .some((frame) =>
+                    ["translate", "transform", "rotate", "scale"].some((key) => key in frame)
+                  )
+              )
+          );
+          assert.equal(moving, false, selector);
+        };
+        const decoration = (el) => getComputedStyle(el).textDecorationLine;
+        await page.goto(host + "/");
+        assert.equal(
+          await page.locator('.frame[aria-pressed="true"] span').evaluate(decoration),
+          "none"
+        );
+        await checkIcon(".arrows .back");
+        await checkIcon(".read .pen-arrow");
+        await page.goto(host + "/blog/");
+        await checkIcon(".posts .forward");
+        await checkIcon(".formats .download");
+        assert.equal(await page.locator(".formats button").first().evaluate(decoration), "none");
+        assert.equal(await page.locator(".formats a").first().evaluate(decoration), "underline");
+        await page.goto(host + "/photos/on-the-ridge/");
+        assert.equal(
+          await page.locator(".photo-index a[aria-current]").evaluate(decoration),
+          "none"
+        );
       }
     );
 

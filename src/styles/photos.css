@@ -56,7 +56,6 @@
 }
 .photo-index a[aria-current] {
   color: var(--fir);
-  text-decoration: underline;
   font-weight: 560;
 }
 .photo-index a[aria-current] span {

@@ -19,12 +19,15 @@
 .intro [data-interest]:disabled {
   cursor: text;
 }
-.intro .interest-link {
+.intro .interest-link:not([aria-pressed="true"]) {
   text-decoration: underline;
   text-underline-offset: 0.18em;
   text-decoration-thickness: 1px;
 }
 .intro [data-interest="code"] {
+  text-decoration-line: line-through;
+}
+.intro [data-interest="code"]:not([aria-pressed="true"]) {
   text-decoration-line: underline line-through;
 }
 .intro .interest-link:enabled:is(:hover, :focus-visible, [aria-pressed="true"]) {
