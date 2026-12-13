@@ -191,8 +191,8 @@
     animation: var(--entry, unfold) 190ms var(--settle) backwards;
     animation-delay: calc(var(--index) * 19ms);
   }
-  /* Native navigation already animates the whole destination. */
-  [data-navigation] {
+  /* A reload restores the finished page. Navigation has its own transition. */
+  :root:is([data-navigation], [data-reload]) {
     --entry: none;
   }
   .frame img,
@@ -329,14 +329,10 @@
     opacity: 0;
   }
 }
-/* Repainting the current document should never slide its contents. */
-:root[data-reload] {
-  --arrival-offset: 0px;
-}
 @keyframes unfold {
   from {
     opacity: 0.58;
-    translate: 0 var(--arrival-offset, 8px);
+    translate: 0 8px;
   }
 }
 @keyframes turn {

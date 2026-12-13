@@ -194,7 +194,8 @@ function rebuildRidge(old, mode, dir = 1) {
   const drift = old.actor - progress;
   rim = new Float32Array(W);
   pathHeights = new Float32Array(W);
-  ctx.canvas.style.cssText = "top:auto;bottom:0;height:" + height + "px";
+  // The plate already offsets taller canvases to its baseline.
+  ctx.canvas.style.height = height + "px";
   ridgeFill.replaceChildren(ctx.canvas);
   const bounds = {
     height,
@@ -1067,7 +1068,11 @@ async function mount(index, pic, travel, callback, current) {
   }
   if (changed) rebuildRidge(before, travel ? "walk" : "place", dir);
   root.dataset.ready = "true";
-  if (first && motionOK() && !document.documentElement.hasAttribute("data-navigation")) {
+  if (
+    first &&
+    motionOK() &&
+    !document.documentElement.matches("[data-navigation], [data-reload]")
+  ) {
     opening = boot();
     began = time;
     root.dataset.boot = "step";

@@ -846,7 +846,7 @@ dialog .outline {
   .fold .icon {
     transition: rotate 160ms var(--settle);
   }
-  .following a[aria-current] {
+  .following.chapter-changed a[aria-current] {
     animation: chapter-in 180ms var(--settle);
   }
   @keyframes chapter-in {

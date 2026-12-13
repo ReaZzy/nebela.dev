@@ -458,7 +458,7 @@
   font-variant-numeric: tabular-nums;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .enhanced .album figure:not([hidden]) figcaption {
+  .enhanced .album:has([data-outgoing]) figure:not([hidden]) figcaption {
     animation: unfold 160ms var(--settle) backwards;
   }
 }

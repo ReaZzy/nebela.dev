@@ -145,6 +145,8 @@ function refresh() {
       }
     }
     active?.link.removeAttribute("aria-current");
+    // The restored chapter is already current on arrival. Animate later changes only.
+    menu.classList.toggle("chapter-changed", Boolean(active));
     current.link.setAttribute("aria-current", "location");
     active = current;
     arrangeOutline();

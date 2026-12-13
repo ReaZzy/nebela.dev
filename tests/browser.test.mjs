@@ -126,6 +126,31 @@ for (const engine of [chromium, webkit]) {
       }
     );
 
+    await suite.test("A shorter landscape stays grounded throughout the dissolve", async (t) => {
+      const page = await visit(browser, t, { width: 1440, reducedMotion: "no-preference" });
+      await page.goto(host + "/?scene=cliff");
+      await page.locator(".land[data-ready]:not([data-boot])").waitFor();
+      await page.evaluate(() => {
+        window.gaps = [];
+        const land = document.querySelector(".land");
+        function sample() {
+          const canvas = land.querySelector(".print canvas");
+          if (canvas.style.height) {
+            window.gaps.push(
+              land.getBoundingClientRect().bottom - canvas.getBoundingClientRect().bottom
+            );
+          }
+          if (!window.gaps.length || canvas.style.height) requestAnimationFrame(sample);
+        }
+        requestAnimationFrame(sample);
+      });
+      await page.click("[data-place=cottage]");
+      await page.waitForFunction(
+        () => window.gaps.length && !document.querySelector(".print canvas").style.height
+      );
+      assert.ok(await page.evaluate(() => window.gaps.every((gap) => Math.abs(gap) < 1)));
+    });
+
     await suite.test("Reload keeps first-paint geometry while modules are delayed", async (t) => {
       const paths = [
         "/",
@@ -150,6 +175,13 @@ for (const engine of [chromium, webkit]) {
       await Promise.all(
         [390, 1440].map(async (width) => {
           const page = await visit(browser, t, { width, reducedMotion: "no-preference" });
+          await page.addInitScript(() => {
+            window.entries = [];
+            document.addEventListener("animationstart", (event) => {
+              if (["unfold", "chapter-in"].includes(event.animationName))
+                window.entries.push(event.target.className);
+            });
+          });
           // The same tab must finish each reload before visiting the next URL.
           /* oxlint-disable no-await-in-loop */
           for (const path of paths) {
@@ -181,6 +213,8 @@ for (const engine of [chromium, webkit]) {
                 )
             );
             assert.deepEqual(await page.evaluate(measure), initial, width + "px " + path);
+            assert.deepEqual(await page.evaluate(() => window.entries), [], path);
+            assert.equal(await page.locator(".land[data-boot]").count(), 0, path);
           }
           /* oxlint-enable no-await-in-loop */
           await page.goto(host + post);

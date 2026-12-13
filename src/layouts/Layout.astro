@@ -130,7 +130,10 @@ const preview = image || `/og/${path.slice(1, -1) || "home"}.png`;
     <script>
       // Only late images need their own reveal. Cached images arrive with
       // their layout, and subsequent album changes use the gallery dissolve.
-      if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      if (
+        !document.documentElement.hasAttribute("data-reload") &&
+        !matchMedia("(prefers-reduced-motion: reduce)").matches
+      ) {
         const images = document.querySelectorAll<HTMLImageElement>(
           ".frame img, .cover-thumbnail img, .photo-index img, .sketch img, .album figure:not([hidden]) img"
         );
