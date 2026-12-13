@@ -21,14 +21,22 @@ function album() {
   series(n, pick);
   go("photos");
 }
+for (const card of printButtons) {
+  const img = new Image();
+  img.draggable = false;
+  img.alt = "";
+  card.append(img);
+}
 function contactPrint() {
   printButtons.forEach((card, i) => {
     const j = placeIndex(i + pick),
       p = places[j],
       thumb = $("img", card);
-    card.setAttribute("aria-pressed", String(i === 0));
+    card.toggleAttribute("data-front", i === 0);
     const name = i === 0 ? "Open the original photograph of " : "Show ";
-    card.ariaLabel = card.title = name + p.name;
+    const button = card.parentElement;
+    button.setAttribute("aria-label", name + p.name);
+    button.title = name + p.name;
     if (thumb.getAttribute("src") !== preserved[j]) thumb.src = preserved[j];
     thumb.style.objectPosition = "50% " + p.pos + "%";
   });
@@ -91,7 +99,7 @@ function shufflePrints(before, dir) {
       },
       { transform: end, filter: target.filter, backgroundColor: target.backgroundColor },
     ];
-    const task = artistMotion(card, frames, 347 + 24 * i, {
+    const task = artistMotion(card, frames, 225 + 14 * i, {
       easing: "cubic-bezier(.27,.05,.22,1)",
     });
     printMoves.set(card, task);
@@ -138,7 +146,7 @@ function shufflePrints(before, dir) {
           zIndex: -1,
         },
       ],
-      303,
+      211,
       { easing: "cubic-bezier(.33,.09,.28,1)" }
     );
     m.finished.then(
@@ -172,6 +180,7 @@ function choosePlace(id, restart = true, fromWalk = 0, automatic = false) {
   pick = next;
   const cfg = places[pick];
   label.textContent = placeName.textContent = cfg.name;
+  $("#landscapeDescription").textContent = cfg.name + ". " + cfg.alt + ".";
   label.setAttribute("aria-label", "Open the original photograph · " + cfg.name);
   label.title = "Open the original photograph · " + cfg.name;
   contactPrint();
@@ -208,7 +217,7 @@ function choosePlace(id, restart = true, fromWalk = 0, automatic = false) {
       { clipPath: "inset(0 0 96% 0)", translate: "0 " + dir * 6 + "px" },
       { clipPath: "inset(0 0 0 0)", translate: "0 0" },
     ],
-    248
+    169
   );
   drawFrame(0);
 }
@@ -234,7 +243,7 @@ pile.onpointercancel = pile.onpointerup = () => {
 };
 printButtons.forEach(
   (card, i) =>
-    (card.onclick = (e) => {
+    (card.parentElement.onclick = (e) => {
       if (dragged && e.detail) {
         dragged = false;
         return;
@@ -259,5 +268,5 @@ photoPair.onkeydown = (e) => {
   e.stopPropagation();
   if (e.repeat) return;
   stepPlace(s);
-  printButtons[0].focus({ preventScroll: true });
+  printButtons[0].parentElement.focus({ preventScroll: true });
 };

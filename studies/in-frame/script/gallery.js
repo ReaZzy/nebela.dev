@@ -1,5 +1,5 @@
 const frame = $("#photoFrame"),
-  current = $("#galleryPhoto"),
+  current = new Image(),
   select = $("#albumPicker"),
   strip = $("#photoIndex"),
   gallery = $("#photos"),
@@ -12,9 +12,81 @@ const archive = $("#rolls").content;
 const linkFor = (src) =>
   (document.getElementById("p" + src) || archive.getElementById("p" + src)).getAttribute("src");
 
+// Keep a single inert print in front until the next source decodes. Rapid
+// stepping always goes to the last selection, even across a change of series.
+let printRevision = 0;
+let outgoing = null;
+function turnPhoto(src, direction, item) {
+  const request = ++printRevision;
+  const previous = frame.getBoundingClientRect();
+  const switching =
+    previous.width > 0 &&
+    current.complete &&
+    current.naturalWidth &&
+    !gallery.hidden &&
+    !reduced.matches &&
+    !readContext().still;
+  if (switching && !outgoing && current.getAttribute("src") !== src) {
+    outgoing = current.cloneNode();
+    outgoing.removeAttribute("id");
+    outgoing.className = "leaving-print";
+    outgoing.alt = "";
+    outgoing.setAttribute("aria-hidden", "true");
+    outgoing.style.width = previous.width + "px";
+    outgoing.style.height = previous.height + "px";
+    frame.append(outgoing);
+  }
+  for (const element of [frame, current, outgoing])
+    element?.getAnimations().forEach((a) => a.cancel());
+  if (outgoing) {
+    frame.style.width = outgoing.style.width;
+    frame.style.height = outgoing.style.height;
+    current.style.visibility = "hidden";
+  }
+  if (item.crop) current.style.setProperty("--crop", item.crop);
+  else current.style.removeProperty("--crop");
+  current.alt = item.alt;
+  current.src = src;
+  if (!outgoing) return;
+  const reveal = () => {
+    if (request !== printRevision) return;
+    frame.style.height = frame.style.width = current.style.visibility = "";
+    const old = outgoing;
+    const finish = () => {
+      if (request !== printRevision) return;
+      old.remove();
+      outgoing = null;
+    };
+    if (gallery.hidden || reduced.matches || readContext().still) return finish();
+    const next = frame.getBoundingClientRect();
+    const dx = Math.sign(direction) * 9;
+    if (Math.abs(previous.height - next.height) > 1)
+      animate(frame, [{ height: previous.height + "px" }, { height: next.height + "px" }], 178);
+    animate(
+      current,
+      [
+        { opacity: 0.18, translate: dx + "px 0" },
+        { opacity: 1, translate: "0 0" },
+      ],
+      166
+    );
+    const motion = animate(
+      old,
+      [
+        { opacity: 1, translate: "0 0" },
+        { opacity: 0, translate: -dx + "px 0" },
+      ],
+      132
+    );
+    if (motion) motion.finished.then(finish, finish);
+    else finish();
+  };
+  current.decode().then(reveal, reveal);
+}
 function film(n) {
   const collection = rolls[roll],
     total = collection.pics.length;
+  const direction = Math.sign(n - index) || 1;
   index = (n + total) % total;
   const item = collection.pics[index];
   if (sheet.dataset.page === "photos" && roll === rolls.length - 1) {
@@ -22,15 +94,26 @@ function film(n) {
     // Keep the home stack ready without animating the landscape behind Photos.
     if (scene.index !== index) scene.choosePlace?.(index, false);
   }
-  if (item.crop) current.style.setProperty("--crop", item.crop);
-  else current.style.removeProperty("--crop");
-  current.alt = item.alt;
-  current.src = linkFor(item.src);
+  const visible = !gallery.hidden && !readContext().still;
+  turnPhoto(linkFor(item.src), direction, item);
   $("#frameNumber").textContent = pad(index + 1) + " / " + pad(total);
   $("#spoken").textContent = item.alt + ", photograph " + (index + 1) + " of " + total;
   const caption = $("#photoCaption");
   caption.hidden = !item.description;
   caption.textContent = item.description || "";
+  if (visible) {
+    for (const element of [$("#frameNumber"), caption]) {
+      element.getAnimations().forEach((a) => a.cancel());
+      animate(
+        element,
+        [
+          { opacity: 0.4, translate: "0 " + direction * 3 + "px" },
+          { opacity: 1, translate: "0 0" },
+        ],
+        125
+      );
+    }
+  }
   save.href = current.src;
   const ext = current.src.startsWith("data:image/webp") ? "webp" : "jpg";
   save.download =
@@ -42,21 +125,41 @@ function film(n) {
     ext;
   const post = item.post || (collection.id && { id: collection.id, position: index + 1 });
   ref.hidden = !post;
-  if (post) ref.href = "https://www.instagram.com/p/" + post.id + "/?img_index=" + post.position;
-  else ref.removeAttribute("href");
+  if (post) {
+    ref.href = "https://www.instagram.com/p/" + post.id + "/?img_index=" + post.position;
+    ref.target = "_blank";
+    ref.rel = "noopener noreferrer";
+  } else {
+    for (const attr of ["href", "target", "rel"]) ref.removeAttribute(attr);
+  }
   const albums = gallery.dataset.layout === "albums";
   const active = strip.children[albums ? roll : index];
   for (const button of strip.children) button.setAttribute("aria-pressed", button === active);
   if (active) {
-    strip.scrollLeft = active.offsetLeft + (active.offsetWidth - strip.clientWidth) / 2;
-    strip.scrollTop = active.offsetTop + (active.offsetHeight - strip.clientHeight) / 2;
+    strip.scrollTo({
+      left: active.offsetLeft + (active.offsetWidth - strip.clientWidth) / 2,
+      top: active.offsetTop + (active.offsetHeight - strip.clientHeight) / 2,
+      behavior: visible && !reduced.matches ? "smooth" : "instant",
+    });
   }
 }
 function series(id, n = 0) {
   roll = id;
   select.value = String(id);
   const coll = rolls[id];
-  $("#albumName").textContent = coll.title;
+  const heading = $("#albumName");
+  heading.textContent = coll.title;
+  if (!gallery.hidden) {
+    heading.getAnimations().forEach((a) => a.cancel());
+    animate(
+      heading,
+      [
+        { opacity: 0.3, translate: "0 4px" },
+        { opacity: 1, translate: "0 0" },
+      ],
+      154
+    );
+  }
   const layout = gallery.dataset.layout,
     albums = layout === "albums";
   strip.setAttribute("aria-label", albums ? "Photo series" : "Photographs in this series");
@@ -64,8 +167,13 @@ function series(id, n = 0) {
   (albums ? rolls : coll.pics).forEach((item, k) => {
     const button = document.createElement("button");
     const number = document.createElement("span");
-    number.textContent = pad(albums ? item.pics.length : k + 1);
+    const digits = document.createElement("i");
+    digits.textContent = pad(albums ? item.pics.length : k + 1);
+    number.append(digits);
+    number.setAttribute("aria-hidden", "true");
     if (albums || item.name) button.append(number);
+    if (!albums && !item.name)
+      button.setAttribute("aria-label", "Frame " + pad(k + 1) + ", " + item.alt);
     if (layout === "prints") button.append(photoThumbnail(item));
     button.append(albums ? item.title : item.name || "Frame " + pad(k + 1));
     button.onclick = () => {
@@ -75,6 +183,17 @@ function series(id, n = 0) {
     };
     strip.append(button);
   });
+  if (!gallery.hidden) {
+    strip.getAnimations().forEach((a) => a.cancel());
+    animate(
+      strip,
+      [
+        { opacity: 0.35, translate: "0 -4px" },
+        { opacity: 1, translate: "0 0" },
+      ],
+      148
+    );
+  }
   updatePhotoFooter();
   film(n);
 }
@@ -83,6 +202,10 @@ function showPhoto(which, pic) {
   go("photos");
 }
 function installGallery() {
+  current.id = "galleryPhoto";
+  current.alt = "";
+  current.draggable = false;
+  frame.append(current);
   // These homepage JPEGs also appear in a carousel, sometimes in a different crop.
   const published = {
     cottage: "04_10",
@@ -157,8 +280,8 @@ function installGallery() {
   frame.addEventListener("click", (e) => {
     if (swiped) return;
     const r = frame.getBoundingClientRect();
-    const d = e.clientX > r.left + r.width * 0.5 ? 1 : -1;
-    film(index + d);
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
+      return;
+    film(index + (e.clientX > r.left + r.width * 0.5 ? 1 : -1));
   });
-  coast.addEventListener("click", () => showPhoto(rolls.length - 1, 0));
 }

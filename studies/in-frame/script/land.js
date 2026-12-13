@@ -62,7 +62,7 @@ function framingFor(index, W, altitude) {
   // at the top is preferable to a stretched print or vertical side seams.
   const x = (2000 - span) * pivot;
   const scale = W / span;
-  const base = page.getBoundingClientRect();
+  const base = vista.getBoundingClientRect();
   const caption = $(".leaf>footer", root).getBoundingClientRect();
   const available = closeup
     ? altitude * 0.66
@@ -87,7 +87,7 @@ function framingFor(index, W, altitude) {
 
 function walkingRoom(H) {
   if (!isUp()) return [];
-  const base = page.getBoundingClientRect();
+  const base = vista.getBoundingClientRect();
   if (closeup) {
     if (root.classList.contains("profile")) {
       const bio = $("#about").getBoundingClientRect();
@@ -445,10 +445,13 @@ let paintRequest = 0,
   turnDirection = 1,
   preparing = null,
   prepareFrame = 0;
-const printKeyFor = (index, w, h) =>
+const printKeyFor = (index, w, { H, available }) =>
   [
     w,
-    h,
+    H,
+    Math.round(available),
+    leaf.offsetWidth,
+    leaf.offsetHeight,
     nightInk(),
     isUp(),
     page.clientHeight,
@@ -456,12 +459,12 @@ const printKeyFor = (index, w, h) =>
     closeup,
     root.classList.contains("profile"),
     document.fonts.check("16px GMono"),
-    customLine || settings.writing.copy,
+    customLine || lettering,
   ].join("|");
 
 function* developLand(cfg, pic, W, crop, altitude) {
   const frame = composition(cfg, pic, W, altitude, crop);
-  const ink = yield* inkRows(frame, cfg, customLine || settings.writing.copy);
+  const ink = yield* inkRows(frame, cfg, customLine || lettering);
   const [tx, ty] = cfg.subject;
   const plate = {
     ...frame,
@@ -495,7 +498,7 @@ function prepareNeighbours() {
         if (!turns.length) return;
         const index = placeIndex(pick + turns.shift());
         const crop = framingFor(index, W, page.clientHeight);
-        const token = printKeyFor(index, W, crop.H);
+        const token = printKeyFor(index, W, crop);
         if (cachedLand.has(token)) continue;
         const cfg = places[index],
           pic = $("#p" + cfg.id);
@@ -538,13 +541,26 @@ function ink(force = false, drawNow = true) {
   if (!w || !page.clientHeight || !pic.naturalWidth) return;
   const crop = framingFor(pick, w, page.clientHeight);
   const h = crop.H;
-  const token = printKeyFor(pick, w, h);
+  const token = printKeyFor(pick, w, crop);
   if (lastStamp === token && !force) return;
   finishRidge();
   lastStamp = token;
   W = w;
   H = h;
   vista.style.height = H + "px";
+  // Hold a little clear sky behind actual links, including live overlay effects.
+  // Leave the far edges of the photograph free to rise on wide screens.
+  const textBox = (
+    root.classList.contains("profile")
+      ? $("#contacts")
+      : closeup
+        ? $(".studioHead", root)
+        : $(".leaf > footer", root)
+  ).getBoundingClientRect();
+  const groundBox = vista.getBoundingClientRect();
+  vista.style.setProperty("--clear-line", Math.ceil(textBox.bottom - groundBox.top) + "px");
+  const gutter = Math.max(0, Math.min(textBox.left, W - textBox.right) - 24);
+  vista.style.setProperty("--side", gutter + "px");
   canvases();
   map = cachedLand.get(token);
   if (!map) {
@@ -581,7 +597,7 @@ function ink(force = false, drawNow = true) {
     ")";
   vapor.hidden = pick !== 0;
   lastVapor = -50;
-  sourceWords = (customLine || settings.writing.copy).trim().replace(/\s+/g, " ");
+  sourceWords = (customLine || lettering).trim().replace(/\s+/g, " ");
   if (!sourceWords) sourceWords = lettering;
   if (pendingRidge) {
     const { old, mode, dir } = pendingRidge;

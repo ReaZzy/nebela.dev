@@ -7,7 +7,6 @@ const page = $(".page", root),
   voice = $("#sceneName"),
   invitation = $("#invitation"),
   placeName = $("#placeName"),
-  near = $("#near"),
   halt = $("#halt");
 const avatar = $("#passer"),
   costume = $("#costume"),
@@ -37,6 +36,7 @@ const spring = (a, b, k, dt) => mix(a, b, 1 - Math.exp(-k * dt)),
 const fract = (x) => x - Math.floor(x),
   rand = (k) => fract(Math.sin(k * 614.717 + 1.492) * 15473.75),
   round = (n) => Math.round(n * 100) / 100;
+root.classList.toggle("light", document.documentElement.dataset.theme === "light");
 const isUp = () => ["writing", "about"].includes(sheet.dataset.page),
   readingNow = () => sheet.dataset.page === "essay";
 const nightInk = () => !root.classList.contains("light");
@@ -105,13 +105,7 @@ const artistMotion = (e, f, m, opts = {}) => {
   if (!motionOK() || !e) return null;
   return e.animate(f, { duration: m, easing: "cubic-bezier(.22,.82,.22,1)", ...opts });
 };
-const ctrlKeys = $$(".kinds button", root);
-const labels = {
-  travel: "Hold to look ahead. Release to walk. Walk to either edge to change places.",
-  photo: "Hold to look through the lens. Tap to look in that direction.",
-  run: "Tap to jump. Hold to run faster.",
-  code: "Write a line on the ridge",
-};
+
 const setAlpha = (node, n) => {
   node.style.opacity = String(Math.round(n * 1000) / 1000);
 };

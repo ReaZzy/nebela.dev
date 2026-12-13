@@ -195,7 +195,8 @@ function timeEntry(onset, w, h, height, duration) {
 function inviteTrek() {
   const water = onLake() || onCoast();
   const mountain = ["saxer", "evening", "glacier"].includes(places[pick].id);
-  let hint = roles[fact.indexOf(kind)][3];
+  const role = roles[fact.indexOf(kind)];
+  let hint = role[3];
   if (kind === "travel") {
     if (onLake()) hint = "Tap to dive and swim. Hold to look ahead.";
     else if (onCoast()) hint = "Tap the sea to swim or the rocks to climb.";
@@ -204,7 +205,7 @@ function inviteTrek() {
     hint = "Tap the water or press i to type. Enter prints your line.";
   else if (kind === "run" && water) hint = "Tap to leap. Hold to swim faster.";
   const extra = kind === "travel" && (mountain || water) ? " Tap either edge to travel on." : "";
-  vista.setAttribute("aria-label", hint + extra);
+  vista.setAttribute("aria-label", role[1] + ". " + hint + extra);
   if (!reel) invitation.textContent = hint;
   if (!tip.hidden) $("span", tip).textContent = hint;
 }

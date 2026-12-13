@@ -51,7 +51,7 @@
   margin: 0;
   gap: clamp(12px, 3cqw, 26px);
 }
-#draft.profile .leaf :is(nav, .adjust) {
+#draft.profile .leaf nav {
   color: var(--secondary-text);
 }
 #draft.profile #about {

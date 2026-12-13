@@ -18,8 +18,10 @@ export const plain = (s) =>
   s
     .replace(/<[^>]+>/g, " ")
     .replaceAll("&#39;", "'")
-    .replaceAll("&amp;", "&")
     .replaceAll("&quot;", '"')
+    .replaceAll("&lt;", "<")
+    .replaceAll("&gt;", ">")
+    .replaceAll("&amp;", "&")
     .replace(/\s+/g, " ")
     .trim();
 export const md = read("article.md");
@@ -36,14 +38,21 @@ export const date = "2026-01-16",
 export const desc = "The invisible work that made me a better frontend engineer.";
 export const email = "mailto:maxim.nebela@gmail.com",
   social = "https://x.com/maksymnebela";
-function withFootnotes(html, epub) {
+const noteText = "Software development engineer in test (SDET).";
+function withFootnotes(html, format) {
+  const epub = format === "epub";
   const ref = epub ? 'epub:type="noteref"' : 'role="doc-noteref"';
   const note = epub ? ' epub:type="footnote"' : "";
+  const back = "Return to footnote 1 in the text";
+  const returnLink =
+    format === "html"
+      ? `<a href="#ref-1" role="doc-backlink"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 5v6a4 4 0 0 1-4 4H4m5 5-5-5 5-5"/></svg><span class="sr">${back}</span></a>`
+      : `<a href="#ref-1" role="doc-backlink" aria-label="${back}">↩</a>`;
   const marker = `<sup><a id="ref-1" href="#note-1" ${ref} aria-label="Footnote 1">1</a></sup>`;
   if (!html.includes("SDET role")) throw Error("Missing SDET footnote reference");
   return (
     html.replace("SDET role", `SDET${marker} role`) +
-    `<section class="footnotes" aria-labelledby="footnotes"><h2 id="footnotes">Footnotes</h2><ol><li id="note-1"${note}>Software development engineer in test (SDET). <a href="#ref-1" role="doc-backlink" aria-label="Back to SDET">↩</a></li></ol></section>`
+    `<section class="footnotes" aria-labelledby="footnotes"><h2 id="footnotes">Footnotes</h2><ol><li id="note-1"${note}>${noteText} ${returnLink}</li></ol></section>`
   );
 }
 const source = paragraphs[0];
@@ -100,7 +109,18 @@ if (
   new Set(headings.map((h) => h.id)).size !== headings.length
 )
   throw Error("Missing or ambiguous source blocks");
-export const textBody = plain(raw.replace("@@chart@@", "")).replace(/ +([.,?!])/g, "$1");
+// Keep paragraph boundaries, picture descriptions and code in plain-text readers.
+// Strip inline tags without inserting spaces into punctuation or identifiers.
+export const textBody = raw
+  .replace("@@chart@@", "")
+  .replace(/<img [^>]*alt="([^"]*)"[^>]*>/g, "$1")
+  .replace(/<li>/g, "• ")
+  .replace(/<\/(p|h[234]|li|pre|figure)>/g, "\n")
+  .replace(/<[^>]+>/g, "")
+  .split("\n")
+  .map(plain)
+  .filter(Boolean)
+  .join("\n\n");
 export const words = textBody.split(/\s+/).length;
 export const minutes = Math.ceil(words / 225);
 export const chapters = [{ id: "opening", text: "Opening", depth: 2, items: [] }];
@@ -126,8 +146,14 @@ export function chart(print = false) {
   );
 }
 export function body(format = "html") {
-  const content = format !== "rss" ? withFootnotes(raw, format === "epub") : raw;
-  return (format === "html" ? keepPunctuation(content) : content)
+  let content = withFootnotes(raw, format);
+  if (format === "html") {
+    content = keepPunctuation(content).replace(/<(h[234]|li) id="/g, '<$1 tabindex="-1" id="');
+  } else if (format === "rss") {
+    // Feed clients can combine multiple entries into one document.
+    content = content.replaceAll('href="#', 'href="' + canonical + "#");
+  }
+  return content
     .replace(/@@(pipeline|testing)@@/g, (_, id) => {
       if (format === "epub") return id + ".png";
       if (format === "rss") return pictures.find((p) => p.name === id).src;
@@ -138,6 +164,7 @@ export function body(format = "html") {
 export const jsonld = {
   "@context": "https://schema.org",
   "@type": "BlogPosting",
+  "@id": canonical,
   headline: title,
   description: desc,
   author: { "@type": "Person", name: author, url: home },
@@ -150,24 +177,45 @@ export const jsonld = {
   image: pictures.map((p) => p.src),
   articleSection: chapters.slice(1).map((ch) => ch.text),
 };
-export const rss =
-  '<?xml version="1.0" encoding="UTF-8"?>\n<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel><title>' +
-  author +
-  "</title><link>" +
-  home +
-  "</link><description>Writing by " +
-  author +
-  "</description><language>en</language><item><title>" +
-  esc(title) +
-  "</title><link>" +
-  canonical +
-  '</link><guid isPermaLink="true">' +
-  canonical +
-  "</guid><pubDate>Fri, 16 Jan 2026 00:00:00 GMT</pubDate><description>" +
-  esc(desc) +
-  "</description><content:encoded><![CDATA[" +
-  body("rss") +
-  "]]></content:encoded></item></channel></rss>\n";
+const published = new Date(date + "T00:00:00Z");
+const feedBody = body("rss");
+export const jsonFeed = {
+  version: "https://jsonfeed.org/version/1.1",
+  title: "Writing by " + author,
+  home_page_url: home,
+  language: "en",
+  authors: [{ name: author, url: home }],
+  items: [
+    {
+      id: canonical,
+      url: canonical,
+      date_published: published.toISOString(),
+      title,
+      summary: desc,
+      content_html: feedBody,
+      content_text: textBody + "\n\nFootnotes\n\n1. " + noteText,
+    },
+  ],
+};
+export const rss = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+  <channel>
+    <title>${esc(jsonFeed.title)}</title>
+    <link>${esc(home)}</link>
+    <description>${esc(jsonFeed.title)}</description>
+    <language>en</language>
+    <item>
+      <title>${esc(title)}</title>
+      <link>${esc(canonical)}</link>
+      <guid isPermaLink="true">${esc(canonical)}</guid>
+      <dc:creator>${esc(author)}</dc:creator>
+      <pubDate>${published.toUTCString()}</pubDate>
+      <description>${esc(desc)}</description>
+      <content:encoded><![CDATA[${feedBody.replaceAll("]]>", "]]]]><![CDATA[>")}]]></content:encoded>
+    </item>
+  </channel>
+</rss>
+`;
 export const fontCSS = read("style/layout.css")
   .split("@font-face")
   .slice(1, 4)

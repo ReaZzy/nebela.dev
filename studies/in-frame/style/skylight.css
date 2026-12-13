@@ -20,10 +20,6 @@
   --text: var(--paper-ink);
   --dull: var(--pencil);
 }
-#draft:not(.open)[data-place] .tries .kinds button[aria-pressed="true"] {
-  color: var(--foreground, var(--text));
-  background: color-mix(in srgb, var(--fresh) 10%, var(--secondary, transparent));
-}
 #draft:not(.open)[data-place] .pair #shot {
   color: var(--local-light);
 }

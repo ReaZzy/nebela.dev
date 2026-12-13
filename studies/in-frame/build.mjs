@@ -1,5 +1,6 @@
 import { keepPunctuation } from "./edition/punctuation.mjs";
-import { emit, markup, client, css } from "./edition/view.mjs";
+import { emit, markup, client, css, themeButton, themeHead, alternates } from "./edition/view.mjs";
+import { textBody } from "./edition/story.mjs";
 import { places } from "./places.mjs";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -34,22 +35,6 @@ const characters = [
     "code",
   ],
 ];
-const controls = characters
-  .map(
-    ([id, label, , hint], i) =>
-      '<button data-kind="' +
-      id +
-      '" aria-pressed="' +
-      (i === 0) +
-      '" title="' +
-      hint +
-      '" aria-keyshortcuts="' +
-      (i + 1) +
-      '">' +
-      label +
-      "</button>"
-  )
-  .join("\n");
 const cast = Object.fromEntries(
   characters.map(([id, , , , file]) => [
     id,
@@ -61,10 +46,12 @@ const cast = Object.fromEntries(
 // Everything is embedded so canvas reads also work from a local file.
 const scripts = (names) => names.map((name) => read("script/" + name + ".js")).join("\n;\n");
 const code = [
-  client({ combined: true }),
   "(()=>{'use strict';",
   "const places=" + JSON.stringify(places) + ";",
-  scripts(["rolls", "reader", "photo-footer", "gallery", "pages", "background", "navigation"]),
+  "const lettering=" +
+    JSON.stringify(textBody.replace(/\s+/g, " ")).replaceAll("<", "\\u003c") +
+    ";",
+  scripts(["rolls", "reader", "photo-footer", "gallery", "pages", "navigation"]),
   ";(function(){",
   "const roles=" +
     JSON.stringify(characters.map((row) => row.slice(0, 4))) +
@@ -93,12 +80,15 @@ const code = [
 ].join("\n");
 const byline = read("art/marks/L1-field-notes.svg").replace('role="img"', 'aria-hidden="true"');
 const parts = {
-  edition: markup({ combined: true }),
-  byline,
+  edition: markup(),
+  readerScript: client({ combined: true }),
+  themeHead,
+  alternates,
+  themeButton: themeButton.replace("<button ", '<button id="tone" '),
   photographer: cast.photo,
-  controls,
   editor: read("editor.template.html"),
   signature: byline,
+  sceneTitle: characters[0][2],
   selections: places
     .map(({ id }) => `<img alt="" id="cut-${id}" src="{{art/landscape/${id}.png}}" />`)
     .join("\n"),
@@ -113,9 +103,20 @@ const parts = {
         '.jpg}}" />'
     )
     .join("\n"),
-  replay: read("replay.template.html"),
   styles:
-    ["layout", "reading", "home", "window", "boot", "replay", "arrows", "skylight", "about", "gallery", "photo-footer"]
+    [
+      "layout",
+      "reading",
+      "home",
+      "window",
+      "boot",
+      "arrows",
+      "skylight",
+      "about",
+      "gallery",
+      "photo-footer",
+      "interaction",
+    ]
       .map((name) => read("style/" + name + ".css"))
       .join("\n") +
     css +

@@ -75,7 +75,7 @@ test("The essay omits back links and keeps Copy Markdown last", () => {
   for (const page of [article, single, readOutput("index.html")]) {
     const reader = page.slice(page.indexOf('<div id="edition"'));
     assert.ok(!reader.includes("Back to all posts"));
-    const actions = reader.match(/<div class="downloads">([\s\S]*?)<\/div>/)[1];
+    const actions = reader.match(/<div class="downloads"[^>]*>([\s\S]*?)<\/div>/)[1];
     assert.match(actions, /PDF<\/a>\s*<button[^>]*>Copy Markdown<\/button>/);
   }
 });

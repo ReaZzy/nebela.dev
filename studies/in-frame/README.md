@@ -6,15 +6,15 @@ An offline study of nebela.dev. The essay supplies the letters that form the lan
 
 Open `dist/index.html` for the landing page and the full transition, or `dist/essay.html` for the standalone reader. These files work offline. The author and contact links go to the public site, X or your email client.
 
-Select the headline on the landing page. In the reader, the logotype returns to the index. Browser Back and Escape work too. In the standalone reader the logotype opens the public homepage.
+Select the headline to open the essay. In the combined study, the logotype returns to the index. Escape returns to the page you opened the essay from. Normal Back and Forward navigation preserves the reading position. In the standalone reader the logotype opens the public homepage.
 
-On desktop, the sidebar stays in place. The active chapter expands to show its subsections and collapses when you leave it. On mobile, the header scrolls away and sharing and downloads follow the footnote. Tap the miniature landscape at the top to open Chapters or drag horizontally to move through the essay. The SDET reference links to a note at the end of the essay. Follow its return arrow to resume reading.
+The sun or moon switches between light and dark. The first visit follows the device, including later system changes until the reader makes a choice. The choice is saved on the current origin when storage is available. Browsers can isolate storage for individual local files.
 
-After building, run `node edition/compare-trails.mjs` to generate `dist/walking-progress.html`. The comparison shares the article’s walker and terrain. The default mobile reader gives the walker and gray percentage a separate 32 px row above the text, plus the device safe area. Append `?trail=clock` for the corner timer, `?trail=badge` for the corner percentage or `?trail=split` to see both numbers. The previous `ridge`, `panorama` and `glimpse` options remain available. Chapter folds take 145 ms and respect reduced motion.
+On desktop, the sidebar holds the chapter list, reading time, progress, contact links and downloads. On mobile, the header scrolls away. The miniature landscape has a 44 px touch target with a 28 px drawing. Tap it to open Chapters or drag horizontally to move through the essay. Arrow keys move between sections when that control has focus. Contact and download links follow the footnote.
 
-On wide columns, `edition/justify.js` uses `fast-justify` to fit longer paragraphs after fonts load. Narrow columns, short paragraphs, print and script-free readers use normal browser wrapping. The build bundles the typesetter locally with esbuild.
+Paragraphs use native line wrapping and the browser scrolls the document. Use browser zoom, text settings or Reader Mode. Reading time uses 225 words per minute, rounded up. The article, headings, footnote, selectable Markdown and downloads work without JavaScript. The combined file opens straight to the essay in that case.
 
-The article follows the system color scheme and reduced motion preference. Use browser zoom or Reader Mode for reading preferences. On wide screens the walker shows reading progress on the landscape selected on the landing page. Reading time uses 225 words per minute, rounded up.
+The optional study `node edition/compare-trails.mjs` generates `dist/walking-progress.html`. Use `?trail=clock`, `?trail=badge` or `?trail=split` to compare progress indicators in the reader.
 
 ## Build a copy
 
@@ -29,8 +29,8 @@ The test builds the files in `dist/` and checks their contents. For a build alon
 
 - `article.md` is the essay source. Its image links point to the existing public drawings. The reader, EPUB and PDF carry local copies.
 - `dist/essay.html` embeds PDF and EPUB downloads and the Markdown source. Copy Markdown copies the plain source and briefly shows “Copied” on success. Downloads, chapters, selectable Markdown and footnotes work without scripts.
-- `dist/article.html` is the lighter static page. Keep it alongside `article.md`, `article.json`, `feed.xml`, `essay.epub` and `essay.pdf`. The alternate links in its head point to these files. All reading text and diagrams are available in the initial HTML.
-- `dist/article.json` includes the article as plain text with BlogPosting metadata. `dist/feed.xml` includes the full text, code examples and the two public image URLs. This is a local sample of the feed.
+- `dist/article.html` is the lighter static page. Keep it alongside `article.md`, `article.json`, `feed.xml`, `feed.json`, `essay.epub` and `essay.pdf`. The alternate links in its head point to these files. All reading text and diagrams are available in the initial HTML.
+- `dist/article.json` includes plain text and BlogPosting metadata. `dist/feed.xml` (RSS 2.0) and `dist/feed.json` (JSON Feed 1.1) contain the full essay, code, figure descriptions and links to the original images. JSON Feed also carries a plain text version. The HTML head advertises all six alternate formats.
 - `edition/story.mjs` parses the Markdown and provides editorial metadata, footnotes, drawing dimensions and the figure explaining the visibility of engineering work. The chapter structure and exports come from the same source.
 - `edition/view.mjs`, `edition/reader.css` and `edition/reader.js` build and enhance the semantic article. `edition/trails.json` stores the eight miniature landscapes with their terrain samples. The standalone essay uses the Swiss ridge.
 - `edition/epub.mjs` builds an EPUB 3 book with nested navigation, illustrations, a chart and linked footnotes. The ebook uses the device's fonts.
@@ -60,7 +60,9 @@ Each view crops its photograph at a single scale. Lightroom Classic’s Select L
 
 Try **Travel** on the Irish coast. Tap the water to dive, then tap the rock to swim ashore and climb. The canopy opens only on sustained drops with enough clearance for a glide. **Run** can leap, swim, and slide down the ice. **Photo** and **Code** use a skiff on the water.
 
-Cycle with `j` and `k`. Use `c` for a close-up and `a` to play all four. **Intro** or `r` replays E-ink Ridgeline. Sound starts muted. The sketch follows the system preference for reduced motion.
+Click the signature to cycle through characters. With keyboard focus on the landscape, cycle with `j` and `k` or use the numbers above. Use the arrow keys to move, Space to act, `c` for a close-up and `a` to play all four. Press `r` to replay the opening and `s` to toggle sound, which starts muted. Escape closes the editor or close-up.
+
+The sketch follows the system preference for reduced motion. The pause button at the edge of the landscape also stops the weather, character and page transitions. The reader respects that choice.
 
 ## Source
 
@@ -75,4 +77,6 @@ Cycle with `j` and `k`. Use `c` for a close-up and `a` to play all four. **Intro
 - `script/navigation.js` connects the index and the essay. `script/arrows.js` handles the headline gesture.
 - `style/layout.css` includes the font notices for Geist, Geist Mono and Newsreader.
 
-Run `node --test edition/typography.test.mjs` after building to check text integrity, resizing and footnote navigation with a locally installed Playwright Chromium.
+## Verify the study
+
+See [Reader and accessibility checks](reader-checks.md) for the Playwright, axe, Lighthouse, Mozilla Readability and export checks. The browser tests open the generated files directly.

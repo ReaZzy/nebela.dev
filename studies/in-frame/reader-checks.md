@@ -1,45 +1,75 @@
-# Reader checks
+# Reader and accessibility checks
 
-These results apply to the December 13 study of “I left frontend for SDET, then came back”. They cover the article view and its exports. They do not establish conformance for the website.
+Tested on 13 December 2026 against the generated study files. The combined study has four views. The standalone reader and the smaller HTML article bring the total to six.
 
-## Native reader
+## Results
 
-- Chromium checked the combined site and both standalone pages at 320, 390, 900 and 1440 CSS pixels. None had horizontal page overflow. Footnote links, return links and browser Back reached their targets.
-- On the combined site at 390 pixels, Chapters and footnote navigation worked with JavaScript enabled and disabled. With scripting enabled, the headline opened the essay and Escape returned to the index.
-- Mozilla Readability extracted the essay, both illustrations, all three code examples and the footnotes from all three pages. Browser-specific Reader Mode availability was not tested.
-- EPUBCheck 5.4.0 found no errors or warnings. The four Node tests passed.
+Lighthouse 13.8.0 scored all 24 accessibility snapshots **100/100** in Chromium 147. Each cell below represents a separate snapshot with normal motion.
 
-## Previous reader
+| View | 390 × 844 light | 390 × 844 dark | 1440 × 900 light | 1440 × 900 dark |
+| --- | ---: | ---: | ---: | ---: |
+| Writing | 100 | 100 | 100 | 100 |
+| About | 100 | 100 | 100 | 100 |
+| Photos | 100 | 100 | 100 | 100 |
+| Essay inside the study | 100 | 100 | 100 | 100 |
+| Standalone essay | 100 | 100 | 100 | 100 |
+| Static article | 100 | 100 | 100 | 100 |
 
-The results below describe the earlier design with custom controls. They have not been repeated in full for the native reader.
+[How Lighthouse scores accessibility](https://developer.chrome.com/docs/lighthouse/accessibility/scoring) explains which checks contribute to the score. Manual checks do not contribute. A full [WCAG 2.2](https://www.w3.org/TR/WCAG22/) review would also require human assessment. Screen readers, voice control, physical e-readers and PDF/UA conformance remain unverified.
 
-### Reading
+- **Browser checks** passed 27 tests in Chromium and the 23 shared accessibility tests in both WebKit and Firefox. The shared tests use axe-core 4.14.1 and include available WCAG A, AA, AAA and best-practice rules. There were zero reported violations in the tested views, chapter dialog, close-up or landscape editor. An additional Chromium pass checked all six views with forced colors.
+- **Navigation** covers the skip links, keyboard controls, direct chapter URLs, browser history, footnote and return link, focus restoration, gallery selection, rapid frame changes, editor and undo. Keyboard shortcuts for the landscape only apply while it has focus.
+- **Preferences** cover the initial system theme, explicit choice, storage denial, changes to system motion preferences, manual pause and a script-free reading path. The ordinary and blocked clipboard paths are covered. The fallback selects the Markdown source for manual copying.
+- **Reflow** covered 88 combinations of viewport, page and text settings in Chromium, including 320 CSS pixels, landscape phones, doubled root font size and increased word, letter, line and paragraph spacing. There was no horizontal page overflow. At 12 widths from 320 to 2560 CSS pixels the longest sampled paragraph or list line in Chromium and WebKit was 72 characters.
+- **Contrast** was also checked separately from axe. For the home and About views, 4,384 text regions were compared with the rendered background across eight landscapes, three viewport sizes and both themes. All samples cleared 7:1 for normal text or 4.5:1 for large text. This samples specific scenes and sizes, not every frame of the animation.
 
-- Chromium and WebKit opened the article from the landing page and Work. The existing controls, theme, back navigation and chapter URLs were checked on desktop and phone layouts.
-- The layout check covered 20 widths from 320 to 2,560 CSS pixels. At 320 and 1,440 pixels the article stayed within its viewport with the text setting at 200% and extra line spacing. A separate test applied external paragraph, word and letter spacing. The longest default body paragraph line sampled in either browser was 76 characters.
-- The closing signature on a 390 by 806 pixel screen ended about 16 pixels above the bottom. No fixed bar covers the text. The narrow edge gesture has alternatives in the full-size chapter button, table of contents and reading-position slider.
-- Both browsers passed checks for skip links, keyboard chapter movement, opening and dismissing tools, focus return, reduced motion, dragging the trail, cancelling a jump and changing reading position from the edge. The browser test for WebKit used Option-Tab to include links in keyboard traversal.
-- At four widths the exported EPUB and PDF downloads matched the generated files byte for byte. Tests checked the Markdown and canonical link payloads with a simulated clipboard, plus the selectable text fallback when both clipboard methods failed.
+### Reader colors
 
-### Contrast and accessibility
+These ratios compare the reader's foreground colors against its plain background. They exclude photographs and the hand-drawn diagrams.
 
-The following ratios use the actual foreground and page colors, rounded to two decimal places. They apply to the reader’s text.
-
-| Paper | Body | Secondary text | Inline links |
+| Theme | Body | Secondary text | Inline links |
 | --- | ---: | ---: | ---: |
-| Dark | 16.20 | 9.42 | 12.16 |
-| Light | 16.41 | 8.01 | 8.56 |
-| Warm | 13.74 | 7.79 | 8.13 |
-| Black | 21.00 | 17.94 | 17.88 |
+| Dark | 16.20:1 | 9.42:1 | 12.16:1 |
+| Light | 16.41:1 | 9.55:1 | 9.42:1 |
 
-Automated axe-core checks reported zero violations across four viewport widths, the four tool views and the four paper choices. The checks included the available AAA rules. Axe flagged the chart text and some short control labels for human review. The chart uses the body and link colors above, solid and dashed lines, and a text explanation. The two size controls have descriptive accessible names. The social link has an expanded name starting with X.
+## Parsing and export
 
-This is a partial assessment against [WCAG 2.2](https://www.w3.org/TR/WCAG22/). A full audit would include people using screen readers, magnification, voice input and touch on physical devices. No WCAG AAA or PDF/UA certification is claimed.
+Ten build and parsing tests passed. Mozilla Readability 0.6.0 extracted the title, author, publication date, headings, paragraphs, lists, both drawings, chart caption, three code samples and footnote from all three HTML files without executing page scripts. These checks compare the extracted blocks to the source article and reject control text in the result. Each browser decides independently when to offer Reader Mode.
 
-### Files and parsing
+Full-text RSS and JSON Feed contain the same HTML, with absolute image and note links. The tests compare the feeds with the article, check the plain text in JSON Feed and JSON-LD, and verify Markdown fidelity. The article head links to all six alternate formats. The Nu HTML Checker found no HTML markup errors in the three files. This check excluded CSS diagnostics.
 
-- With JavaScript disabled and network access blocked, all three HTML versions showed the article, expanded chapters, contact links and download links. Mozilla Readability extracted the two article versions with the opening and closing paragraphs, four chapters, eight subsections, both drawings and all three code examples.
-- The full-text RSS item parsed as XML. Its article body carried the chapter structure, code and image descriptions. The Markdown and RSS image URLs refer to the public site. The three HTML pages, PDF and EPUB embed their artwork for offline use.
-- EPUBCheck 5.4.0 finished with zero errors and zero warnings. Every internal reference and section target was checked. The book has a nested table of contents, reflowable text and a glossary. It has not been tested on a physical e-reader.
-- The five A4 pages were inspected visually. The PDF has searchable text, embedded fonts, a heading outline, language and title metadata, four links and tags for headings, code and both drawings with their descriptions.
-- A clean build from the archived source produced byte-identical copies of the eight output files with the supplied print edition. The three included Node tests passed.
+EPUBCheck 5.4.0 validated the EPUB with zero errors and zero warnings. The five-page PDF has tags and searchable text. The tests compare the embedded PDF and EPUB downloads to the files produced by the build. Offline HTML, PDF and EPUB contain their own images. The Markdown and feeds refer to the public originals.
+
+## Repeat the checks
+
+Run these commands from `studies/in-frame` with Node.js 22.19 or newer. Browser tests open local files directly.
+
+```sh
+npm ci --ignore-scripts
+npm test
+npm exec -- playwright-core install chromium webkit
+npm run test:browser
+BROWSER=webkit node --test edition/accessibility.test.mjs
+```
+
+The Firefox run used a separate Playwright Core 1.66.0 install with Firefox 162. To repeat it without changing the project's locked browser tools, copy the shared tests into a temporary directory that reads the same built files.
+
+```sh
+firefox_check="$(mktemp -d)"
+npm install --prefix "$firefox_check" --ignore-scripts playwright-core@1.66.0 axe-core@4.14.1
+"$firefox_check/node_modules/.bin/playwright-core" install firefox
+mkdir "$firefox_check/edition"
+cp edition/accessibility.test.mjs "$firefox_check/edition/"
+ln -s "$PWD/dist" "$firefox_check/dist"
+BROWSER=firefox node --test "$firefox_check/edition/accessibility.test.mjs"
+```
+
+Lighthouse is optional. Its dependencies can live outside the project. The command checks the active view and theme in each snapshot, prints the scores and fails if any score falls below 100 or an audit reports an error.
+
+```sh
+audit="$(mktemp -d)"
+npm install --prefix "$audit" --ignore-scripts lighthouse@13.8.0 puppeteer-core@26.1.0
+LIGHTHOUSE_DEPS="$audit" npm run test:lighthouse
+```
+
+For the independent book check, run `java -jar /path/to/epubcheck.jar dist/essay.epub`. The separate contrast sampling, text measurements, forced-color inspection and markup checks above describe this review and run outside the npm suites.

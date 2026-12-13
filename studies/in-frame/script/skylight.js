@@ -56,7 +56,7 @@ const skyPalette = {
     top: 0,
     horizon: 790,
     range: [124, 192],
-    graphite: ["10161c", "202b34", "4d6770"],
+    graphite: ["10161c", "202b34", "344b55"],
     paper: ["f5f7f5", "e6ebeb", "b5c7ce"],
     key: "#c9e6ef",
     green: "#94dfc0",
@@ -210,7 +210,7 @@ function placeSky(cfg, plate) {
   const changed = root.dataset.place !== cfg.id;
   lastSky = id;
   root.dataset.place = cfg.id;
-  root.style.setProperty("--sunlit", dark ? stock.green : "#0b693c");
+  root.style.setProperty("--sunlit", dark ? stock.green : "#004626");
   root.style.setProperty(
     "--local-light",
     dark ? "color-mix(in srgb," + stock.key + " 82%,#f7f5ec)" : "#263d34"
@@ -221,7 +221,7 @@ function placeSky(cfg, plate) {
   );
   root.style.setProperty(
     "--pencil",
-    dark ? "color-mix(in srgb,#b5bdb9 78%,var(--local-light))" : "#495950"
+    dark ? "color-mix(in srgb,#dce6e1 78%,var(--local-light))" : "#2d4036"
   );
   stampName(plate);
   if (plate.altitude !== height) {

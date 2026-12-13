@@ -9,103 +9,12 @@ html {
   height: 100dvh;
   border-radius: 0;
 }
-html:has(#draft.light) {
+html[data-theme="light"] {
   color-scheme: light;
   background: #f1f1ec;
   --foreground: #183b23;
   --muted-foreground: #545c55;
   --secondary: #d8e6d9;
-}
-#space:has(#paper:not([data-page="writing"], [data-page="essay"])) {
-  background: white;
-}
-#paper {
-  color-scheme: light;
-}
-#space {
-  container-type: inline-size;
-}
-@container (max-width:500px) {
-  #draft .page {
-    height: 100dvh;
-  }
-}
-#draft .adjust {
-  width: 44px;
-  height: 44px;
-  display: grid;
-  place-items: center;
-  margin-inline: -9px;
-  color: var(--dull);
-}
-#draft .adjust:hover {
-  color: var(--fresh);
-}
-#draft .adjust svg {
-  width: 18px;
-  height: 18px;
-}
-#draft #landOptions:not(:popover-open) {
-  display: none;
-}
-#draft #landOptions:popover-open {
-  position: fixed;
-  inset: auto;
-  margin: 0;
-  display: flex;
-  flex-flow: row wrap;
-  align-items: center;
-  justify-content: space-between;
-  height: auto;
-  width: min(342px, calc(100% - 24px));
-  max-height: calc(100dvh - 24px);
-  overflow: auto;
-  padding: 10px 12px;
-  color: var(--text);
-  background: var(--sheet);
-  border-radius: 11px;
-  font:
-    500 13px/1.3 GSans,
-    Arial,
-    sans-serif;
-  gap: 3px;
-  border: 1px solid color-mix(in srgb, var(--text) 20%, transparent);
-  box-shadow: 0 10px 35px #0002;
-}
-#draft #landOptions .kinds {
-  display: flex;
-  order: -1;
-  flex: 0 0 100%;
-  justify-content: space-between;
-  gap: 2px;
-}
-#draft #landOptions .extras {
-  display: flex;
-  gap: 0;
-}
-#draft #landOptions :is(button, #tone, #sound, #halt, #near, #bootAgain) {
-  height: 44px;
-  min-width: 44px;
-  padding-inline: 5px;
-  font-size: 13px;
-}
-#draft #landOptions svg {
-  width: 17px;
-  height: 17px;
-}
-#draft #landOptions .extras button span {
-  display: none;
-}
-#draft #landOptions #playAll {
-  display: flex;
-  width: auto;
-  gap: 6px;
-  min-width: 44px;
-  justify-content: center;
-  order: 0;
-}
-#draft #landOptions .extras {
-  order: 1;
 }
 #draft.closeup .leaf .mast nav {
   display: flex;
@@ -116,15 +25,4 @@ html:has(#draft.light) {
 #draft.closeup .leaf .mast {
   display: flex;
   gap: 13px;
-}
-@media (max-width: 360px) {
-  #draft #landOptions #playAll span {
-    display: none;
-  }
-  #draft .mast nav {
-    gap: 12px;
-  }
-  #draft #landOptions:popover-open {
-    padding: 7px;
-  }
 }

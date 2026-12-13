@@ -142,8 +142,6 @@ function changeRole(newKind, options = {}) {
   root.dataset.kind = kind;
   voice.textContent = r[2];
   invitation.textContent = r[3];
-  ctrlKeys.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.kind === kind)));
-  vista.setAttribute("aria-label", labels[kind]);
   startTime = time;
   lookUntil = cue = -30;
   frameAim = lift = 0;
@@ -170,6 +168,7 @@ function changeRole(newKind, options = {}) {
     canvases();
   }
   initRoute(!!options.keep);
+  if (!options.first && !options.duringPlay && !options.quiet) say(vista.getAttribute("aria-label"));
   contactPrint();
   refreshUndo();
   if (!options.first && motionOK() && closeup) {
@@ -508,7 +507,9 @@ function wake() {
   }
 }
 function switchMotion(pause) {
+  if (pause && reel) stopReel();
   isPaused = pause;
+  articleAPI.setPaused(pause);
   syncCreditPhoto();
   root.classList.toggle("paused", pause);
   const title = pause ? "Play motion" : "Pause motion";

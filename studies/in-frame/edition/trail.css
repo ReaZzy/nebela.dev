@@ -79,27 +79,31 @@
   #edition [data-trail="split"] .trail-label {
     color: var(--dim);
   }
-  #edition:not([hidden]):has(.mobile-trail[data-trail="open"]:not([hidden])) {
-    display: grid;
-    height: 100dvh;
-    grid-template-rows: 32px minmax(0, 1fr);
-    padding-top: env(safe-area-inset-top);
-    box-sizing: border-box;
+  /* Keep the browser viewport as the only reading scroller. Native fragments,
+     find-in-page and keyboard paging all share the same sticky inset. */
+  #edition:has(.mobile-trail[data-trail="open"]:not([hidden])) {
+    --trail-height: calc(44px + env(safe-area-inset-top));
   }
-  #edition:not([hidden]):has(.mobile-trail[data-trail="open"]:not([hidden])) .spread {
-    width: 100%;
-    overflow-y: auto;
-    scroll-padding-block: 1rem;
-    padding-block: 0.5rem max(0.5rem, env(safe-area-inset-bottom));
+  #edition:has(.mobile-trail[data-trail="open"]:not([hidden])) .spread {
+    padding-block: 0 max(0.5rem, env(safe-area-inset-bottom));
+  }
+  /* A sticky control inside root scroll-padding scrolls itself out of position
+     when focused. Reserve room on article targets, never on the trail. */
+  #edition:has(.mobile-trail[data-trail="open"]:not([hidden]))
+    .spread
+    :is([id], a, button, summary, textarea) {
+    scroll-margin-block-start: calc(var(--trail-height) + 0.75rem);
   }
   #edition .mobile-trail[data-trail="open"] {
-    grid-row: 1;
-    position: static;
+    position: sticky;
+    inset: 0 auto auto;
+    margin-inline: auto;
     transform: none;
-    justify-self: center;
     width: min(100%, 48rem);
-    padding-inline: clamp(1rem, 5vw, 2rem);
-    height: 32px;
+    padding: env(safe-area-inset-top) clamp(1rem, 5vw, 2rem) 0;
+    height: var(--trail-height);
+    background: var(--page);
+    outline-offset: -3px;
   }
   #edition .mobile-trail[data-trail="open"] .cut {
     width: auto !important;

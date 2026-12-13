@@ -1,6 +1,4 @@
-const soundButton = $("#sound");
 const Sound = window.AudioContext || window.webkitAudioContext;
-soundButton.hidden = !Sound;
 let ac = null,
   ear,
   air,
@@ -60,33 +58,22 @@ function offSound() {
   }
   ac = null;
 }
-function soundLabel() {
-  const live = !!ac;
-  soundButton.setAttribute("aria-pressed", String(live));
-  soundButton.title = live ? "Mute sound" : "Turn on sound";
-  soundButton.setAttribute("aria-label", soundButton.title);
-  $("path", soundButton).setAttribute(
-    "d",
-    "M2 8H5L10 4V16L5 12H2Z " + (live ? "M13 7q3 3 0 6M16 4q6 6 0 12" : "M13 8l5 5M18 8l-5 5")
-  );
-}
-soundButton.onclick = async () => {
+async function toggleSound() {
   if (!Sound) return;
   if (ac) {
     offSound();
-    soundLabel();
+    say("Sound off");
     return;
   }
   try {
     prepareSound();
-    soundLabel();
     await ac.resume();
+    say("Sound on");
   } catch {
     offSound();
-    soundLabel();
-    soundButton.hidden = true;
+    say("Sound unavailable");
   }
-};
+}
 function noise(f, len, gain, q = 1, delay = 0, attack = 0.002) {
   const t = ac.currentTime + delay,
     src = ac.createBufferSource(),

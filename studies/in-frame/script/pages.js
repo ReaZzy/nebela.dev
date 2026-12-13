@@ -12,7 +12,7 @@ function installProfile() {
       button.setAttribute("aria-pressed", String(button.dataset.actor === deskHome.dataset.kind));
   }
   for (const button of actions) {
-    button.onclick = () => $('.kinds button[data-kind="' + button.dataset.actor + '"]').click();
+    button.onclick = () => readContext().selectRole(button.dataset.actor);
   }
   reflectActor();
   new MutationObserver(reflectActor).observe(deskHome, {

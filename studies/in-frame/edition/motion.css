@@ -12,7 +12,8 @@
       opacity var(--quick),
       scale var(--quick);
   }
-  #edition:not([data-still]) :is(.outline a, .downloads > a, .copy-md):not(:hover) {
+  #edition:not([data-still])
+    :is(.outline a, .downloads > a, .copy-md):not(:hover, :focus-visible, [aria-current]) {
     text-decoration: underline transparent;
   }
   #edition:not([data-still]) :is(.by, button, summary):active {
@@ -29,7 +30,7 @@
       transform 135ms var(--ease),
       opacity var(--quick);
   }
-  #edition:not([data-still]) :is(.outline, .outline details)::details-content {
+  #edition:not([data-still]) :is(details.outline, .outline details)::details-content {
     display: grid;
     content-visibility: visible;
     visibility: hidden;
@@ -40,7 +41,7 @@
       opacity 105ms ease-out,
       visibility 0s linear 145ms;
   }
-  #edition:not([data-still]) :is(.outline, .outline details)[open]::details-content {
+  #edition:not([data-still]) :is(details.outline, .outline details)[open]::details-content {
     visibility: visible;
     transition-delay: 0s;
     grid-template-rows: 1fr;
@@ -53,7 +54,6 @@
     #edition:not([data-still]) :is(.outline > nav, .outline details > ol) {
       min-height: 0;
       overflow: clip;
-      overflow-clip-margin: 0;
     }
     #edition:not([data-still]) .outline ol ol {
       margin-block: 0;
@@ -65,8 +65,14 @@
       padding-bottom: 0.65rem;
     }
     #edition:not([data-still]) .outline :focus-visible {
-      outline-offset: -2px;
+      outline-offset: -3px;
     }
+  }
+  #edition:not([data-still]) .footnotes a svg {
+    transition: translate var(--quick);
+  }
+  #edition:not([data-still]) .footnotes a:is(:hover, :focus-visible) svg {
+    translate: -3px -1px;
   }
   #edition:not([data-still]) .footnotes li {
     transition: background-color 150ms ease-out;

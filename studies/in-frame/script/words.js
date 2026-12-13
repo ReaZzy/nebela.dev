@@ -144,11 +144,14 @@ function wordChanged() {
   }
 }
 function refreshUndo() {
+  const hasFocus = document.activeElement === undo;
   undo.hidden = !(historyLines.length && kind === "code" && !editing && isUp() && !reel);
+  if (undo.hidden && hasFocus && isUp()) vista.focus({ preventScroll: true });
 }
 function cancelTyping(refocus = true) {
   if (!editing) return;
   editing = false;
+  if (refocus && motionOK()) fadeOut(editor);
   editor.hidden = true;
   chunk = "";
   paragraphAt = 0;

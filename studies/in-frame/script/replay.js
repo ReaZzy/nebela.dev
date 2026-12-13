@@ -1,22 +1,8 @@
-// Replay is only a study control. Never delay a visitor's first click.
-const replayButton = $("#bootAgain");
-function bootLabel() {
-  replayButton.disabled = isPaused;
-  replayButton.title = replayButton.ariaLabel = isPaused
-    ? "Resume motion to replay the opening"
-    : "Replay E-ink Ridgeline (R)";
-}
-bootLabel();
-new MutationObserver(bootLabel).observe(halt, {
-  attributes: true,
-  attributeFilter: ["aria-label"],
-});
 let cancelReplay = () => {};
 function replayOpening() {
   cancelReplay();
   if (!isUp() || isPaused) return;
   if (reel) stopReel();
-  if (isPaused) return;
   if (editing) cancelTyping(false);
   hideTip();
   if (!closeup && !handoff) {
@@ -50,7 +36,6 @@ function replayOpening() {
   }
   frame = requestAnimationFrame(waitForHome);
 }
-replayButton.onclick = replayOpening;
 document.addEventListener("keydown", (e) => {
   if (
     e.defaultPrevented ||
@@ -61,7 +46,7 @@ document.addEventListener("keydown", (e) => {
     e.ctrlKey ||
     e.metaKey ||
     e.target.matches("input,textarea,select") ||
-    (sheet.dataset.page === "about" && e.target !== vista) ||
+    e.target !== vista ||
     e.key.toLowerCase() !== "r"
   )
     return;

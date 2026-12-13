@@ -406,7 +406,12 @@ function installCreditPhotographer() {
     start = 0;
   function drawPose(now) {
     const t = (now - start) / 1000;
-    const cycle = t % 7;
+    const cycle = t * 1.24;
+    if (cycle >= 5.2) {
+      body.removeAttribute("transform");
+      poseCamera(parts, 0, 0, 0, 0);
+      return;
+    }
     const raised = beat(cycle, 0.18, 0.8, 1.65, 2.35);
     const checking = beat(cycle, 2.8, 3.55, 4.35, 5.1);
     // Keep his feet planted as he leans in, takes a shot and checks the screen.
@@ -429,6 +434,8 @@ function installCreditPhotographer() {
     sync();
   }).observe(credit);
   document.addEventListener("visibilitychange", sync);
+  nextSeries.addEventListener("pointerenter", sync);
+  nextSeries.addEventListener("focus", sync);
   return sync;
 }
 const syncCreditPhoto = installCreditPhotographer();

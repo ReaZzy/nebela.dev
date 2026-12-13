@@ -5,6 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Maksym Nebela · In frame</title>
     <meta name="robots" content="noindex,nofollow" />
+    <meta name="author" content="Maksym Nebela" />
+    <meta name="description" content="Writing and photographs by Maksym Nebela." />
+    {{alternates}}
+    {{themeHead}}
     <style>
       {{styles}}
     </style>
@@ -13,78 +17,17 @@
       for (const family of ["NText", "GSans", "GMono"])
         document.fonts.load("16px " + family).catch(() => {});
     </script>
-    <noscript><style>#space{display:none!important}#edition[hidden]{display:block!important}</style></noscript>
   </head>
   <body>
-    <div id="space">
+    <div id="space" data-page="writing" hidden>
       <div id="draft" data-kind="travel" data-shades="1">
-        <div class="tries" id="landOptions" popover="auto" role="group" aria-label="Landscape controls">
-          <button id="playAll" aria-label="Play all four characters" aria-pressed="false">
-            <svg viewBox="0 0 18 18" fill="currentColor"><path d="M4 2L15.5 9L4 16Z" /></svg
-            ><span>Play all</span>
-          </button>
-          <div class="kinds" role="group" aria-label="Choose a character">{{controls}}</div>
-          <div class="extras">
-            {{replay}}
-            <button
-              id="near"
-              title="See the character up close"
-              aria-label="Close-up"
-              aria-pressed="false"
-            >
-              <svg
-                viewBox="0 0 20 20"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.65"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <path d="M7 3H3v4m10-4h4v4M3 13v4h4m10-4v4h-4" /></svg
-              ><span>Close-up</span>
-            </button>
-            <button
-              id="sound"
-              title="Turn on sound"
-              aria-label="Turn on sound"
-              aria-pressed="false"
-            >
-              <svg
-                viewBox="0 0 20 20"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.6"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-              >
-                <path d="M2 8H5L10 4V16L5 12H2Z M13 8l5 5M18 8l-5 5" />
-              </svg>
-            </button>
-            <button id="tone" aria-label="Switch to paper" title="Switch to paper">
-              <svg viewBox="0 0 20 20">
-                <circle
-                  cx="10"
-                  cy="10"
-                  r="7"
-                  stroke="currentColor"
-                  stroke-width="1.6"
-                  fill="none"
-                />
-                <path d="M10 3V17A7 7 0 0 0 10 3Z" fill="currentColor" />
-              </svg>
-            </button>
-            <button id="halt" aria-label="Pause motion" title="Pause motion">
-              <svg viewBox="0 0 20 20" fill="currentColor">
-                <path d="M5 4h3.5v12H5zM11.5 4H15v12h-3.5Z" />
-              </svg>
-            </button>
-          </div>
-        </div>
         <div class="page">
           <div id="skylight" aria-hidden="true"></div>
-          <button type="button" class="vista" aria-label="Choose a spot on the ridge">
-            <span id="slope"></span
-            ><canvas aria-hidden="true" id="vapor" width="300" height="210"></canvas>
+          <button type="button" class="vista" aria-describedby="landscapeDescription landscapeKeys" aria-keyshortcuts="1 2 3 4 ArrowLeft ArrowRight ArrowUp ArrowDown Space j k c a s r i u" aria-label="Choose a spot on the ridge">
+            <span class="landscape-ink" aria-hidden="true">
+              <span id="slope"></span>
+              <canvas id="vapor" width="300" height="210"></canvas>
+            </span>
             <canvas id="outside" aria-hidden="true"></canvas>
             <span id="passer" aria-hidden="true"
               ><span id="costume"><span id="flip"></span></span
@@ -92,9 +35,17 @@
             <canvas id="inside" aria-hidden="true"></canvas>
           </button>
           {{editor}}
+          <button type="button" id="halt" aria-label="Pause motion" title="Pause motion">
+            <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+              <path d="M5 4h3.5v12H5zM11.5 4H15v12h-3.5Z" />
+            </svg>
+          </button>
+          <span id="landscapeDescription" hidden></span>
+          <span id="landscapeKeys" hidden>Use 1 through 4 or J and K to switch characters. Use the arrow keys to move and Space to act. C opens a close-up. A plays the sequence. S toggles sound. R replays the opening. When coding, I starts a line and U undoes it. Escape returns.</span>
           <div id="scroll" tabindex="-1">
             <div class="leaf">
               <header class="mast">
+                <a class="skip-main" href="#writing">Skip to content</a>
                 <button
                   class="sign"
                   aria-label="Maksym Nebela · next character"
@@ -103,12 +54,14 @@
                   {{signature}}
                 </button>
                 <nav aria-label="Site">
-                  <a id="take" href="#photos">photos</a><a href="#about" id="profileLink">about</a>
-                  <button type="button" class="adjust" popovertarget="landOptions" aria-label="Landscape settings"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2 7h3m6 0h11M2 17h11m6 0h3"/><circle cx="8" cy="7" r="3"/><circle cx="16" cy="17" r="3"/></svg></button>
+                  <a id="take" href="#photos">photos</a>
+                  <a href="#about" id="profileLink">about</a>
+                  {{themeButton}}
+                  <button type="button" id="exitStudio" aria-label="Close landscape" title="Close landscape"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 4l12 12M4 16 16 4"/></svg></button>
                 </nav>
               </header>
 
-              <div class="studioHead">
+              <div class="studioHead" role="main" aria-labelledby="sceneName">
                 <div class="sceneNav">
                   <button id="prevPlace" aria-label="Previous landscape">
                     <span class="arr"
@@ -138,13 +91,13 @@
                     ></span></button
                   ><span id="placeName"></span>
                 </div>
-                <h2 id="sceneName"></h2>
+                <h1 id="sceneName" tabindex="-1">{{sceneTitle}}</h1>
                 <p id="invitation"></p>
               </div>
-              <div class="lead">
+              <div id="writing" class="lead" role="main" aria-labelledby="writingTitle">
                 <time datetime="2026-01-16">16 Jan 2026</time>
-                <h1 tabindex="-1">
-                  <a href="#essay" class="headline"
+                <h1 id="writingTitle" tabindex="-1">
+                  <a href="article.html" class="headline"
                     >I left frontend for SDET, <br />then came back
                     <span class="arr penArrow" aria-hidden="true">
                       <svg
@@ -220,7 +173,8 @@
                   </li>
                 </ul>
               </main>
-              <section class="view" id="photos" hidden aria-label="Photographs" data-layout="ridge">
+              <main class="view" id="photos" hidden aria-labelledby="photosTitle" data-layout="ridge">
+                <h1 class="hiddenText" id="photosTitle" tabindex="-1">Photographs</h1>
                 <div class="photoBar">
                   <label class="albumTitle">
                     <span id="albumName"></span>
@@ -228,19 +182,21 @@
                     <select id="albumPicker" aria-label="Choose a series"></select>
                   </label>
                   <div class="photoStep">
-                    <button id="previousFrame" aria-label="Previous photograph">←</button>
+                    <button id="previousFrame" aria-label="Previous photograph"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12H3m6-6-6 6 6 6"/></svg></button>
                     <span id="frameNumber"></span>
-                    <button id="nextFrame" aria-label="Next photograph">→</button>
+                    <button id="nextFrame" aria-label="Next photograph"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18m-6-6 6 6-6 6"/></svg></button>
                   </div>
                 </div>
                 <div class="photoBody">
                   <div id="photoIndex" role="group" aria-label="Photographs in this series"></div>
                   <div class="photoPlate">
-                    <div id="photoFrame"><img id="galleryPhoto" alt="" draggable="false" /></div>
-                    <p id="photoCaption" hidden></p>
+                    <figure>
+                      <div id="photoFrame"></div>
+                      <figcaption id="photoCaption" hidden></figcaption>
+                    </figure>
                     <div class="photoLinks">
-                      <a id="postLink" target="_blank" rel="noopener noreferrer" hidden>Instagram ↗</a>
-                      <a id="savePhoto" download>Download ↓</a>
+                      <a id="postLink" hidden>Instagram ↗<span class="sr"> (opens in a new tab)</span></a>
+                      <a id="savePhoto">Download ↓</a>
                     </div>
                   </div>
                 </div>
@@ -249,11 +205,11 @@
                   <button class="nextEnd" type="button">
                     <span class="nextLabel">Next series<strong></strong></span>
                     <span class="stack" aria-hidden="true"></span>
-                    <span class="nextArrow" aria-hidden="true">→</span>
+                    <svg class="nextArrow" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h17m-6-6 6 6-6 6"/></svg>
                   </button>
                 </div>
                 <div id="spoken" aria-live="polite" class="hiddenText"></div>
-              </section>
+              </main>
               <footer>
                 <nav id="contacts" aria-label="Contact and profiles" hidden>
                   <a href="mailto:maxim.nebela@gmail.com" aria-label="Email Maksym">Email</a>
@@ -261,7 +217,7 @@
                   <a href="https://www.linkedin.com/in/maksym-nebela/">LinkedIn</a>
                   <a href="https://nebela.dev/cv/" aria-label="CV, Maksym Nebela">CV</a>
                 </nav>
-                <a href="https://nebela.dev/blog/" target="_blank" rel="noopener">all writing →</a
+                <a href="https://nebela.dev/blog/" target="_blank" rel="noopener">all writing →<span class="sr"> (opens in a new tab)</span></a
                 ><span class="pair" role="group" aria-label="Photographs by place">
                   <span class="printLabel"
                     ><button id="shot" type="button" aria-live="polite">Ireland</button></span
@@ -281,15 +237,9 @@
                     ></span>
                   </button>
                   <span class="prints">
-                    <button class="printPhoto" aria-label="Ireland">
-                      <img alt="" draggable="false" />
-                    </button>
-                    <button class="printPhoto" aria-label="Switzerland">
-                      <img alt="" draggable="false" />
-                    </button>
-                    <button class="printPhoto" aria-label="Rotorua">
-                      <img alt="" draggable="false" />
-                    </button>
+                    <button type="button" class="printTarget" aria-label="Ireland"><span class="printPhoto" aria-hidden="true"></span></button>
+                    <button type="button" class="printTarget" aria-label="Switzerland"><span class="printPhoto" aria-hidden="true"></span></button>
+                    <button type="button" class="printTarget" aria-label="Rotorua"><span class="printPhoto" aria-hidden="true"></span></button>
                   </span>
                   <button aria-label="Next photograph" id="afterShot">
                     <span class="arr"
@@ -311,181 +261,12 @@
           </div>
         </div>
       </div>
-      <div id="paper" data-page="writing">
-        <div id="inner">
-          <header class="wrap top">
-            <a class="author" aria-label="Maksym Nebela, back to writing" href="#writing"
-              >{{byline}}</a
-            >
-            <nav aria-label="Main" id="nav">
-              <a href="#writing" aria-current="page">Writing</a>
-              <a href="#photos">Photos</a>
-              <a href="#about">About</a>
-              <div id="cursor" aria-hidden="true">
-                <svg
-                  viewBox="0 0 56 48"
-                  width="56"
-                  height="48"
-                  stroke="currentColor"
-                  stroke-width="2.45"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                  fill="none"
-                >
-                  <g id="writer">
-                    <g id="writerHead">
-                      <path
-                        d="M22.7 5.3C19.2 4.1 13.6 7.5 13.8 12.1C13.5 17 18 20 24.2 19.7C30.4 19.3 32.6 13.1 29.5 8C27.1 4.6 21.3 3.9 18.4 6.6"
-                      />
-                      <path d="M25.3 13v.5M28.6 12.6v.4" stroke-width="1.7" />
-                    </g>
-                    <path
-                      d="M20.5 19.6Q16 25.6 16.4 36.1L28.4 36.3 29.8 44M19 36.1 23.6 37.6 23.7 44.1"
-                    />
-                    <path id="typing" d="M19.2 25.4 23.1 30.7 30.3 30" />
-                    <path
-                      d="M9.8 25.9 11.6 37.4 20.3 37.3M13 38 12.1 44.2M8 44.3L36 44.3"
-                      stroke-width="1.7"
-                    />
-                    <path
-                      d="M24.1 32.6 45.7 32.2M40 33.2V44M35 31.7 39 22 49 21.4 45.2 31.3"
-                      stroke-width="2.1"
-                    />
-                  </g>
-                  <g id="look">
-                    <path
-                      d="M25 14C28 4 14 2 11 10C7 20 24 24 25 14M18 20 17 33 10 43M17 33 27 43M18 23 25 26 33 15M18 22 27 16"
-                    />
-                    <path
-                      d="M29 9 32 9 33 6H39L40 9H43V20H29ZM43 12 48 10V19L43 17"
-                      stroke-width="2.1"
-                    />
-                    <path d="M24.5 12 28.5 12M19 11 19 12" stroke-width="1.8" />
-                  </g>
-                  <g id="design">
-                    <path
-                      d="M17 7C11 4 6 11 8 16C11 24 22 21 23 14Q23 6 15 7M14 21L15 34L10 44M15 34L22 44M15 25L22 30L34 20M16 25L23 24L28 19M17 14v.6M20 14v.6"
-                    />
-                    <path
-                      d="M27 29L39 6L46 10L32 32L25 37Z"
-                      stroke-width="2.1"
-                      fill="var(--sheet)"
-                    />
-                    <path d="M28 29l4 2M37 10l6 4M26 37q12-4 18 2" stroke-width="1.85" />
-                  </g>
-                  <g id="wave">
-                    <g id="regular-wave">
-                      <path
-                        d="M25 5C18 6 16 15 21 18C27 23 35 19 34 12C34 7 31 4 25 5M26 20 25 32 17 43M25 32 32 43M26 23 18 26 16 32M23 12l.1.5M29 12v.5M24 16q2 2 4 0"
-                      />
-                      <g id="hand">
-                        <path d="M26 23 36 27 42 13" />
-                        <path d="M39 10 38 6M44 11 47 7M46 15 50 14" stroke-width="1.7" />
-                      </g>
-                    </g>
-                    <g id="journal-me" stroke-width="2.65">
-                      <path
-                        d="M29 5C23 5 17 10 19 15C21 19 33 16 34 8Q34 4 28 5L27 8M23 18L21 34M10 19Q16 25 21 32L35 17M21 33L14 44M21 33L26 43"
-                      />
-                      <path
-                        d="M12 -1L15 -13L19 -5L25 -13L25 -1L27 -2M31 -11L31 -2L38 -2M29 -11L39 -14M31 -7L38 -7"
-                        stroke-width="2.25"
-                      />
-                    </g>
-                  </g>
-                  <g id="dash">
-                    <path id="rear" />
-                    <path id="far" />
-                    <path id="bodyline" />
-                    <g id="head">
-                      <path d="M2-7C-6-10-11 0-5 5C2 12 11 2 7-4Q5-7 0-7" fill="var(--sheet)" />
-                      <path d="M3 0v.5M6-.6v.4" stroke-width="1.75" />
-                    </g>
-                    <path id="front" />
-                    <path id="cursor-arm" />
-                  </g>
-                </svg>
-              </div>
-            </nav>
-          </header>
-          <main id="deck">
-            <section class="view" id="writing" aria-label="Writing">
-              <div class="wrap copy">
-                <article>
-                  <time datetime="2026-01-16">16 Jan 2026</time>
-                  <h1>
-                    <a id="open" href="#essay"
-                      >I left frontend <span class="term">for <span id="sdet">SDET</span>,</span>
-                      <span class="term"
-                        >then came back<span class="to"
-                          ><svg
-                            class="icon forward"
-                            viewBox="0 0 20 20"
-                            fill="none"
-                            stroke="currentColor"
-                            stroke-width="1.55"
-                            stroke-linecap="round"
-                            stroke-linejoin="round"
-                            aria-hidden="true"
-                          >
-                            <path d="M3 10H17m-5.7-5.7L17 10l-5.7 5.7" /></svg></span></span
-                    ></a>
-                  </h1>
-                  <p class="sample">
-                    The fact is, the SDET role scared me — that’s exactly why I took it.
-                  </p>
-
-                </article>
-                <div class="sub">
-                  <a href="https://nebela.dev/blog/" target="_blank" rel="noopener noreferrer"
-                    >All writing
-                    <svg
-                      class="icon external"
-                      viewBox="0 0 20 20"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.55"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="M5 15 15 5M5 5h10v10" /></svg></a
-                  ><button
-                    type="button"
-                    id="pauseMotion"
-                    title="Pause animation"
-                    aria-label="Pause animation"
-                  >
-                    <svg
-                      aria-hidden="true"
-                      viewBox="0 0 20 20"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.55"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                    >
-                      <path class="stop" d="M7.5 5.8v8.4m5-8.4v8.4" />
-                      <path class="resume" d="M7 5l7.5 5L7 15Z" />
-                    </svg>
-                  </button>
-                </div>
-              </div>
-              <button
-                id="coast"
-                aria-label="Open the original photograph of the house in the hills"
-              >
-                <span id="print" aria-hidden="true"></span
-                ><canvas id="chimney" width="1" height="1" aria-hidden="true"></canvas
-                ><span id="peek" aria-hidden="true"></span>
-              </button>
-            </section>
-            <section class="view" id="essay" hidden aria-label="Essay"></section>
-          </main>
-        </div>
-      </div>
     </div>
     {{edition}}
+    <!-- Resolve the reading route and theme before parsing the full photo archive. -->
+    <script>
+      {{readerScript}}
+    </script>
     <div id="assets" hidden>{{plates}}</div>
     <div id="selections" hidden>{{selections}}</div>
     <template id="rolls">

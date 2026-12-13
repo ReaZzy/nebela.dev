@@ -1,13 +1,12 @@
 <p id="sceneStatus" class="sr" role="status" aria-live="polite"></p>
 <div id="suggest" hidden><span></span></div>
-<form id="editor" autocomplete="off" hidden>
-  <label for="phrase">i</label>
+<form id="editor" aria-label="Write on the landscape" autocomplete="off" hidden>
+  <label for="phrase"><span aria-hidden="true">i</span><span class="sr">Type a line for the hills</span></label>
   <input
     id="phrase"
     maxlength="86"
     spellcheck="false"
     placeholder="Type a line…"
-    aria-label="Type a line for the hills"
   />
   <button type="submit" id="writeNow">Print ↵</button
   ><button type="button" id="dismissEdit" title="Cancel" aria-label="Cancel">×</button>

@@ -19,7 +19,14 @@ test("Resizing preserves essay text and footnote navigation", async () => {
       const box = await page.locator("#essay-main").boundingBox();
       assert.ok(Math.abs(box.x + box.width / 2 - width / 2) < 1);
       assert.deepEqual(await paragraphs.allTextContents(), original);
-      assert.equal((await page.locator(".set-line").count()) > 0, width >= 900 && width !== 1024);
+      assert.equal(await page.locator(".set-line").count(), 0);
+      assert.ok(
+        await paragraphs.evaluateAll((items) =>
+          items.every(
+            (p) => getComputedStyle(p).textAlign !== "justify" && p.scrollWidth <= p.clientWidth + 1
+          )
+        )
+      );
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
     }
     await page.evaluate(() =>
@@ -54,8 +61,18 @@ test("Resizing preserves essay text and footnote navigation", async () => {
       document.execCommand = () => false;
     });
     await copy.click();
-    assert.equal(await copy.textContent(), "Copy failed");
-    assert.ok(await page.locator(".manual").isHidden());
+    assert.equal(await copy.textContent(), "Copy manually");
+    const fallback = page.locator(".manual textarea");
+    assert.ok(await fallback.isVisible());
+    assert.equal(await fallback.inputValue(), md);
+    assert.ok(
+      await fallback.evaluate(
+        (el) =>
+          document.activeElement === el &&
+          el.selectionStart === 0 &&
+          el.selectionEnd === el.value.length
+      )
+    );
     await page.locator("#ref-1").click();
     assert.equal(await page.locator("#note-1:target").count(), 1);
     await page.locator("#note-1 a").click();
@@ -141,9 +158,15 @@ test("Mobile header scrolls away, walker navigates and sharing follows the footn
         );
         const row = await trail.boundingBox();
         const spread = await page.locator(".spread").boundingBox();
-        assert.equal(row.height, 32);
+        assert.equal(row.height, 44);
         assert.equal(row.y, 0);
-        assert.equal(row.y + row.height, spread.y);
+        const pageScroll = await page.evaluate(() => ({
+          page: document.scrollingElement.scrollTop,
+          nested: document.querySelector(".spread").scrollTop,
+        }));
+        assert.equal(pageScroll.nested, 0);
+        assert.ok(pageScroll.page > 0);
+        assert.equal(row.y + row.height, spread.y + pageScroll.page);
         await trail.locator(".cut").click();
       } else await trail.click();
       await page.locator('.chapter-sheet a[href="#being-a-sdet"] + details[open]').waitFor();
@@ -152,6 +175,7 @@ test("Mobile header scrolls away, walker navigates and sharing follows the footn
       await page.waitForFunction(
         () => document.querySelector("#coming-back").getBoundingClientRect().top < 100
       );
+      assert.equal(await page.evaluate(() => document.activeElement.id), "coming-back");
       const box = await trail.locator(".cut").boundingBox();
       await page.mouse.move(box.x + box.width * 0.8, box.y + box.height / 2);
       await page.mouse.down();

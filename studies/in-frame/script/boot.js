@@ -93,7 +93,7 @@
         (H + extra) +
         "px";
       overlay.setAttribute("aria-hidden", "true");
-      vista.insertBefore(overlay, vapor);
+      vista.insertBefore(overlay, vapor.parentElement);
       ctx.scale(dpi, dpi);
       ctx.translate(0, extra);
       return true;

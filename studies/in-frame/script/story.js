@@ -1,5 +1,3 @@
-const playAll = $("#playAll"),
-  filmIcon = $("path", playAll);
 let reel = null;
 const walkOrder = fact;
 const sublines = [
@@ -9,27 +7,15 @@ const sublines = [
   "The words settle back into the hillside.",
 ];
 const cuts = [4.65, 3.25, 5.42, 5.56];
-function storyLabel() {
-  const on = !!reel;
-  playAll.setAttribute("aria-pressed", String(on));
-  playAll.setAttribute("aria-label", on ? "Stop the sequence" : "Play all four characters");
-  playAll.title = on ? "Stop the sequence" : "Watch all four in one sequence";
-  $("span", playAll).textContent = on ? "Stop" : "Play all";
-  filmIcon.setAttribute("d", on ? "M4 4H14V14H4Z" : "M4 2L15.5 9L4 16L4 2Z");
-  playAll.style.setProperty("--elapsed", "0%");
-}
 function stopReel() {
   if (!reel) return;
-  const rePause = reel.rePause;
   reel = null;
   pressed = false;
   touchOrigin = null;
   contactPrint();
-  storyLabel();
   refreshUndo();
   inviteTrek();
   if (restUntil === Infinity) restUntil = time + 0.85;
-  if (rePause) switchMotion(true);
 }
 function sceneCut(i) {
   const h = walkOrder[i];
@@ -79,11 +65,13 @@ function beginReel() {
     stopReel();
     return;
   }
+  if (isPaused) {
+    say("Resume motion to play the sequence.");
+    return;
+  }
   if (editing) cancelTyping(false);
-  reel = { index: -1, start: time, rePause: isPaused, dir: 1 };
-  if (isPaused) switchMotion(false);
+  reel = { index: -1, start: time, dir: 1 };
   sceneCut(0);
-  storyLabel();
 }
 function runReel() {
   if (!reel || !isUp()) return;
@@ -98,10 +86,6 @@ function runReel() {
       op();
     }
   };
-  playAll.style.setProperty(
-    "--elapsed",
-    (((reel.index + age / reel.length) / walkOrder.length) * 100).toFixed(2) + "%"
-  );
   if (kind === "travel") {
     focusAt = time;
     focusY = age < 0.8 ? 0.02 : -0.32;
@@ -125,5 +109,3 @@ function runReel() {
     if (arrive > 0) restUntil = Infinity;
   }
 }
-playAll.onclick = beginReel;
-storyLabel();

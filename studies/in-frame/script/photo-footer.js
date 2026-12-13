@@ -9,7 +9,10 @@ function updatePhotoFooter() {
   );
   nextSeries.onclick = () => {
     series(next);
-    $("#scroll").scrollTop = 0;
+    $("#scroll").scrollTo({
+      top: 0,
+      behavior: reduced.matches || readContext().still ? "instant" : "smooth",
+    });
     select.focus({ preventScroll: true });
   };
 }

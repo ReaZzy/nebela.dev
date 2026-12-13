@@ -1,21 +1,16 @@
 const deskHome = $("#draft"),
-  space = $("#space"),
+  space = sheet,
   edition = $("#edition"),
   articleAPI = window.nebelaArticle;
 const hero = $(".leaf", deskHome),
   reader = $("#scroll"),
-  topRow = $(".top"),
-  pages = $$(".view");
-reader.append($(".vista", deskHome));
+  skip = $(".skip-main", deskHome);
+reader.append($(".vista", deskHome), $("#halt"));
 const homeTitle = $(".lead h1", hero),
   homeLink = $(".headline", homeTitle);
 let returnTo = "writing",
   homeTarget = null,
   readContext = () => ({});
-let visit = history.state?.visit || 0,
-  nextVisit = visit;
-const positions = new Map();
-if ("scrollRestoration" in history) history.scrollRestoration = "manual";
 function prepareMove(into) {
   const nodes = into
     ? [homeTitle, $(".pull", hero), $(".mast .sign", hero), $(".lead time", hero)]
@@ -73,32 +68,29 @@ function go(address, write = true, start = false) {
   // Native chapter and footnote fragments also work when opened directly.
   const target = document.getElementById(destination);
   if (target && edition.contains(target)) {
-    if (!edition.hidden) {
-      // The landing page uses manual history restoration.
-      target.scrollIntoView();
-      return;
-    }
     sub = destination;
     destination = "essay";
   }
-  if (destination !== "about" && !pages.some((e) => e.id === destination)) destination = "writing";
+  if (!["essay", "about", "photos"].includes(destination)) destination = "writing";
   const here = sheet.dataset.page,
     reading = destination === "essay",
     oldReading = here === "essay";
-  if (!start && here === destination && !reading) return;
+  // Let the browser resolve real fragments and restore the previous scroll
+  // position when returning from a chapter or footnote in this same article.
+  if (!start && here === destination) return;
   const context = readContext();
-  const browsing = destination === "photos";
-  if (browsing && here === "writing") homeTarget = document.activeElement;
+  const photo = destination === "photos",
+    wasBrowsing = here === "photos";
+  if (here === "writing" && !start) homeTarget = document.activeElement;
   const sharedPrint =
     !start &&
     !reduced.matches &&
     !context.still &&
-    ((browsing && here === "writing") || (here === "photos" && destination === "writing"));
+    ((photo && here === "writing") || (here === "photos" && destination === "writing"));
   const thumb = $(".printPhoto img", hero);
-  const source = sharedPrint && (browsing ? thumb : current).getBoundingClientRect();
+  const source = sharedPrint && (photo ? thumb : current).getBoundingClientRect();
   const mast = sharedPrint && $$(".mast > *", hero).map((el) => [el, el.getBoundingClientRect()]);
   const y = oldReading ? articleAPI.scrollTop() : 0;
-  if (oldReading) positions.set(visit, y);
   const move =
     !start &&
     !sub &&
@@ -108,26 +100,18 @@ function go(address, write = true, start = false) {
     ((here === "writing" && reading) || (oldReading && destination === "writing"));
   const from = move ? prepareMove(reading) : null;
   if (reading && !oldReading) {
-    homeTarget = document.activeElement;
     returnTo =
       here === "about" || (!write && history.state?.origin === "about") ? "about" : "writing";
   }
-  if ($("#landOptions").matches(":popover-open")) $("#landOptions").hidePopover();
-  scene.depart();
-
-  if (destination === "photos" && !current.hasAttribute("src")) series(rolls.length - 1, 0);
-  if (write && !inline)
+  if (photo && !current.hasAttribute("src")) series(rolls.length - 1, 0);
+  if (write)
     try {
       history.pushState(
-        { page: destination, visit: ++nextVisit, origin: returnTo },
+        { page: destination, origin: returnTo },
         "",
         destination === "writing" ? location.pathname + location.search : "#" + destination
       );
     } catch {}
-  if (!inline) {
-    visit = history.state?.visit || 0;
-    nextVisit = Math.max(visit, nextVisit);
-  }
   if (oldReading && !reading) articleAPI.exit();
   if (!reading) window.scrollTo(0, 0);
   space.hidden = reading;
@@ -137,22 +121,19 @@ function go(address, write = true, start = false) {
       !context.still &&
       [here, destination].every((id) => id === "writing" || id === "about")
   );
-  deskHome.classList.toggle("browsing", browsing);
+  deskHome.classList.toggle("browsing", photo);
   const take = $("#take");
-  take.href = browsing ? "#writing" : "#photos";
-  take.textContent = browsing ? "writing" : "photos";
-  if (browsing || here === "photos") {
-    // Only the theme applies here. Reuse its button and return it to the settings menu on exit.
-    if (browsing) $(".mast nav", hero).append($("#tone"));
-    else $("#halt").before($("#tone"));
+  take.href = photo ? "#writing" : "#photos";
+  take.textContent = photo ? "writing" : "photos";
+  if (photo || wasBrowsing) {
     const sign = $(".sign", hero);
-    sign.title = browsing || destination === "about" ? "Back to writing" : "Next character";
+    sign.title = photo || destination === "about" ? "Back to writing" : "Next character";
     sign.setAttribute("aria-label", "Maksym Nebela · " + sign.title);
-    reader.scrollTop = 0;
   }
   sheet.dataset.page = destination;
-  for (const el of pages) el.hidden = el.id !== destination;
-  topRow.hidden = reading;
+  for (const el of $$(".view, #writing, #about", hero)) el.hidden = el.id !== destination;
+  skip.href = "#" + destination + "Title";
+  if (photo) reader.scrollTop = 0;
   // The chosen print expands out of the stack and folds back into the same slot.
   if (sharedPrint) {
     const settleElement = (el, from, rotation = 0) => {
@@ -179,7 +160,7 @@ function go(address, write = true, start = false) {
     };
     for (const [el, rect] of mast) settleElement(el, rect);
     if (thumb.src === current.src && source.width) {
-      if (browsing) settleElement(current, source, -7);
+      if (photo) settleElement(current, source, -7);
       else {
         // The small card is rotated, so move a temporary copy in viewport coordinates.
         const end = thumb.getBoundingClientRect();
@@ -219,80 +200,63 @@ function go(address, write = true, start = false) {
           ],
           270
         );
-        motion.finished.then(
+        motion?.finished.then(
           () => echo.remove(),
           () => echo.remove()
         );
       }
     }
   }
-  for (const el of $$("#nav a")) {
-    if (el.hash === "#" + (reading ? "writing" : destination))
-      el.setAttribute("aria-current", "page");
-    else el.removeAttribute("aria-current");
-  }
   if (reading) {
     articleAPI.enter({
       ...context,
       hash: sub,
-      y: write || start || oldReading ? 0 : positions.get(visit) || 0,
       focus: !start,
     });
-  } else {
-    pin(!start && !oldReading);
-  }
-  scene.sync();
-  const area = reading || browsing ? null : $(".copy,.desk", $("#" + destination));
-  if (area && !(start && destination === "writing")) {
-    area.getAnimations().forEach((a) => a.cancel());
+  } else if (!start && !sharedPrint && (photo || wasBrowsing || oldReading)) {
+    const content = $("#" + destination);
     animate(
-      area,
+      content,
       [
-        { opacity: 0.08, translate: "0 4px" },
+        { opacity: 0.25, translate: "0 5px" },
         { opacity: 1, translate: "0 0" },
       ],
-      start ? 236 : 174
-    );
-  }
-  update(true);
-  if (destination === "writing" && !start) {
-    const output = settings[destination].output;
-    output.getAnimations().forEach((a) => a.cancel());
-    animate(
-      output,
-      [
-        { opacity: 0.06, translate: "0 5px" },
-        { opacity: 1, translate: "0 0" },
-      ],
-      start ? 320 : 240
+      158
     );
   }
   if (!start && !reading) {
     if (destination === "about") $("#aboutTitle").focus({ preventScroll: true });
-    else if (destination === "writing")
-      (homeTarget?.isConnected && homeTarget !== document.body && homeTarget.getClientRects().length
-        ? homeTarget
+    else if (destination === "writing") {
+      const focusTarget = homeTarget;
+      (focusTarget?.isConnected &&
+      focusTarget !== document.body &&
+      focusTarget.getClientRects().length
+        ? focusTarget
         : homeLink
       ).focus({ preventScroll: true });
-    else if (destination === "photos") $("#take").focus({ preventScroll: true });
-    else $("[aria-current]", nav)?.focus({ preventScroll: true });
+    } else if (photo) $("#take").focus({ preventScroll: true });
   }
   settle(from, reading);
-  if (!inline)
-    document.title = reading
-      ? "I left frontend for SDET, then came back · Maksym Nebela"
-      : destination === "writing"
-        ? "Maksym Nebela"
-        : destination[0].toUpperCase() + destination.slice(1) + " · Maksym Nebela";
+  document.title = reading
+    ? "I left frontend for SDET, then came back · Maksym Nebela"
+    : destination === "writing"
+      ? "Maksym Nebela"
+      : destination[0].toUpperCase() + destination.slice(1) + " · Maksym Nebela";
 }
 installGallery();
 const profile = installProfile();
-const scene = installScene();
-sheet.addEventListener("click", (e) => {
-  const anchor = e.target.closest('a[href^="#"]');
-  if (!anchor || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
-  e.preventDefault();
-  go(anchor.hash.slice(1));
+skip.addEventListener("click", (event) => {
+  event.preventDefault();
+  const heading = deskHome.matches(".closeup:not(.profile, .browsing)")
+    ? $("#sceneName")
+    : document.getElementById(skip.hash.slice(1));
+  heading?.focus({ preventScroll: true });
+  heading?.scrollIntoView({ block: "nearest" });
+});
+homeLink.addEventListener("click", (event) => {
+  if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  go("essay");
 });
 edition.addEventListener("click", (e) => {
   if (e.target.closest(".by") && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
@@ -301,7 +265,6 @@ edition.addEventListener("click", (e) => {
   }
 });
 window.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && $("#landOptions").matches(":popover-open")) return;
   if (
     e.defaultPrevented ||
     e.ctrlKey ||
@@ -318,7 +281,7 @@ window.addEventListener("keydown", (e) => {
     go(view === "essay" ? returnTo : "writing");
     return;
   }
-  if (view === "photos") {
+  if (view === "photos" && (e.key.startsWith("Arrow") || gallery.contains(e.target))) {
     const n = { ArrowLeft: -1, ArrowRight: 1, j: 1, k: -1, h: -1, l: 1 }[e.key];
     if (n) {
       e.preventDefault();
@@ -326,12 +289,17 @@ window.addEventListener("keydown", (e) => {
     }
   }
 });
-if (!inline) window.addEventListener("popstate", () => go(location.hash.slice(1), false));
-startLandscape();
-go(inline ? "writing" : location.hash.slice(1), false, true);
-reduced.addEventListener?.("change", () => {
-  if (!reduced.matches) return;
-  cancelAnimationFrame(stepId);
-  for (const a of sheet.getAnimations({ subtree: true })) a.cancel();
-  pin(false);
-});
+window.addEventListener("popstate", () => go(location.hash.slice(1), false));
+go(location.hash.slice(1), false, true);
+// A hash can be resolved a second time after the last embedded image loads.
+// Section routes start at the mast. Leave real article fragments to the browser.
+if (["#about", "#photos", "#writing"].includes(location.hash)) {
+  window.addEventListener(
+    "load",
+    () =>
+      requestAnimationFrame(() => {
+        reader.scrollTop = 0;
+      }),
+    { once: true }
+  );
+}

@@ -1,14 +1,7 @@
 html:has(#edition:not([hidden])),
 html:has(#edition:not([hidden])) body {
   margin: 0;
-  background: #141717;
-  color-scheme: dark;
-  scroll-padding-block: 1.5rem;
-}
-@media (prefers-color-scheme: light) {
-  html:has(#edition:not([hidden])),
-  html:has(#edition:not([hidden])) body {
-    background: #fbfaf4;
-    color-scheme: light;
-  }
+  background: var(--reader-paper);
+  color-scheme: var(--reader-scheme);
+  scroll-padding-block-end: 1.5rem;
 }

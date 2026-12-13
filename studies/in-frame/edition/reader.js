@@ -1,10 +1,19 @@
 // Progressive enhancement. The full article, stable anchors and downloads
 // are already in the document before this code runs.
 const root = document.getElementById("edition");
+if (embedded) {
+  // With scripts off the essay is the first readable document. With them on,
+  // resolve this route before the browser reaches the large image assets.
+  const route = location.hash.slice(1).split("/")[0];
+  root.hidden = route !== "essay" && !root.contains(document.getElementById(route));
+  if (root.hidden && !["about", "photos"].includes(route))
+    document.getElementById("space").hidden = false;
+}
+document.dispatchEvent(new Event("readermount"));
 const q = (sel, from = root) => from.querySelector(sel);
 const all = (sel, from = root) => Array.from(from.querySelectorAll(sel));
 const pageScroll = demo ? document.querySelector("#viewport") : document.scrollingElement;
-let scrollBox = pageScroll;
+const scrollBox = pageScroll;
 const eventTarget = demo ? pageScroll : window;
 const motion = matchMedia("(prefers-reduced-motion: reduce)");
 const active = () => !root.hidden;
@@ -25,12 +34,15 @@ function setLabel(el, text) {
   const previous = el.textContent;
   el.textContent = text;
   if (!previous || !moving() || !el.getClientRects().length) return;
+  el.getAnimations()
+    .filter((a) => a.id === "reader-label")
+    .forEach((a) => a.cancel());
   el.animate([{ opacity: el === copy ? 0.62 : 0.87 }, { opacity: 1 }], {
+    id: "reader-label",
     duration: 105,
     easing: "ease-out",
   });
 }
-typography.typeset(q(".prose"));
 const copy = q(".copy-md");
 const manual = q(".manual");
 const source = q("textarea", manual);
@@ -64,7 +76,13 @@ async function copyMarkdown() {
 copy.addEventListener("click", async () => {
   const copied = await copyMarkdown();
   clearTimeout(resetCopy);
-  setLabel(copy, copied ? "Copied" : "Copy failed");
+  setLabel(copy, copied ? "Copied" : "Copy manually");
+  manual.hidden = copied;
+  manual.open = !copied;
+  if (!copied) {
+    source.focus();
+    source.select();
+  }
   copy.toggleAttribute("data-copied", copied);
   resetCopy = setTimeout(() => {
     setLabel(copy, copyLabel);
@@ -81,7 +99,10 @@ const variant = new URLSearchParams(location.search).get("trail");
 if (["badge", "open", "ridge", "panorama", "glimpse", "clock", "split"].includes(variant))
   trail.dataset.trail = variant;
 const sheet = q(".chapter-sheet");
-const sections = all("nav > ol > li > a").map((link) => ({
+const chapters = q("nav", outline);
+const chapterPanel = q(".outline", sheet);
+let arrival;
+const sections = all(":scope > ol > li > a", chapters).map((link) => ({
   link,
   heading: document.getElementById(link.hash.slice(1)),
   details: link.nextElementSibling,
@@ -101,12 +122,29 @@ function dismissChapters() {
 function closeChapters() {
   sheet.removeAttribute("data-closing");
   if (sheet.open) sheet.close();
-  if (outline.parentElement === sheet) {
-    sidebar.insertBefore(outline, sidebar.querySelector(".cut,.readout"));
-    outline.open = false;
+  trail.setAttribute("aria-expanded", "false");
+  if (chapters.parentElement === chapterPanel) outline.append(chapters);
+  // Native dialog close first restores its invoker. Fragment navigation must
+  // then leave the keyboard at the chosen heading, even after an animated exit.
+  if (arrival) {
+    arrival.focus({ preventScroll: true });
+    arrival = null;
   }
 }
-sheet.addEventListener("close", closeChapters);
+sheet.addEventListener("close", () => {
+  if (!sheet.open) closeChapters();
+});
+sheet.addEventListener("click", (event) => {
+  if (event.target !== sheet) return;
+  const box = sheet.getBoundingClientRect();
+  if (
+    event.clientX < box.left ||
+    event.clientX > box.right ||
+    event.clientY < box.top ||
+    event.clientY > box.bottom
+  )
+    dismissChapters();
+});
 sheet.addEventListener("keydown", (event) => {
   if (event.key === "Escape") event.stopPropagation();
 });
@@ -115,12 +153,14 @@ sheet.addEventListener("cancel", (event) => {
   dismissChapters();
 });
 q(".dismiss").onclick = dismissChapters;
-outline.addEventListener("click", (event) => {
-  if (sheet.open && event.target === outline.firstElementChild) event.preventDefault();
-  if (desktop.matches || event.metaKey || event.ctrlKey || event.shiftKey) return;
-  if (event.target.closest("a")) {
-    if (sheet.open) dismissChapters();
-    else {
+chapters.addEventListener("click", (event) => {
+  if (desktop.matches || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  const anchor = event.target.closest("a");
+  if (anchor) {
+    if (sheet.open) {
+      arrival = document.getElementById(anchor.hash.slice(1));
+      dismissChapters();
+    } else {
       // Finish the header reflow before the browser resolves the fragment.
       outline.setAttribute("data-jump", "");
       outline.open = false;
@@ -130,11 +170,12 @@ outline.addEventListener("click", (event) => {
 });
 function layout() {
   closeChapters();
+  outline.setAttribute("data-jump", "");
   outline.open = desktop.matches;
+  requestAnimationFrame(() => outline.removeAttribute("data-jump"));
   if (desktop.matches) sidebar.append(downloads);
   else spread.append(downloads);
   trail.hidden = desktop.matches;
-  scrollBox = !desktop.matches && trail.dataset.trail === "open" ? spread : pageScroll;
   if (desktop.matches) sidebar.insertBefore(cut, q(".readout"));
   else trail.prepend(cut);
 }
@@ -143,29 +184,34 @@ desktop.addEventListener("change", layout);
 
 // Slide along the miniature landscape to scrub. A tap opens the same chapter list.
 let dragStart,
+  dragBounds,
   dragged = false;
 trail.onpointerdown = (event) => {
   if (!event.isPrimary || event.button !== 0) return;
   trail.setPointerCapture(event.pointerId);
   dragStart = event.clientX;
+  const print = cut.getBoundingClientRect();
+  dragBounds =
+    dragStart >= print.left && dragStart <= print.right ? print : trail.getBoundingClientRect();
   dragged = false;
 };
 trail.onpointermove = trail.onpointerup = (event) => {
   if (!trail.hasPointerCapture(event.pointerId)) return;
   if (!dragged && Math.abs(event.clientX - dragStart) < 5) return;
   dragged = true;
-  const rect = cut.getBoundingClientRect();
-  jumpTo(distance() * clamp((event.clientX - rect.left) / rect.width));
+  jumpTo(distance() * clamp((event.clientX - dragBounds.left) / dragBounds.width));
 };
 trail.onclick = (event) => {
   if (dragged && event.detail) return;
-  sheet.append(outline);
-  outline.open = true;
+  if (sheet.open) return;
+  chapterPanel.append(chapters);
   sheet.showModal();
+  trail.setAttribute("aria-expanded", "true");
 };
 trail.onkeydown = (event) => {
   const y = scrollBox.scrollTop;
-  const top = scrollBox === spread ? spread.getBoundingClientRect().top : 0;
+  if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
+  const top = trail.dataset.trail === "open" ? trail.offsetHeight : 0;
   const offset = ({ heading }) => heading.getBoundingClientRect().top - top + y - 24;
   const targets = {
     Home: 0,
@@ -185,7 +231,7 @@ let current;
 function update() {
   if (!active() || !scene) return;
   const progress = fraction();
-  const top = scrollBox === spread ? spread.getBoundingClientRect().top : 0;
+  const top = trail.dataset.trail === "open" ? trail.offsetHeight : 0;
   const chapter =
     progress >= 0.9999
       ? sections.at(-1)
@@ -194,34 +240,44 @@ function update() {
         ) || sections[0];
   if (current !== chapter) {
     current?.link.removeAttribute("aria-current");
-    if (current?.details) current.details.open = false;
+    if (current?.details && !current.details.contains(document.activeElement))
+      current.details.open = false;
     if (chapter.details) chapter.details.open = true;
     chapter.link.setAttribute("aria-current", "location");
     current = chapter;
-    if (desktop.matches && outline.open) {
+    if (desktop.matches && outline.open && !outline.contains(document.activeElement)) {
       // Only scroll the chapter list, never the article, to reveal the active link.
       const bounds = outline.getBoundingClientRect();
       const link = chapter.link.getBoundingClientRect();
-      if (link.top < bounds.top) outline.scrollTop += link.top - bounds.top;
-      else if (link.bottom > bounds.bottom) outline.scrollTop += link.bottom - bounds.bottom;
+      if (link.top < bounds.top)
+        outline.scrollBy({ top: link.top - bounds.top, behavior: moving() ? "smooth" : "instant" });
+      else if (link.bottom > bounds.bottom)
+        outline.scrollBy({
+          top: link.bottom - bounds.bottom,
+          behavior: moving() ? "smooth" : "instant",
+        });
     }
   }
   const percent = (distance() - scrollBox.scrollTop < 1 ? 100 : Math.floor(progress * 100)) + "%";
   setLabel(position, percent);
   walk(progress);
   if (!desktop.matches) {
-    trail.setAttribute("aria-label", "Open chapters, " + percent + " read");
     const label = q(".trail-label", trail);
     const left = Math.ceil(Number(trail.dataset.minutes) * (1 - progress));
     const time = left ? left + " min left" : "Done";
     const text = { clock: time, split: percent + " · " + time }[trail.dataset.trail] || percent;
+    const name = "Open chapters, " + percent + " read" + (text === percent ? "" : ", " + time);
+    if (trail.getAttribute("aria-label") !== name) trail.setAttribute("aria-label", name);
     setLabel(label, text);
   }
 }
-function enter({ index = 0, still = false, hash = "", y = 0, focus = false } = {}) {
-  root.hidden = false;
+function setPaused(still) {
   paused = still;
   root.toggleAttribute("data-still", still);
+}
+function enter({ index = 0, still = false, hash = "", focus = false } = {}) {
+  root.hidden = false;
+  setPaused(still);
   scene = routes[index] || routes[0];
   useScene(scene);
   cut.hidden = false;
@@ -230,7 +286,7 @@ function enter({ index = 0, still = false, hash = "", y = 0, focus = false } = {
     target.scrollIntoView();
     target.focus({ preventScroll: true });
   } else {
-    jumpTo(y);
+    jumpTo(0);
     if (focus) q("#essay-heading").focus({ preventScroll: true });
   }
   update();
@@ -239,38 +295,13 @@ function exit() {
   closeChapters();
   root.hidden = true;
 }
-// Settle at a line boundary only after the native scroll gesture has ended.
-spread.addEventListener("scrollend", () => {
-  if (
-    scrollBox !== spread ||
-    !active() ||
-    motion.matches ||
-    paused ||
-    (dragged && trail.matches(":active"))
-  )
-    return;
-  const { top, left } = spread.getBoundingClientRect();
-  const paragraph = document
-    .elementFromPoint(left + spread.clientWidth / 2, top + 1)
-    ?.closest(".prose p");
-  if (!paragraph || paragraph.getBoundingClientRect().top >= top) return;
-  const line = parseFloat(getComputedStyle(paragraph).lineHeight);
-  const offset = top - paragraph.getBoundingClientRect().top;
-  const adjustment = Math.round(offset / line) * line - offset;
-  if (
-    Math.abs(adjustment) > 1 &&
-    scrollBox.scrollTop > line &&
-    distance() - scrollBox.scrollTop > line
-  )
-    jumpTo(scrollBox.scrollTop + adjustment);
-});
-spread.addEventListener("scroll", update, { passive: true });
 new ResizeObserver(update).observe(spread);
 eventTarget.addEventListener("scroll", update, { passive: true });
 eventTarget.addEventListener("resize", update);
 new ResizeObserver(update).observe(root);
-if (embedded) window.nebelaArticle = { enter, exit, scrollTop: () => scrollBox.scrollTop };
-else {
+if (embedded)
+  window.nebelaArticle = { enter, exit, setPaused, scrollTop: () => scrollBox.scrollTop };
+if (active()) {
   scene = routes[0];
   useScene(scene);
   cut.hidden = false;

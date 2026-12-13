@@ -341,14 +341,6 @@ function switchSize(on, profileChange = false) {
   closeup = on;
   hideTip();
   root.classList.toggle("closeup", on);
-  near.setAttribute("aria-pressed", String(on));
-  near.title = on ? "Back to the homepage" : "See the character up close";
-  near.setAttribute("aria-label", on ? "Homepage" : "Close-up");
-  $("span", near).textContent = on ? "Homepage" : "Close-up";
-  $("path", near).setAttribute(
-    "d",
-    on ? "M3 7h4V3m6 0v4h4M3 13h4v-4m6 0v4h4" : "M7 3H3v4m10-4h4v4M3 13v4h4m10-4v4h-4"
-  );
   ink(true);
   progress = onCourse(progress);
   goal = onCourse(goal);
@@ -362,22 +354,23 @@ function switchSize(on, profileChange = false) {
   drawFrame(0);
   modeTo(shared, on);
 }
+$("#exitStudio").onclick = () => {
+  switchSize(false);
+  vista.focus({ preventScroll: true });
+};
 function flipPerson() {
   const n = fact.indexOf(kind);
   selectRole(fact[(n + 1) % fact.length]);
   beam();
 }
-ctrlKeys.forEach((b, i) => (b.onclick = () => selectRole(fact[i])));
-near.onclick = () => switchSize(!closeup);
 sign.onclick = () => (sheet.dataset.page !== "writing" ? go("writing") : flipPerson());
-$("#tone").onclick = (e) => {
-  const b = e.currentTarget,
-    light = root.classList.toggle("light");
-  b.title = light ? "Switch to graphite" : "Switch to paper";
-  b.setAttribute("aria-label", b.title);
-  ink(true);
+document.addEventListener("themechange", () => {
+  if (isUp()) ink(true);
+});
+halt.onclick = () => {
+  switchMotion(!isPaused);
+  say(isPaused ? "Motion paused." : "Motion resumed.");
 };
-halt.onclick = () => switchMotion(!isPaused);
 const edgeArt =
   '<svg viewBox="0 0 28 24" stroke="currentColor" fill="none" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13Q12 11 25 12M16 5L25 12L17 19"/></svg>';
 for (const where of ["left", "right"]) {
@@ -480,7 +473,13 @@ vista.onpointerup = (e) => {
   if (touchOrigin === null || touchOrigin !== e.pointerId || !isUp()) return;
   touchOrigin = null;
   look(e);
-  endAct(performance.now() - fingerAt < 263);
+  const bounds = vista.getBoundingClientRect();
+  const outside =
+    e.clientX < bounds.left ||
+    e.clientX > bounds.right ||
+    e.clientY < bounds.top ||
+    e.clientY > bounds.bottom;
+  endAct(performance.now() - fingerAt < 263, outside);
   if (e.pointerType === "touch") interest = false;
   atEdge();
 };
@@ -488,7 +487,7 @@ vista.onclick = (e) => {
   if (!e.detail && isUp() && !spacePress) tapRidge();
 };
 vista.onkeydown = (e) => {
-  if (e.defaultPrevented) return;
+  if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
   let offset = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: 1, ArrowDown: -1 }[e.key];
   if (!isUp() || !offset) return;
   e.preventDefault();
@@ -501,7 +500,8 @@ vista.onkeydown = (e) => {
 };
 root.addEventListener("click", (e) => {
   const link = e.target.closest('a[href^="#"]');
-  if (!link || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  if (!link || link === skip || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button)
+    return;
   e.preventDefault();
   hideTip();
   const target = link.hash.slice(1);
@@ -530,7 +530,6 @@ function syncPage() {
 }
 new MutationObserver(syncPage).observe(sheet, { attributes: true, attributeFilter: ["data-page"] });
 document.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && landscapeMenu.matches(":popover-open")) return;
   if (
     !isUp() ||
     e.defaultPrevented ||
@@ -549,8 +548,9 @@ document.addEventListener("keydown", (e) => {
     e.preventDefault();
     return;
   }
-  // Single-key scene shortcuts belong to the focused landscape on About.
-  if (sheet.dataset.page === "about" && e.target !== vista) return;
+  // Character shortcuts only belong to the landscape while it has focus.
+  if (e.target !== vista) return;
+  if (e.key === "s" && !e.repeat) return toggleSound();
   const n = Number(e.key) - 1;
   if (fact[n]) {
     if (!e.repeat) selectRole(fact[n]);
@@ -580,9 +580,7 @@ document.addEventListener("keydown", (e) => {
     undoLine();
     return;
   }
-  const onStage =
-    !e.target.closest("a,button") || e.target === vista || e.target.closest("button[data-kind]");
-  if (e.code === "Space" && onStage) {
+  if (e.code === "Space") {
     e.preventDefault();
     if (!spacePress && !e.repeat) {
       spacePress = kind;
@@ -633,29 +631,14 @@ const frameResize = new ResizeObserver(() => {
 });
 frameResize.observe(vista);
 frameResize.observe(page);
+frameResize.observe(leaf);
 document.fonts.ready.then(() => {
   ink();
 });
-readContext = () => ({ index: pick, choosePlace, light: !nightInk(), still: !motionOK(), fadeOut });
+readContext = () => ({ index: pick, choosePlace, selectRole, still: !motionOK(), fadeOut });
 choosePlace(0, false);
 changeRole("travel", { first: true });
 switchMotion(isPaused);
-if (!inline) beam();
+beam();
 if (sheet.dataset.page !== "writing") syncPage();
 wake();
-const landscapeMenu = $("#landOptions"),
-  landscapeOptions = $(".adjust", deskHome);
-function setLandscapeMenu() {
-  if (!landscapeMenu.matches(":popover-open")) return;
-  const b = landscapeOptions.getBoundingClientRect();
-  landscapeMenu.style.left =
-    clamp(b.right - landscapeMenu.offsetWidth, 12, innerWidth - landscapeMenu.offsetWidth - 12) +
-    "px";
-  landscapeMenu.style.top =
-    clamp(b.bottom + 4, 12, innerHeight - landscapeMenu.offsetHeight - 12) + "px";
-}
-landscapeMenu.addEventListener("toggle", setLandscapeMenu);
-window.addEventListener("resize", setLandscapeMenu);
-landscapeMenu.addEventListener("click", (e) => {
-  if (e.target.closest("button:not(#sound,#tone)")) landscapeMenu.hidePopover();
-});
