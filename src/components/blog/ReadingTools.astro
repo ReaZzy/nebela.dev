@@ -50,12 +50,12 @@ const line = "M" + trail.ground.map((y, i) => `${i + 0.5} ${y}`).join("L");
     >
       Contents <Icon name="chev" />
     </button>
-    <Theme />
-  </div>
-  <div class="outline-home">
     <a class="contents-link" href="#contents">
       Contents <Icon name="chev" />
     </a>
+    <Theme />
+  </div>
+  <div class="outline-home">
     <details id="contents" class="toc" open tabindex="-1">
       <summary>
         Contents <Icon name="chev" />
@@ -66,13 +66,27 @@ const line = "M" + trail.ground.map((y, i) => `${i + 0.5} ${y}`).join("L");
             <li>
               <a href={"#" + id}>{text}</a>
               {items.length > 0 && (
-                <ol>
-                  {items.map((item) => (
-                    <li>
-                      <a href={"#" + item.id}>{item.text}</a>
-                    </li>
-                  ))}
-                </ol>
+                <>
+                  <button
+                    class="fold"
+                    type="button"
+                    hidden
+                    aria-controls={`sub-${id}`}
+                    aria-expanded="true"
+                    aria-label={`Subsections of ${text}`}
+                  >
+                    <Icon name="chev" />
+                  </button>
+                  <div class="branches" id={`sub-${id}`}>
+                    <ol>
+                      {items.map((item) => (
+                        <li>
+                          <a href={"#" + item.id}>{item.text}</a>
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                </>
               )}
             </li>
           ))}

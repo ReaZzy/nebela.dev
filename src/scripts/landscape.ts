@@ -1,5 +1,15 @@
 import { places, type Scene } from "@/content/terrain";
-import { mount, setPaused, step, cycle, cancelPress, press, aim, nudge } from "./scene/engine.js";
+import {
+  changingPlace,
+  mount,
+  setPaused,
+  step,
+  cycle,
+  cancelPress,
+  press,
+  aim,
+  nudge,
+} from "./scene/engine.js";
 
 const land = document.querySelector<HTMLElement>(".land")!;
 const plate = land.querySelector<HTMLElement>(".plate")!;
@@ -15,6 +25,11 @@ let version = 0;
 let selected = 0;
 let stamp = "";
 let crossing = 0;
+let changing = false;
+let lastTurn = -Infinity;
+export function turning() {
+  return changing || changingPlace() || performance.now() - lastTurn < 290;
+}
 const names: Record<string, string> = {
   walk: "Walker",
   photo: "Photographer",
@@ -85,12 +100,17 @@ async function render(direction = 0) {
   try {
     pair = await Promise.all([load("/photos/" + id + ".jpg"), load("/scenes/" + id + ".png")]);
   } catch {
-    if (token === version) stamp = "";
+    if (token === version) {
+      stamp = "";
+      changing = false;
+    }
     return;
   }
   if (token !== version) return;
   const [photo, mask] = pair;
-  mount(selected, Object.assign(photo, { mask }), direction, cross);
+  await mount(selected, Object.assign(photo, { mask }), direction, cross, () => token === version);
+  if (token !== version) return;
+  changing = false;
   if (!desk) {
     actor.disabled = false;
     actor.removeAttribute("aria-hidden");
@@ -105,6 +125,10 @@ export function setScene(id: Scene) {
     0,
     places.findIndex((p) => p.id === id)
   );
+  if (land.dataset.art !== id) {
+    changing = true;
+    lastTurn = performance.now();
+  }
   land.dataset.art = id;
   void render(crossing);
 }

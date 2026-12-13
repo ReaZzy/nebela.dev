@@ -164,7 +164,9 @@ function rebuildRidge(old, mode, dir = 1) {
   if (!old || !map || old.W !== W || !motionOK()) return;
   if (old.print === map.print) return;
   const height = Math.max(old.H, H);
-  const density = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(1400000 / (W * height)));
+  // Only the moving dissolve uses a lighter buffer. Its final frame is
+  // replaced with the full-resolution ink canvas.
+  const density = Math.min(devicePixelRatio || 1, 1.5, Math.sqrt(620000 / (W * height)));
   const w = Math.ceil(W * density),
     h = Math.ceil(height * density);
   const ctx = draw(w, h);
@@ -980,7 +982,21 @@ function exposeSky(skyCtx, changed) {
   fade.finished.then(finish, finish);
 }
 
-function mount(index, pic, travel, callback) {
+async function mount(index, pic, travel, callback, current) {
+  // Leave the live scene running until both new layers are complete.
+  const cfg = places[index];
+  const width = root.clientWidth;
+  const altitude = document.body.clientHeight;
+  const scale = avatar.offsetWidth / 120;
+  const crop = framingFor(index, width, altitude);
+  const frame = composition(cfg, pic, width, altitude, crop, scale);
+  const ink = await finishPrint(inkRows(frame, cfg), current);
+  if (!ink || !current()) return;
+  const sky = await finishPrint(
+    skyImpression(cfg, frame, altitude, skyPalette[cfg.id], nightInk()),
+    current
+  );
+  if (!sky || !current()) return;
   const first = !map;
   const changed = index !== pick;
   const before = changed ? previousRidge() : null;
@@ -989,16 +1005,15 @@ function mount(index, pic, travel, callback) {
   const dir = travel || (index > pick ? 1 : -1);
   pick = index;
   onCross = callback;
-  const cfg = places[pick];
-  W = root.clientWidth;
-  const altitude = document.body.clientHeight;
+  W = width;
   root.style.setProperty("--altitude", altitude + "px");
   document.body.style.setProperty("--scene-green", skyPalette[cfg.id].green);
   document.body.style.setProperty("--scene-key", skyPalette[cfg.id].key);
-  const crop = framingFor(index, W, altitude);
+
   H = crop.H;
   vista.style.height = H + "px";
-  u = avatar.offsetWidth / 120;
+  vista.style.setProperty("--plate-height", H + "px");
+  u = scale;
   fxHeight = Math.round(Math.min(altitude, H + u * 194 + 47));
   ctxTop = fxHeight - H;
   const dpr = Math.min(2, devicePixelRatio || 1, Math.sqrt(1650000 / (W * fxHeight)));
@@ -1009,8 +1024,7 @@ function mount(index, pic, travel, callback) {
     c.setTransform(dpr, 0, 0, dpr, 0, dpr * ctxTop);
     c.lineCap = c.lineJoin = "round";
   }
-  const frame = composition(cfg, pic, W, altitude, crop);
-  const ink = finishPrint(inkRows(frame, cfg));
+
   const [tx, ty] = cfg.subject;
   map = {
     ...frame,
@@ -1020,7 +1034,7 @@ function mount(index, pic, travel, callback) {
   };
   rim = map.edge;
   pathHeights = map.feet;
-  const sky = finishPrint(skyImpression(cfg, map, altitude, skyPalette[cfg.id], nightInk()));
+
   const skyCtx = draw(sky.width, sky.height);
   skyCtx.putImageData(sky, 0, 0);
   exposeSky(skyCtx, changed);
@@ -1060,7 +1074,7 @@ function mount(index, pic, travel, callback) {
   }
   drawFrame(0);
 }
-export { mount, setPaused, advance as step, cycle, press, aim, nudge };
+export { changingPlace, mount, setPaused, advance as step, cycle, press, aim, nudge };
 
 export {
   root,

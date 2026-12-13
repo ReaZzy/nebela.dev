@@ -1,14 +1,15 @@
-import { setScene } from "./landscape";
+import { setScene, turning } from "./landscape";
 import type { Scene } from "@/content/terrain";
 const rail = document.querySelector<HTMLElement>(".rail")!;
 const frames = [...rail.querySelectorAll("a")];
 const view = document.querySelector<HTMLAnchorElement>("#view")!;
 const label = view.querySelector("span")!;
 const arrows = document.querySelector<HTMLElement>(".arrows")!;
-const small = matchMedia("(max-width:48rem)");
+const small = matchMedia("(max-width:48rem) and (max-height:45.99rem), (max-width:369px)");
 let selected = 0;
 
 function select(index: number, focus = false) {
+  if (turning()) return;
   const changed = index !== selected;
   selected = (index + frames.length) % frames.length;
   const frame = frames[selected];
@@ -49,7 +50,7 @@ frames.forEach((frame, i) => {
   frame.setAttribute("role", "button");
   frame.addEventListener("click", (event) => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-    if (i === selected) return;
+    if (i === selected && !turning()) return;
     event.preventDefault();
     select(i, true);
   });

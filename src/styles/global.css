@@ -298,8 +298,14 @@ details[open] > summary .chev {
   color: var(--fir);
   text-decoration: underline;
 }
-.formats [role="status"]:empty {
-  display: none;
+.formats textarea {
+  width: 100%;
+  min-height: 7rem;
+  font: 0.9rem var(--mono);
+}
+.formats [role="status"] {
+  display: block;
+  min-height: 1.55em;
 }
 .formats [role="status"] {
   font-size: 0.88rem;

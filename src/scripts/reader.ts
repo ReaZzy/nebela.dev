@@ -20,6 +20,42 @@ const sections = [...menu.querySelectorAll("a")].map((link) => ({
   top: 0,
   heading: document.getElementById(link.hash.slice(1))!,
 }));
+const groups = [...menu.querySelectorAll<HTMLButtonElement>(".fold")].map((button) => {
+  const branch = button.nextElementSibling as HTMLElement;
+  const row = button.parentElement!;
+  const expand = (open: boolean) => {
+    button.setAttribute("aria-expanded", String(open));
+    branch.inert = !open;
+  };
+  button.addEventListener("click", () => {
+    expand(branch.inert);
+    arrangeOutline();
+  });
+  button.hidden = false;
+  return { row, branch, expand };
+});
+
+// Keep the article and the top-level rows in their original layout slots.
+// Only the sections after an open branch need a visual offset.
+const rows = [...menu.querySelectorAll<HTMLElement>(":scope > ol > li")];
+function arrangeOutline() {
+  const heights = new Map(
+    groups.map(({ row, branch }) => [row, branch.inert ? 0 : branch.offsetHeight])
+  );
+  let offset = 0;
+  for (const row of rows) {
+    row.style.transform = `translateY(${offset}px)`;
+    offset += heights.get(row) ?? 0;
+  }
+  menu.style.paddingBottom = offset + "px";
+}
+function revealCurrent() {
+  if (!active || compact || !details.open || menu.contains(document.activeElement)) return;
+  const rect = pane.getBoundingClientRect();
+  const link = active.link.getBoundingClientRect();
+  if (link.top < rect.top) pane.scrollTop += link.top - rect.top;
+  else if (link.bottom > rect.bottom) pane.scrollTop += link.bottom - rect.bottom;
+}
 let active: (typeof sections)[number] | undefined;
 let compact: boolean | undefined;
 let request = 0;
@@ -39,7 +75,7 @@ if (trail !== trails[0]) {
   cut.querySelector("img")!.src = "/writing/trail-" + surface + ".webp";
   cut.style.aspectRatio = w + "/" + h;
   cut.style.setProperty("--walker", (16 / w) * 100 + "%");
-  cut.style.width = w + "px";
+  cut.style.setProperty("--trail-width", w + "px");
   track.setAttribute("viewBox", "0 0 " + w + " " + h);
   track
     .querySelector("path")!
@@ -57,14 +93,14 @@ if (trail.water) {
 
 // The trail is a position indicator only. Scrolling the document is always native.
 function drawProgress(fraction: number) {
-  const { w, h, ground } = trail;
+  const { w, ground } = trail;
   const x = 8 + (w - 16) * fraction;
   const i = Math.floor(x - 0.5);
   const y = ground[i] + (ground[i + 1] - ground[i]) * (x - 0.5 - i);
   const step = reduced.matches ? 0 : Math.sin((x - 8) * 0.48);
   const tilt = Math.max(-7, Math.min(7, (ground[i + 3] - ground[i - 3]) * 1.6));
-  walker.style.left = (x / w) * 100 + "%";
-  walker.style.top = ((y - 13.84) / h) * 100 + "%";
+  // Translate relative to the 16-unit walker, scaled with the trail.
+  walker.style.transform = `translate(${(x / 16) * 100}%, ${((y - 13.84) / ((16 * 116) / 120)) * 100}%)`;
   if (trail.water) {
     const submerged = x < trail.water;
     swim.style.display = submerged ? "" : "none";
@@ -94,20 +130,24 @@ function refresh() {
   }
   const distance = document.documentElement.scrollHeight - innerHeight;
   const done = distance - position < 2;
-  const threshold = Math.max(inset + 36, innerHeight * 0.19);
+  // Track the anchor just below the sticky bar. A viewport percentage
+  // skips a chapter when its first subheading immediately follows it.
+  const threshold = inset + 44;
   const current =
     (done ? sections.at(-1) : sections.findLast(({ top }) => top <= position + threshold)) ??
     sections[0];
   if (current !== active) {
+    for (const { row, branch, expand } of groups) {
+      const reading = row.contains(current.link);
+      if (!active || reading !== row.contains(active.link)) {
+        if (reading || !branch.contains(document.activeElement)) expand(reading);
+      }
+    }
     active?.link.removeAttribute("aria-current");
     current.link.setAttribute("aria-current", "location");
     active = current;
-    if (!compact && details.open && !menu.contains(document.activeElement)) {
-      const rect = pane.getBoundingClientRect();
-      const link = current.link.getBoundingClientRect();
-      if (link.top < rect.top) pane.scrollTop += link.top - rect.top;
-      else if (link.bottom > rect.bottom) pane.scrollTop += link.bottom - rect.bottom;
-    }
+    arrangeOutline();
+    revealCurrent();
   }
   drawProgress(done ? 1 : Math.max(0, position / Math.max(1, distance)));
 }
@@ -121,6 +161,7 @@ function remeasure() {
 }
 function restore() {
   details.append(menu);
+  arrangeOutline();
   trigger.setAttribute("aria-expanded", "false");
 }
 
@@ -133,6 +174,7 @@ function resize() {
     restore();
     trigger.hidden = !small;
     details.open = !small;
+    active?.link.removeAttribute("aria-current");
     active = undefined;
   }
   bar.classList.toggle("tall", small && bar.offsetHeight > Math.max(74, innerHeight * 0.22));
@@ -146,6 +188,7 @@ function enhance() {
   trigger.addEventListener("click", () => {
     holder.append(menu);
     dialog.showModal();
+    arrangeOutline();
     trigger.setAttribute("aria-expanded", "true");
     if (active)
       dialog.scrollTop +=
@@ -185,7 +228,14 @@ function enhance() {
     )
       dialog.close();
   });
+  menu.classList.add("folding");
+  const observeBranches = new ResizeObserver(arrangeOutline);
+  for (const { branch } of groups) observeBranches.observe(branch);
+  menu.addEventListener("transitionend", (event) => {
+    if (event.propertyName === "transform") revealCurrent();
+  });
   resize();
+  requestAnimationFrame(() => menu.classList.add("following"));
   if (compact && location.hash === "#contents") trigger.click();
   new ResizeObserver(resize).observe(bar);
   new ResizeObserver(remeasure).observe(document.querySelector("article")!);

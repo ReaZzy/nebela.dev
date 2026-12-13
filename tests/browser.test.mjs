@@ -105,6 +105,10 @@ for (const engine of [chromium, webkit]) {
           initial
         );
         await page.locator("[data-place=steam]").click();
+        await page.evaluate(() => {
+          for (let i = 0; i < 10; i++) document.querySelector(".arrows button:last-child").click();
+        });
+        assert.equal(await page.locator(".land").getAttribute("data-art"), "steam");
         await page.waitForFunction(
           () => document.querySelector(".land[data-art=steam] .print canvas")?.style.height
         );
@@ -195,7 +199,16 @@ for (const engine of [chromium, webkit]) {
             .locator(`.outline a[aria-current="location"][href="#${id}"]`)
             .waitFor({ state: "attached" });
         }
+        const first = page.locator('.fold[aria-controls="sub-being-a-sdet"]');
+        const second = page.locator('.fold[aria-controls="sub-coming-back"]');
         await checkSection("reduce-friction");
+        assert.equal(await first.getAttribute("aria-expanded"), "true");
+        await checkSection("coming-back");
+        assert.equal(await first.getAttribute("aria-expanded"), "false");
+        assert.equal(await second.getAttribute("aria-expanded"), "true");
+        await checkSection("being-a-sdet");
+        assert.equal(await first.getAttribute("aria-expanded"), "true");
+        assert.equal(await second.getAttribute("aria-expanded"), "false");
         await page.setViewportSize({ width: 1080, height: 720 });
         await checkSection("being-a-sdet");
         await checkSection("have-meaningful-error-messages");
@@ -242,17 +255,23 @@ for (const engine of [chromium, webkit]) {
             },
           })
         );
-        await page.locator(".formats button").click();
+        assert.equal(await page.locator('.formats a[type="text/markdown"]').count(), 0);
+        await page.getByRole("button", { name: "Copy Markdown" }).click();
         await page.waitForFunction(() => window.copied);
+        assert.ok(
+          (await page.evaluate(() => window.copied)).includes("Software Developer in Test")
+        );
         assert.equal(
           await page.evaluate(() => window.copied),
           readFileSync("dist" + post + "article.md", "utf8")
         );
         await page.locator(".posts h2 a").click();
+        assert.ok(await page.locator(".topline").evaluate((el) => el.offsetHeight < 70));
         await page.locator(".open-menu").click();
         await page.keyboard.press("Escape");
         await page.locator(".open-menu:focus").waitFor();
         await page.keyboard.press("Enter");
+        await page.locator('.fold[aria-controls="sub-being-a-sdet"]').press("Enter");
         const id = "have-meaningful-error-messages";
         await page.locator(`.outline a[href="#${id}"]`).press("Enter");
         await page.locator("#" + id + ":focus").waitFor();
@@ -310,7 +329,8 @@ for (const engine of [chromium, webkit]) {
             .evaluate((el) => el.getBoundingClientRect().top < innerHeight / 2)
         );
         await page.locator(".formats summary").click();
-        assert.ok(await page.locator('.formats a[type="text/markdown"]').isVisible());
+        assert.ok(await page.locator('.formats a[type="application/pdf"]').isVisible());
+        assert.equal(await page.locator('.formats a[type="text/markdown"]').count(), 0);
         await page.goto(host + "/");
         await page.locator('[data-place="steam"]').click();
         await page.locator("#steam:target").waitFor();
@@ -318,6 +338,23 @@ for (const engine of [chromium, webkit]) {
       }
     );
 
+    await suite.test(
+      "Portrait and landscape frames keep gallery navigation in place",
+      async (t) => {
+        const page = await visit(browser, t);
+        await page.goto(host + "/photos/coast-and-city/");
+        const links = page.locator(".series-links");
+        await page.locator(".enhanced .pager").waitFor();
+        const top = await links.evaluate((el) => el.offsetTop);
+        const current = page.locator(".album figure:not([hidden]) img");
+        const landscape = (img) => img.width > img.height;
+        assert.equal(await current.evaluate(landscape), true);
+        await page.locator(".photo-index a").nth(4).click();
+        assert.equal(await current.evaluate(landscape), false);
+        assert.equal(await links.evaluate((el) => el.offsetTop), top);
+        assert.equal(await page.locator(".album figure:visible").count(), 1);
+      }
+    );
     if (engine === chromium)
       await suite.test(
         "No axe violations or horizontal overflow in either color scheme",

@@ -19,6 +19,7 @@ interface Props {
 }
 const { album, next } = Astro.props;
 const { frames, title } = album;
+const stageRatio = Math.min(...frames.map((frame) => frame.ratio ?? frame.width / frame.height));
 const named = album.slug === ridge.slug;
 const url = absolute(pathFor(album));
 const schema = {
@@ -96,7 +97,7 @@ const description = named
             </a>
           ))}
         </nav>
-        <div class="album">
+        <div class="album" style={{ "--stage-ratio": stageRatio }}>
           {frames.map((frame, i) => (
             <figure id={frame.id} tabindex="-1">
               <a

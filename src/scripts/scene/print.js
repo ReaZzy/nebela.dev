@@ -111,13 +111,19 @@ function traceTerrain(cfg, frame, pixels, w, h) {
 function exposePaper(plate, photo, region) {
   plate.drawImage(photo, ...region, 0, 0, plate.canvas.width, plate.canvas.height);
 }
-// The same steps can run now (first view, reading progress) or a few
-// rows at a time between frames (neighbouring photographs).
-function finishPrint(job) {
-  let step;
-  do step = job.next();
-  while (!step.done);
-  return step.value;
+// Yield between scanline batches. Never commit a partial plate or finish
+// work superseded by a resize, a theme change or a new selection.
+async function finishPrint(job, current) {
+  let start = performance.now();
+  while (current()) {
+    const step = job.next();
+    if (step.done) return step.value;
+    if (performance.now() - start < 7) continue;
+    // Each batch resumes the same generator after the browser paints.
+    // oxlint-disable-next-line no-await-in-loop
+    await new Promise(requestAnimationFrame);
+    start = performance.now();
+  }
 }
 function* inkRows(frame, cfg) {
   const { pic: photo, sx, sy, sw, sh, W, H } = frame;

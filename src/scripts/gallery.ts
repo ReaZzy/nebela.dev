@@ -3,6 +3,7 @@ const lightbox = document.querySelector<HTMLDialogElement>("#lightbox")!;
 if (typeof lightbox.showModal === "function") attachZoom(lightbox, ".album .enlarge");
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 let pending: HTMLElement | undefined;
+let fading = false;
 
 function crossfade(from: number, to: number) {
   const image = shots[to].querySelector("img")!;
@@ -31,7 +32,11 @@ function crossfade(from: number, to: number) {
     if (current !== to || pending !== ghost) return;
     pending = undefined;
     const fade = ghost.animate([{ opacity: 1 }, { opacity: 0 }], 135);
-    fade.onfinish = () => ghost.remove();
+    fading = true;
+    fade.onfinish = () => {
+      ghost.remove();
+      fading = false;
+    };
     image.animate(
       [
         { opacity: 0.5, translate: direction * 10 + "px 0" },
@@ -91,6 +96,7 @@ for (const link of [...links, previous, next]) {
   link.addEventListener("click", (event) => {
     if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || event.button) return;
     event.preventDefault();
+    if (pending || fading) return;
     if (location.hash !== link.hash) history.pushState(null, "", link.hash);
     show(true);
   });

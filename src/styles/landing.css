@@ -472,3 +472,22 @@
     line-height: 1.4;
   }
 }
+
+/* The longest label reserves its own footprint, including before JS. */
+#view {
+  justify-content: space-between;
+  width: 10rem;
+  max-width: calc(100% - 5.5rem);
+}
+@media (min-width: 48.001rem) {
+  .cover .place {
+    width: 18rem;
+  }
+}
+#view .icon {
+  flex: none;
+}
+.place .arrows[hidden] {
+  display: flex !important;
+  visibility: hidden;
+}

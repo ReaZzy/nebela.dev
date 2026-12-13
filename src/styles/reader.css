@@ -332,7 +332,6 @@
 }
 .outline a[aria-current] {
   color: var(--fir);
-  font-weight: 620;
   text-decoration: underline;
   text-decoration-thickness: 1.5px;
   text-underline-offset: 0.23em;
@@ -359,12 +358,14 @@
   letter-spacing: -0.034em;
 }
 .meter .percent {
+  text-align: right;
+  min-width: 4ch;
   white-space: nowrap;
 }
 .meter .cut {
   flex-shrink: 0;
   display: block;
-  width: 146px;
+  width: var(--trail-width, 146px);
   aspect-ratio: 150 / 40;
   --walker: 10.667%;
   position: relative;
@@ -509,10 +510,10 @@ dialog form button {
   }
   .ready .way {
     position: sticky;
-    border-bottom: 1px solid color-mix(in srgb, var(--rule) 70%, transparent);
+    box-shadow: inset 0 -1px color-mix(in srgb, var(--rule) 70%, transparent);
   }
   .topline {
-    gap: 0 0.7rem;
+    gap: 0 0.45rem;
     min-height: 3.37rem;
     padding-top: env(safe-area-inset-top);
     font-size: 0.95rem;
@@ -567,7 +568,7 @@ dialog form button {
     font-size: 0.8rem;
   }
   .meter .cut {
-    width: clamp(55px, 18vw, 112px);
+    width: clamp(50px, 16vw, 112px);
     height: auto;
   }
   .reader main {
@@ -701,4 +702,73 @@ dialog .outline {
 }
 .signature > g:last-child {
   fill: var(--fir);
+}
+
+.outline li:has(> .fold) {
+  position: relative;
+}
+.outline li:has(> .fold:not([hidden])) > a {
+  margin-right: 44px;
+}
+.outline .fold {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+}
+.fold[aria-expanded="false"] .icon {
+  rotate: -90deg;
+}
+.folding {
+  overflow: clip;
+  overflow-anchor: none;
+}
+.folding .branches {
+  position: absolute;
+  inset: 100% 0 auto;
+  clip-path: inset(0);
+}
+.folding .branches[inert] {
+  clip-path: inset(0 0 100%);
+  opacity: 0;
+}
+.outline-home {
+  overflow-anchor: none;
+  scrollbar-gutter: stable;
+}
+.outline .branches > ol {
+  overflow: clip;
+  min-height: 0;
+  margin-block: 0;
+}
+.outline .branches a:focus-visible {
+  outline-offset: -3px;
+}
+.outline a[aria-current] {
+  text-shadow: 0.25px 0 currentColor;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .following > ol > li {
+    transition: transform 175ms var(--settle);
+  }
+  .following .branches {
+    transition:
+      clip-path 175ms var(--settle),
+      opacity 135ms ease;
+  }
+  .fold .icon {
+    transition: rotate 160ms var(--settle);
+  }
+  .following a[aria-current] {
+    animation: chapter-in 180ms var(--settle);
+  }
+  @keyframes chapter-in {
+    from {
+      transform: translateX(-3px);
+      opacity: 0.68;
+    }
+  }
 }

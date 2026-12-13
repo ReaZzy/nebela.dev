@@ -1,6 +1,6 @@
 import { places } from "../../content/terrain";
 import { clamp, phase, mix, interp } from "./math.js";
-import { root, u } from "./engine.js";
+import { root } from "./engine.js";
 // The routes and weather are drawn in 2000 × 1333 reference coordinates.
 // Return to native pixels exactly once, including for the 1616 × 1080 glacier.
 // A single scale maps *both* axes. Outside the negative the sheet is transparent.
@@ -76,7 +76,7 @@ function framingFor(index, W, altitude) {
   return { x, span, bottom, H, available, top };
 }
 
-function composition(cfg, pic, W, altitude, crop) {
+function composition(cfg, pic, W, altitude, crop, u) {
   const { x, span, H, bottom, available } = crop;
   const frame = project(pic, W, H, x, span, bottom);
   const { toY, fromX, left, right } = frame;

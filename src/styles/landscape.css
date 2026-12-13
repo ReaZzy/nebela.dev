@@ -16,6 +16,14 @@
   position: absolute;
   inset: 0;
 }
+.plate {
+  height: 100%;
+  container-type: size;
+  /* Keep the layout origin fixed when the next ridge has a different height. */
+  top: 100%;
+  bottom: auto;
+  translate: 0 -100%;
+}
 .plate .print {
   background: var(--art) center bottom / 100% 100% no-repeat;
   mask-image: linear-gradient(transparent var(--start, 0%), black var(--fade));
@@ -25,8 +33,9 @@
   min-width: 44px;
   min-height: 44px;
   width: 7.3%;
-  left: 10.8%;
-  top: 60.5%;
+  left: 0;
+  top: 0;
+  transform: translate(10.8cqw, 60.5cqh);
   translate: -50% -88.8%;
   max-width: 156px;
   filter: drop-shadow(0 1px 1.6px var(--paper));
@@ -59,8 +68,7 @@
   translate: -50% -84%;
 }
 [data-art="desk"] .actor {
-  left: 22.2%;
-  top: 55.4%;
+  transform: translate(22.2cqw, 55.4cqh);
   width: 8.5%;
 }
 .land .pose {
@@ -112,19 +120,16 @@
   [data-theme="dark"] .land {
     --art: url("/scenes/cottage-phone-dark.webp");
   }
-  .plate {
-    top: auto;
+  .land .plate {
     height: min(101.86vw, 30rem);
   }
   .actor {
     width: 14.2%;
-    top: 64.7%;
-    left: 11.2%;
+    transform: translate(11.2cqw, 64.7cqh);
   }
   [data-art="desk"] .actor {
     width: 18.1%;
-    left: 19.5%;
-    top: 64.9%;
+    transform: translate(19.5cqw, 64.9cqh);
   }
 }
 @media (prefers-color-scheme: dark) {
@@ -168,13 +173,9 @@
   display: block;
 }
 .land[data-ready] .actor {
-  left: 0;
-  top: 0;
   translate: none;
 }
-.land[data-ready] .plate {
-  top: auto;
-}
+
 .land[data-ready] .print {
   background: none;
   mask-image: none;
@@ -211,7 +212,6 @@
   height: 100%;
 }
 .cover .land:not([data-ready]) .plate {
-  top: auto;
   height: min(30vw, 55svh);
 }
 @media (max-width: 48rem) {
@@ -222,4 +222,10 @@
 :not(.cover) > .land[data-ready] {
   overflow: visible;
   clip-path: inset(calc(100% - var(--altitude)) 0 0);
+}
+
+.land .plate :is(.inside, .outside, .print canvas, .opening) {
+  top: 0;
+  bottom: auto;
+  translate: 0 calc(var(--plate-height, 100%) - 100%);
 }

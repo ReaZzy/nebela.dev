@@ -126,4 +126,4 @@ But find the thing that scares you. The thing you've been hoping someone else wi
 Hit me up on [X](https://x.com/maksymnebela) with the links below if you want to discuss pretty much anything.\
 Thank you for reading!
 
-[^1]: I worked on test automation at Veeam from November 2024 to December 2025.
+[^1]: Software Developer in Test.

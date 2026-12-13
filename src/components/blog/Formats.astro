@@ -12,9 +12,6 @@ const { post } = Astro.props;
     Formats <Icon name="chev" />
   </summary>
   <div>
-    <a href={post.path + "article.md"} type="text/markdown">
-      Markdown
-    </a>
     {post.downloads.map((ext) => (
       <a
         href={post.path + "article." + ext}
@@ -24,30 +21,40 @@ const { post } = Astro.props;
         {ext.toUpperCase()} <Icon name="download" />
       </a>
     ))}
-    <button type="button" hidden>
+    <button type="button" data-source={post.path + "article.md"} hidden>
       Copy Markdown
     </button>
     <span role="status"></span>
+    <textarea hidden readonly aria-label="Markdown source"></textarea>
   </div>
 </details>
 <script>
   for (const formats of document.querySelectorAll(".formats")) {
     const button = formats.querySelector("button")!;
-    const link = formats.querySelector<HTMLAnchorElement>('a[type="text/markdown"]')!;
+    const manual = formats.querySelector("textarea")!;
     const status = formats.querySelector<HTMLElement>('[role="status"]')!;
     button.hidden = false;
     button.addEventListener("click", async () => {
+      manual.hidden = true;
       status.textContent = "";
+      let text = "";
       try {
-        const response = await fetch(link.href);
+        const response = await fetch(button.dataset.source!);
         if (!response.ok) throw new Error();
-        const text = await response.text();
+        text = await response.text();
         if (!text.startsWith("# ")) throw new Error();
         await navigator.clipboard.writeText(text);
         status.textContent = "Copied";
       } catch {
-        status.textContent = "Open Markdown to select and copy the text.";
-        link.focus();
+        if (!text.startsWith("# ")) {
+          status.textContent = "Couldn’t load Markdown. Try again.";
+          return;
+        }
+        status.textContent = "Copy the selected text.";
+        manual.value = text;
+        manual.hidden = false;
+        manual.focus();
+        manual.select();
       }
     });
   }

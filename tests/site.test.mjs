@@ -30,7 +30,7 @@ const text = (el) => el.textContent.replace(/\s+/g, " ").trim();
 const byline = /Maksym Nebela/i;
 const opening = "Have you ever been afraid to SSH";
 const ending = "Thank you for reading!";
-const note = "I worked on test automation at Veeam";
+const note = "Software Developer in Test";
 
 test("Every sitemap entry is a complete page with working local links and unique fragments", () => {
   assert.equal(pages.size, urls.length);
