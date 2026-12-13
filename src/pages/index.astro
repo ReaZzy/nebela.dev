@@ -23,37 +23,45 @@ const schema = { "@type": "WebSite", url: absolute("/"), name: ME.name, author: 
     <Header />
     <main id="main" tabindex="-1">
       <section class="lead" aria-labelledby="latest">
-        <div class="meta"><span class="kicker">Latest</span><ReadTime post={latest} /></div>
+        <div class="meta">
+          <span class="kicker">Latest</span>
+          <ReadTime post={latest} />
+        </div>
         <a class="read" href={latest.path}>
           <h1 id="latest">{latest.title}</h1>
           <p>{latest.description}</p>
-          <span class="action">Read <Icon name="forward" /></span>
+          <span class="action">
+            Read <Icon name="forward" />
+          </span>
         </a>
       </section>
       <div class="prints">
         <div class="rail" role="group" aria-label="Landscape previews">
-          {
-            ridge.frames.map((frame, i) => (
-              <a
-                class="frame"
-                href={gallery + "#" + frame.id}
-                data-place={frame.id}
-                data-label={frame.caption}
-                aria-label={`${numberLabel(i)} · ${frame.caption}`}
-              >
-                <span>{numberLabel(i)}</span>
-                <img src={frame.thumb} width="120" height="80" alt="" />
-              </a>
-            ))
-          }
+          {ridge.frames.map((frame, i) => (
+            <a
+              class="frame"
+              href={gallery + "#" + frame.id}
+              data-place={frame.id}
+              data-label={frame.caption}
+              aria-label={`${numberLabel(i)} · ${frame.caption}`}
+            >
+              <span>{numberLabel(i)}</span>
+              <img src={frame.thumb} width="120" height="80" alt="" />
+            </a>
+          ))}
         </div>
         <div class="place">
-          <a class="with-icon" id="view" href={gallery + "#" + ridge.frames[0].id}
-            ><span>View {ridge.frames[0].caption}</span><Icon name="forward" /></a
-          >
+          <a class="with-icon" id="view" href={gallery + "#" + ridge.frames[0].id}>
+            <span>View {ridge.frames[0].caption}</span>
+            <Icon name="forward" />
+          </a>
           <div class="arrows" hidden>
-            <button type="button" aria-label="Previous landscape"><Icon name="back" /></button>
-            <button type="button" aria-label="Next landscape"><Icon name="forward" /></button>
+            <button type="button" aria-label="Previous landscape">
+              <Icon name="back" />
+            </button>
+            <button type="button" aria-label="Next landscape">
+              <Icon name="forward" />
+            </button>
           </div>
         </div>
       </div>

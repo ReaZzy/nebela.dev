@@ -60,95 +60,103 @@ const description = named
           <a
             href={`#${frames.at(-1)!.id}`}
             aria-label="Previous photograph"
-            aria-keyshortcuts="ArrowLeft"><Icon name="back" /></a
+            aria-keyshortcuts="ArrowLeft"
           >
-          <span role="status" aria-atomic="true">01 / {numberLabel(frames.length - 1)}</span>
+            <Icon name="back" />
+          </a>
+          <span role="status" aria-atomic="true">
+            01 / {numberLabel(frames.length - 1)}
+          </span>
           <a
             href={`#${(frames[1] ?? frames[0]).id}`}
             aria-label="Next photograph"
-            aria-keyshortcuts="ArrowRight"><Icon name="forward" /></a
+            aria-keyshortcuts="ArrowRight"
           >
+            <Icon name="forward" />
+          </a>
         </div>
       </div>
       <div class="photo-main">
         <nav class="photo-index" aria-label="Photographs">
-          {
-            frames.map((frame, i) => (
-              <a href={`#${frame.id}`} aria-label={`${numberLabel(i)} · ${frame.caption}`}>
-                {named ? (
-                  <>
-                    <span>{numberLabel(i)}</span> {frame.caption}
-                  </>
-                ) : (
-                  <img
-                    class:list={{ matted: frame.ratio }}
-                    width="80"
-                    height="66"
-                    src={frame.thumb}
-                    alt=""
-                  />
-                )}
-              </a>
-            ))
-          }
+          {frames.map((frame, i) => (
+            <a href={`#${frame.id}`} aria-label={`${numberLabel(i)} · ${frame.caption}`}>
+              {named ? (
+                <>
+                  <span>{numberLabel(i)}</span> {frame.caption}
+                </>
+              ) : (
+                <img
+                  class:list={{ matted: frame.ratio }}
+                  width="80"
+                  height="66"
+                  src={frame.thumb}
+                  alt=""
+                />
+              )}
+            </a>
+          ))}
         </nav>
         <div class="album">
-          {
-            frames.map((frame, i) => (
-              <figure id={frame.id} tabindex="-1">
-                <a
-                  class="enlarge"
-                  href={frame.large}
-                  aria-label={`View larger photograph · ${frame.caption}`}
-                >
-                  <img
-                    width={frame.width}
-                    height={frame.height}
-                    style={`--ratio:${frame.ratio ?? frame.width / frame.height};--natural:${frame.width}px`}
-                    src={frame.src}
-                    alt={frame.alt}
-                    loading={i ? "lazy" : "eager"}
-                  />
-                </a>
-                <figcaption>
-                  <div>
-                    <strong>{frame.caption}</strong>
-                    {named && <p>{frame.alt}.</p>}
-                  </div>
-                  <div class="picture-links">
-                    {frame.instagram && (
-                      <a
-                        class="insta"
-                        href={frame.instagram}
-                        rel="noopener noreferrer"
-                        target="_blank"
-                      >
-                        Instagram <Icon name="external" />
-                      </a>
-                    )}
+          {frames.map((frame, i) => (
+            <figure id={frame.id} tabindex="-1">
+              <a
+                class="enlarge"
+                href={frame.large}
+                aria-label={`View larger photograph · ${frame.caption}`}
+              >
+                <img
+                  width={frame.width}
+                  height={frame.height}
+                  style={`--ratio:${frame.ratio ?? frame.width / frame.height};--natural:${frame.width}px`}
+                  src={frame.src}
+                  alt={frame.alt}
+                  loading={i ? "lazy" : "eager"}
+                />
+              </a>
+              <figcaption>
+                <div>
+                  <strong>{frame.caption}</strong>
+                  {named && <p>{frame.alt}.</p>}
+                </div>
+                <div class="picture-links">
+                  {frame.instagram && (
                     <a
-                      class="save"
-                      href={frame.large}
-                      download={`nebela-${album.slug}-${numberLabel(i)}.${frame.large.split(".").pop()}`}
-                      aria-label={`Download ${frame.caption} photograph`}
+                      class="insta"
+                      href={frame.instagram}
+                      rel="noopener noreferrer"
+                      target="_blank"
                     >
-                      <>
-                        <Icon name="download" />
-                        <span>Download</span>
-                      </>
+                      Instagram <Icon name="external" />
                     </a>
-                  </div>
-                </figcaption>
-              </figure>
-            ))
-          }
+                  )}
+                  <a
+                    class="save"
+                    href={frame.large}
+                    download={`nebela-${album.slug}-${numberLabel(i)}.${frame.large.split(".").pop()}`}
+                    aria-label={`Download ${frame.caption} photograph`}
+                  >
+                    <>
+                      <Icon name="download" />
+                      <span>Download</span>
+                    </>
+                  </a>
+                </div>
+              </figcaption>
+            </figure>
+          ))}
         </div>
       </div>
       <nav class="series-links" aria-label="Photo series">
-        <a href="/photos/"><Icon name="back" /> All series</a>
-        <a href={pathFor(next)}
-          ><span><small>Next series</small>{next.title}</span><Icon name="forward" /></a
-        >
+        <a href="/photos/">
+          <Icon name="back" /> All series
+        </a>
+        <a href={pathFor(next)}>
+          <span>
+            <small>Next series</small>
+            {next.title}
+          </span>
+          <Icon name="forward" />
+        </a>
       </nav>
       <Credit />
     </main>

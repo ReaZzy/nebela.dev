@@ -28,22 +28,21 @@ const scene = desk ? "desk" : "cottage";
     <div class="smoke" aria-hidden="true"></div>
     <button class="actor" type="button" aria-hidden="true" disabled>
       <span class="pose">
-        {
-          !desk && (
-            <>
-              <Walker />
-              <Camera />
-              <Runner />
-            </>
-          )
-        }
+        {!desk && (
+          <>
+            <Walker />
+            <Camera />
+            <Runner />
+          </>
+        )}
         <Coder />
       </span>
       <span class="wake" aria-hidden="true"></span>
     </button>
   </div>
   <button type="button" class="motion" hidden aria-label="Play motion">
-    <Icon name="play" /><Icon name="pause" />
+    <Icon name="play" />
+    <Icon name="pause" />
   </button>
 </div>
 <script>

@@ -10,18 +10,18 @@ const path = Astro.url.pathname.replace(/\/?$/, "/");
 ---
 
 <header class="mast">
-  <a href="/" class="brand" aria-label={`${ME.name}, home`}><span>Maksym{" "}</span>Nebela</a>
+  <a href="/" class="brand" aria-label={`${ME.name}, home`}>
+    <span>Maksym </span>Nebela
+  </a>
   <nav aria-label="Site">
-    {
-      sections.map(([label, url]) => (
-        <a
-          href={url}
-          aria-current={path === url ? "page" : path.startsWith(url) ? "true" : undefined}
-        >
-          {label}
-        </a>
-      ))
-    }
+    {sections.map(([label, url]) => (
+      <a
+        href={url}
+        aria-current={path === url ? "page" : path.startsWith(url) ? "true" : undefined}
+      >
+        {label}
+      </a>
+    ))}
     <Theme />
   </nav>
 </header>

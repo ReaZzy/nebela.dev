@@ -28,32 +28,31 @@ const schema = {
     <Header />
     <main id="main" tabindex="-1">
       <div class="photo-head">
-        <h1>Photographs</h1><span class="album-total">{galleries.length} series</span>
+        <h1>Photographs</h1>
+        <span class="album-total">{galleries.length} series</span>
       </div>
       <ul class="series-grid" role="list">
-        {
-          galleries.map((album, index) => {
-            const cover = album.frames[0];
-            return (
-              <li>
-                <a href={pathFor(album)}>
-                  <span class="cover-thumbnail">
-                    <img
-                      class:list={{ matted: cover.ratio }}
-                      src={cover.src}
-                      width={cover.width}
-                      height={cover.height}
-                      alt={cover.alt}
-                      loading={index < 3 ? "eager" : "lazy"}
-                    />
-                  </span>
-                  <strong>{album.title}</strong>
-                  <span>{album.frames.length} photos</span>
-                </a>
-              </li>
-            );
-          })
-        }
+        {galleries.map((album, index) => {
+          const cover = album.frames[0];
+          return (
+            <li>
+              <a href={pathFor(album)}>
+                <span class="cover-thumbnail">
+                  <img
+                    class:list={{ matted: cover.ratio }}
+                    src={cover.src}
+                    width={cover.width}
+                    height={cover.height}
+                    alt={cover.alt}
+                    loading={index < 3 ? "eager" : "lazy"}
+                  />
+                </span>
+                <strong>{album.title}</strong>
+                <span>{album.frames.length} photos</span>
+              </a>
+            </li>
+          );
+        })}
       </ul>
       <Credit />
     </main>

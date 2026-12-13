@@ -14,7 +14,9 @@ const line = "M" + trail.ground.map((y, i) => `${i + 0.5} ${y}`).join("L");
 
 <aside class="way" aria-label="Reading controls">
   <div class="topline">
-    <a class="return" href="/blog/"><Icon name="back" /> Writing</a>
+    <a class="return" href="/blog/">
+      <Icon name="back" /> Writing
+    </a>
     <span class="meter" aria-hidden="true" hidden>
       <span class="cut">
         <img alt="" src="/writing/trail-cottage.png" width={trail.w} height={trail.h} />
@@ -43,27 +45,29 @@ const line = "M" + trail.ground.map((y, i) => `${i + 0.5} ${y}`).join("L");
     <Theme />
   </div>
   <div class="outline-home">
-    <a class="contents-link" href="#contents">Contents <Icon name="chev" /></a>
+    <a class="contents-link" href="#contents">
+      Contents <Icon name="chev" />
+    </a>
     <details id="contents" class="toc" open tabindex="-1">
-      <summary>Contents <Icon name="chev" /></summary>
+      <summary>
+        Contents <Icon name="chev" />
+      </summary>
       <nav aria-label="Sections" class="outline">
         <ol>
-          {
-            chapters.map(({ id, text, items }) => (
-              <li>
-                <a href={"#" + id}>{text}</a>
-                {items.length > 0 && (
-                  <ol>
-                    {items.map((item) => (
-                      <li>
-                        <a href={"#" + item.id}>{item.text}</a>
-                      </li>
-                    ))}
-                  </ol>
-                )}
-              </li>
-            ))
-          }
+          {chapters.map(({ id, text, items }) => (
+            <li>
+              <a href={"#" + id}>{text}</a>
+              {items.length > 0 && (
+                <ol>
+                  {items.map((item) => (
+                    <li>
+                      <a href={"#" + item.id}>{item.text}</a>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </li>
+          ))}
         </ol>
       </nav>
     </details>
@@ -72,12 +76,20 @@ const line = "M" + trail.ground.map((y, i) => `${i + 0.5} ${y}`).join("L");
 <dialog id="sections" aria-labelledby="section-title">
   <header>
     <h2 id="section-title">Contents</h2>
-    <form method="dialog"><button>Close <Icon name="close" /></button></form>
+    <form method="dialog">
+      <button>
+        Close <Icon name="close" />
+      </button>
+    </form>
   </header>
   <div class="holder"></div>
 </dialog>
 <dialog id="picture" aria-label="Enlarged illustration">
-  <form method="dialog"><button>Close <Icon name="close" /></button></form>
+  <form method="dialog">
+    <button>
+      Close <Icon name="close" />
+    </button>
+  </form>
   <div tabindex="0" role="region" aria-label="Full-size drawing"></div>
 </dialog>
 <script>

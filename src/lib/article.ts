@@ -55,7 +55,7 @@ function notes(el: Element) {
     delete props.className;
     el.children = [{ type: "text", value: "Notes" }];
   }
-  if ("dataFootnotes" in props) props.ariaLabelledBy = "footnotes";
+  if ("dataFootnotes" in props) props.ariaLabelledBy = ["footnotes"];
   if (typeof props.id === "string" && props.id.startsWith("user-content-fn")) {
     props.id = noteId(props.id);
     if (el.tagName === "li") props.tabIndex = -1;

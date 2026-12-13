@@ -4,7 +4,6 @@
   --gutter: clamp(1.25rem, 5.1vw, 2rem);
   --text: clamp(1.125rem, 1rem + 0.31vw, 1.26rem);
   --measure: min(30.75em, 38rem);
-  --page: var(--paper);
 }
 .spread {
   display: grid;

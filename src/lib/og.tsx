@@ -15,7 +15,7 @@ async function assets() {
   const [pixel, geist, mono, land] = await Promise.all([
     readFile("src/assets/geist-pixel.woff"),
     readFile("src/assets/geist-500.ttf"),
-    readFile("public/fonts/GeistMono-Regular.ttf"),
+    readFile("src/assets/GeistMono-Regular.ttf"),
     sharp("public/scenes/cottage-wide.webp").resize(1200, 360).png().toBuffer(),
   ]);
   return { pixel, geist, mono, land };

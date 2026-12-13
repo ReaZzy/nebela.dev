@@ -4,10 +4,10 @@ import { z } from "astro/zod";
 
 const frontmatter = z.object({
   title: z.string().trim().min(1),
-  published: z.string().date(),
+  published: z.iso.date(),
   description: z.string().trim().min(1),
   downloads: z.array(z.enum(["epub", "pdf"])).default([]),
-  anchors: z.record(z.string().min(1)).default({}),
+  anchors: z.record(z.string(), z.string().min(1)).default({}),
 });
 
 const files = import.meta.glob<MarkdownInstance<Record<string, unknown>>>("/src/posts/*.md", {
@@ -24,7 +24,7 @@ const posts = Object.entries(files)
     const slug = file.split("/").pop()!.slice(0, -3);
     const { title, description, published, downloads, anchors } = frontmatter.parse(
       source.frontmatter,
-      { path: [file] }
+      { error: (issue) => file + ": " + issue.code }
     );
     const date = new Date(published);
     const path = `/blog/${slug}/`;

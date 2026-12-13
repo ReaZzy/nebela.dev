@@ -23,35 +23,35 @@ const title = `${ME.name} · CV`;
         <h1>{ME.name}</h1>
         <p>Software engineer · {ME.location}</p>
         <div class="contact">
-          <a href={ME.email}>Email me <Icon name="external" /></a>
-          <a href={ME.cv} type="application/pdf" download="maksym-nebela-cv.pdf"
-            >Download CV (PDF) <Icon name="download" /></a
-          >
+          <a href={ME.email}>
+            Email me <Icon name="external" />
+          </a>
+          <a href={ME.cv} type="application/pdf" download="maksym-nebela-cv.pdf">
+            Download CV (PDF) <Icon name="download" />
+          </a>
         </div>
       </header>
       <h2>Experience</h2>
-      {
-        experience.map(({ company, location, roles }) => (
-          <>
-            <h3>
-              {company} — {location}
-            </h3>
-            {roles.map((role) => (
-              <>
-                <h4 class="role">{role.title}</h4>
-                <p class="dates">
-                  <EmploymentDates role={role} />
-                </p>
-                <ul>
-                  {role.highlights.map((text) => (
-                    <li>{text}</li>
-                  ))}
-                </ul>
-              </>
-            ))}
-          </>
-        ))
-      }
+      {experience.map(({ company, location, roles }) => (
+        <>
+          <h3>
+            {company} — {location}
+          </h3>
+          {roles.map((role) => (
+            <>
+              <h4 class="role">{role.title}</h4>
+              <p class="dates">
+                <EmploymentDates role={role} />
+              </p>
+              <ul>
+                {role.highlights.map((text) => (
+                  <li>{text}</li>
+                ))}
+              </ul>
+            </>
+          ))}
+        </>
+      ))}
       <h2>Skills</h2>
       <p>TypeScript, JavaScript, HTML and CSS</p>
       <p>React, Playwright, Node.js, AWS, Azure and Docker</p>

@@ -1,4 +1,5 @@
 // @ts-check
+import { satteri } from "@astrojs/markdown-satteri";
 import { defineConfig } from "astro/config";
 
 export default defineConfig({
@@ -6,6 +7,6 @@ export default defineConfig({
   output: "static",
   markdown: {
     syntaxHighlight: false,
-    smartypants: false,
+    processor: satteri({ features: { smartPunctuation: false } }),
   },
 });

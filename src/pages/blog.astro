@@ -33,25 +33,26 @@ const schema = {
   <div class="field">
     <Header />
     <main id="main" tabindex="-1">
-      <div class="archive-title"><h1>Writing</h1><RssLink /></div>
+      <div class="archive-title">
+        <h1>Writing</h1>
+        <RssLink />
+      </div>
       <ol class="posts" role="list">
-        {
-          posts.map((post) => (
-            <li>
-              <div class="meta">
-                <ReadTime post={post} />
-              </div>
-              <h2>
-                <a href={post.path}>
-                  {post.title}&nbsp;
-                  <Icon name="forward" />
-                </a>
-              </h2>
-              <p>{post.description}</p>
-              <Formats post={post} />
-            </li>
-          ))
-        }
+        {posts.map((post) => (
+          <li>
+            <div class="meta">
+              <ReadTime post={post} />
+            </div>
+            <h2>
+              <a href={post.path}>
+                {post.title}&nbsp;&nbsp;
+                <Icon name="forward" />
+              </a>
+            </h2>
+            <p>{post.description}</p>
+            <Formats post={post} />
+          </li>
+        ))}
       </ol>
     </main>
   </div>

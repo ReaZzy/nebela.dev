@@ -218,16 +218,16 @@ test("The website and the CV download use the same LinkedIn profile", async () =
     assert.equal(doc.querySelector('a[href^="tel:"]'), null);
   }
   const pdf = await PDFDocument.load(read("/cv.pdf"));
-  const urls = pdf.getPages().flatMap((page) =>
+  const pdfUrls = pdf.getPages().flatMap((page) =>
     (page.node.Annots()?.asArray() ?? []).map((ref) => {
       const action = pdf.context.lookup(ref).lookup(PDFName.of("A"));
       return action?.lookup(PDFName.of("URI"))?.decodeText() ?? "";
     })
   );
-  const profiles = urls.filter((url) => url.includes("linkedin.com/in/"));
+  const profiles = pdfUrls.filter((url) => url.includes("linkedin.com/in/"));
   assert.ok(profiles.length > 0);
   assert.ok(profiles.every((url) => url === profile));
-  assert.ok(!urls.some((url) => url.startsWith("tel:")));
+  assert.ok(!pdfUrls.some((url) => url.startsWith("tel:")));
 });
 
 test("Published section links and drawing URLs survive the site migration", () => {

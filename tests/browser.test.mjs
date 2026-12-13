@@ -39,11 +39,11 @@ async function visit(browser, t, { width = 390, script = true } = {}) {
 }
 
 for (const engine of [chromium, webkit]) {
-  test(engine.name(), async (t) => {
+  test(engine.name(), async (suite) => {
     const browser = await engine.launch();
-    t.after(() => browser.close());
+    suite.after(() => browser.close());
 
-    await t.test("All four characters animate and respond to the motion control", async (t) => {
+    await suite.test("All four characters animate and respond to the motion control", async (t) => {
       const page = await visit(browser, t);
       await page.goto(host + "/");
       const land = page.locator(".land");
@@ -54,7 +54,7 @@ for (const engine of [chromium, webkit]) {
         const element = await land.locator(".actor .figure:visible " + part).elementHandle();
         const initial = await element.getAttribute("transform");
         await page.waitForFunction(
-          ({ element, initial }) => element.getAttribute("transform") !== initial,
+          (pose) => pose.element.getAttribute("transform") !== pose.initial,
           { element, initial }
         );
         await land.locator(".actor").click();
@@ -67,7 +67,7 @@ for (const engine of [chromium, webkit]) {
       assert.equal(await land.getAttribute("data-paused"), "true");
     });
 
-    await t.test("Light paper keeps dark outlines without JavaScript", async (t) => {
+    await suite.test("Light paper keeps dark outlines without JavaScript", async (t) => {
       const page = await visit(browser, t, { width: 1280, script: false });
       await page.goto(host + "/");
       const stroke = await page
@@ -77,58 +77,63 @@ for (const engine of [chromium, webkit]) {
       assert.equal(stroke, "rgb(24, 41, 31)");
     });
 
-    await t.test("Writing keeps the pixel titles, and reading works with a keyboard", async (t) => {
-      const page = await visit(browser, t);
-      await page.goto(host + "/");
-      await page.locator('.mast a[href="/blog/"]').click();
-      await page.locator(".posts h2").waitFor();
-      await page.evaluate(() => document.fonts.ready);
-      const titles = await page
-        .locator(".archive-title h1,.posts h2")
-        .evaluateAll((nodes) =>
-          nodes.map((el) => [
-            getComputedStyle(el).fontFamily,
-            getComputedStyle(el).fontVariationSettings,
-          ])
-        );
-      assert.ok(titles.length >= 2);
-      for (const [family] of titles) assert.match(family, /Geist Pixel/);
-      assert.match(titles[0][1], /ELSH["']? 1$/);
-      assert.equal(titles[1][1], "normal");
-      await page.locator(".formats summary").click();
-      await page.evaluate(() =>
-        Object.defineProperty(navigator, "clipboard", {
-          value: {
-            writeText: async (text) => {
-              window.copied = text;
+    await suite.test(
+      "Writing keeps the pixel titles, and reading works with a keyboard",
+      async (t) => {
+        const page = await visit(browser, t);
+        await page.goto(host + "/");
+        await page.locator('.mast a[href="/blog/"]').click();
+        await page.locator(".posts h2").waitFor();
+        await page.evaluate(() => document.fonts.ready);
+        const titles = await page
+          .locator(".archive-title h1,.posts h2")
+          .evaluateAll((nodes) =>
+            nodes.map((el) => [
+              getComputedStyle(el).fontFamily,
+              getComputedStyle(el).fontVariationSettings,
+            ])
+          );
+        assert.ok(titles.length >= 2);
+        for (const [family] of titles) assert.match(family, /Geist Pixel/);
+        assert.match(titles[0][1], /ELSH["']? 1$/);
+        assert.equal(titles[1][1], "normal");
+        await page.locator(".formats summary").click();
+        await page.evaluate(() =>
+          Object.defineProperty(navigator, "clipboard", {
+            value: {
+              writeText: async (text) => {
+                window.copied = text;
+              },
             },
-          },
-        })
-      );
-      await page.locator(".formats button").click();
-      await page.waitForFunction(() => window.copied);
-      assert.equal(
-        await page.evaluate(() => window.copied),
-        readFileSync("dist" + post + "article.md", "utf8")
-      );
-      await page.locator(".posts h2 a").click();
-      await page.locator(".open-menu").click();
-      await page.keyboard.press("Escape");
-      await page.locator(".open-menu:focus").waitFor();
-      await page.keyboard.press("Enter");
-      const id = "have-meaningful-error-messages";
-      await page.locator(`.outline a[href="#${id}"]`).press("Enter");
-      await page.locator("#" + id + ":focus").waitFor();
-      await page.locator(`.outline a[aria-current][href="#${id}"]`).waitFor({ state: "attached" });
-      await page.locator(".sketch a").first().click();
-      await page.locator("#picture[open]").waitFor();
-      await page.keyboard.press("Escape");
-      await page.locator("#picture[open]").waitFor({ state: "detached" });
-      await page.locator(".after .return").click();
-      await page.waitForURL(host + "/blog/");
-    });
+          })
+        );
+        await page.locator(".formats button").click();
+        await page.waitForFunction(() => window.copied);
+        assert.equal(
+          await page.evaluate(() => window.copied),
+          readFileSync("dist" + post + "article.md", "utf8")
+        );
+        await page.locator(".posts h2 a").click();
+        await page.locator(".open-menu").click();
+        await page.keyboard.press("Escape");
+        await page.locator(".open-menu:focus").waitFor();
+        await page.keyboard.press("Enter");
+        const id = "have-meaningful-error-messages";
+        await page.locator(`.outline a[href="#${id}"]`).press("Enter");
+        await page.locator("#" + id + ":focus").waitFor();
+        await page
+          .locator(`.outline a[aria-current][href="#${id}"]`)
+          .waitFor({ state: "attached" });
+        await page.locator(".sketch a").first().click();
+        await page.locator("#picture[open]").waitFor();
+        await page.keyboard.press("Escape");
+        await page.locator("#picture[open]").waitFor({ state: "detached" });
+        await page.locator(".after .return").click();
+        await page.waitForURL(host + "/blog/");
+      }
+    );
 
-    await t.test(
+    await suite.test(
       "The landscape opens the selected frame and browser Back restores it",
       async (t) => {
         const page = await visit(browser, t, { width: 1440 });
@@ -146,7 +151,7 @@ for (const engine of [chromium, webkit]) {
         const current = page.locator(".album figure:not([hidden])");
         assert.equal(await current.getAttribute("id"), id);
         await page.keyboard.press("ArrowRight");
-        await page.waitForFunction((id) => location.hash !== "#" + id, id);
+        await page.waitForFunction((previous) => location.hash !== "#" + previous, id);
         await page.goBack();
         await page.locator("#" + id + ":visible").waitFor();
         await page.goBack();
@@ -155,7 +160,7 @@ for (const engine of [chromium, webkit]) {
       }
     );
 
-    await t.test(
+    await suite.test(
       "Without scripts a reader can reach a section, a download or a specific picture",
       async (t) => {
         const page = await visit(browser, t, { width: 320, script: false });
@@ -179,31 +184,42 @@ for (const engine of [chromium, webkit]) {
     );
 
     if (engine === chromium)
-      await t.test("No axe violations or horizontal overflow in either color scheme", async (t) => {
-        const pages = ["/", "/blog/", post, "/photos/", "/photos/on-the-ridge/", "/about/", "/cv/"];
-        await Promise.all(
-          [390, 1440].map(async (width) => {
-            const page = await visit(browser, t, { width });
-            const checkPage = async (path) => {
-              await page.goto(host + path);
-              await page.addScriptTag({ path: axe });
-              const errors = await page.evaluate(async () => {
-                await document.fonts.ready;
-                const { violations } = await window.axe.run();
-                const issues = violations.map((v) => [v.id, v.nodes.map((n) => n.target)]);
-                if (document.documentElement.scrollWidth > innerWidth + 1)
-                  issues.push("horizontal overflow");
-                return issues;
-              });
-              assert.deepEqual(errors, [], width + " " + path + " " + JSON.stringify(errors));
-            };
-            for (const path of pages) {
-              // Keep navigation sequential within a tab, with one tab per color scheme.
-              // oxlint-disable-next-line no-await-in-loop
-              await checkPage(path);
-            }
-          })
-        );
-      });
+      await suite.test(
+        "No axe violations or horizontal overflow in either color scheme",
+        async (t) => {
+          const pages = [
+            "/",
+            "/blog/",
+            post,
+            "/photos/",
+            "/photos/on-the-ridge/",
+            "/about/",
+            "/cv/",
+          ];
+          await Promise.all(
+            [390, 1440].map(async (width) => {
+              const page = await visit(browser, t, { width });
+              const checkPage = async (path) => {
+                await page.goto(host + path);
+                await page.addScriptTag({ path: axe });
+                const errors = await page.evaluate(async () => {
+                  await document.fonts.ready;
+                  const { violations } = await window.axe.run();
+                  const issues = violations.map((v) => [v.id, v.nodes.map((n) => n.target)]);
+                  if (document.documentElement.scrollWidth > innerWidth + 1)
+                    issues.push("horizontal overflow");
+                  return issues;
+                });
+                assert.deepEqual(errors, [], width + " " + path + " " + JSON.stringify(errors));
+              };
+              for (const path of pages) {
+                // Keep navigation sequential within a tab, with one tab per color scheme.
+                // oxlint-disable-next-line no-await-in-loop
+                await checkPage(path);
+              }
+            })
+          );
+        }
+      );
   });
 }

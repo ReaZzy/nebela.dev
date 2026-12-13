@@ -29,15 +29,9 @@ const alternates = {
 <Layout page="reader" title={post.title} description={post.description} schema={schema}>
   <Fragment slot="head">
     <meta property="article:published_time" content={post.published} />
-    {
-      (["md", "json", ...post.downloads] as const).map((ext) => (
-        <link
-          rel="alternate"
-          href={absolute(post.path + "article." + ext)}
-          type={alternates[ext]}
-        />
-      ))
-    }
+    {(["md", "json", ...post.downloads] as const).map((ext) => (
+      <link rel="alternate" href={absolute(post.path + "article." + ext)} type={alternates[ext]} />
+    ))}
   </Fragment>
   <div class="spread">
     <ReadingTools chapters={chapters} />
@@ -45,20 +39,24 @@ const alternates = {
       <article>
         <header id="opening" tabindex="-1">
           <h1>{post.title}</h1>
-          <p class="stamp"><ReadTime post={post} /></p>
+          <p class="stamp">
+            <ReadTime post={post} />
+          </p>
         </header>
         <div class="prose" set:html={html} />
       </article>
       <footer class="after">
         <div>
-          <a class="return" href="/blog/"><Icon name="back" /> All writing</a>
+          <a class="return" href="/blog/">
+            <Icon name="back" /> All writing
+          </a>
           <RssLink />
         </div>
         <div>
           <Formats post={post} />
-          <a class="contact-link" href={ME.email + "?subject=" + encodeURIComponent(post.title)}
-            >Email me <Icon name="external" /></a
-          >
+          <a class="contact-link" href={ME.email + "?subject=" + encodeURIComponent(post.title)}>
+            Email me <Icon name="external" />
+          </a>
         </div>
       </footer>
     </main>

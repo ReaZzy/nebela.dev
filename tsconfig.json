@@ -4,18 +4,9 @@
   "exclude": ["dist"],
   "compilerOptions": {
     "jsx": "react-jsx",
-    "jsxImportSource": "react",
-    "baseUrl": ".",
+    "jsxImportSource": "satori/jsx",
     "paths": {
-      "@/components/*": ["src/components/*"],
-      "@/layouts/*": ["src/layouts/*"],
-      "@/constants/*": ["src/constants/*"],
-      "@/utils/*": ["src/utils/*"],
-      "@/assets/*": ["src/assets/*"],
-      "@/content/*": ["src/content/*"],
-      "@/styles/*": ["src/styles/*"],
-      "@/scripts/*": ["src/scripts/*"],
-      "@/lib/*": ["src/lib/*"]
+      "@/*": ["./src/*"]
     }
   }
 }

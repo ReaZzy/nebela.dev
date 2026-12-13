@@ -5,39 +5,37 @@ import EmploymentDates from "./EmploymentDates.astro";
 
 <h2 class="section-title">Experience</h2>
 <ul id="experience" role="list">
-  {
-    experience.map(({ name, href, roles }) => (
-      <li>
-        <div>
-          <h3>{href ? <a href={href}>{name}</a> : name}</h3>
-          {roles.length === 1 && (
-            <small>
-              <EmploymentDates role={roles[0]} />
-            </small>
-          )}
-        </div>
-        <div class="roles">
-          {roles.map((role) => (
-            <div>
-              {roles.length > 1 && (
-                <h4>
-                  {role.title}{" "}
-                  <span>
-                    <EmploymentDates role={role} />
-                  </span>
-                </h4>
-              )}
-              <p>
-                {typeof role.summary === "string"
-                  ? role.summary
-                  : role.summary.map((part) =>
-                      typeof part === "string" ? part : <a href={part.url}>{part.label}</a>
-                    )}
-              </p>
-            </div>
-          ))}
-        </div>
-      </li>
-    ))
-  }
+  {experience.map(({ name, href, roles }) => (
+    <li>
+      <div>
+        <h3>{href ? <a href={href}>{name}</a> : name}</h3>
+        {roles.length === 1 && (
+          <small>
+            <EmploymentDates role={roles[0]} />
+          </small>
+        )}
+      </div>
+      <div class="roles">
+        {roles.map((role) => (
+          <div>
+            {roles.length > 1 && (
+              <h4>
+                {role.title}{" "}
+                <span>
+                  <EmploymentDates role={role} />
+                </span>
+              </h4>
+            )}
+            <p>
+              {typeof role.summary === "string"
+                ? role.summary
+                : role.summary.map((part) =>
+                    typeof part === "string" ? part : <a href={part.url}>{part.label}</a>
+                  )}
+            </p>
+          </div>
+        ))}
+      </div>
+    </li>
+  ))}
 </ul>

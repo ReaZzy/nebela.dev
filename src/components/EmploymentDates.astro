@@ -11,6 +11,6 @@ const format = new Intl.DateTimeFormat("en-US", {
 const label = (yearMonth: string) => format.format(new Date(yearMonth + "-01"));
 ---
 
-<time datetime={role.start}>{label(role.start)}</time>{" – "}{
-  role.end ? <time datetime={role.end}>{label(role.end)}</time> : "Present"
-}
+<time datetime={role.start}>{label(role.start)}</time>
+{" – "}
+{role.end ? <time datetime={role.end}>{label(role.end)}</time> : "Present"}
