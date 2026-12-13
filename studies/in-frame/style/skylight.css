@@ -54,6 +54,9 @@
   stroke: none;
   pointer-events: none;
 }
+#draft.open .sign .nameShade {
+  visibility: hidden;
+}
 #draft.light .sign .nameShade {
   fill: #054125;
 }

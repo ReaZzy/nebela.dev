@@ -94,7 +94,7 @@ const parts = {
   byline,
   controls,
   editor: read("editor.template.html"),
-  signature: read("art/signature.svg") + byline,
+  signature: byline,
   selections: places
     .map(({ id }) => `<img alt="" id="cut-${id}" src="{{art/landscape/${id}.png}}" />`)
     .join("\n"),

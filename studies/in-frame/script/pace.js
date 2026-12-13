@@ -1,13 +1,31 @@
-// A small detail from the same negative. Use the actual scale on both axes
-// even when the margin is too short to show a whole cliff.
-function marginCrop(cfg, pic, w, h, reserve) {
-  // Left, right, and the feature that should sit just below the reader.
-  const [a, b, y, minBottom] = cfg.margin;
-  const unit = ((b - a) * 1333 * pic.naturalWidth) / (2000 * w * pic.naturalHeight);
-  const bottom = clamp(y + unit * (h - reserve), minBottom, 1300);
+// Fit the trail and the walker before making the print. A tall mountain
+// gets a narrower print, at the exact same scale in both dimensions.
+function marginCrop(cfg, pic, width, h, reserve) {
+  const [a, b, detail] = cfg.margin;
+  let summit = Infinity,
+    foot = detail;
+  for (let px = a; px <= b; px += 2) {
+    const level = readingTrail(cfg, px, interp(cfg.ridge, px));
+    summit = Math.min(summit, level);
+    foot = Math.max(foot, level);
+  }
+  const aspect = (2000 * pic.naturalHeight) / (1333 * pic.naturalWidth);
+  const scale = (h - reserve - 2) / ((foot - summit) * aspect);
+  const w = Math.max(1, Math.min(width, Math.floor((b - a) * scale)));
+  const bottom = summit + ((h - reserve) * (b - a)) / (w * aspect);
   const frame = project(cfg, pic, w, h, a, b - a, bottom);
-  frame.strength = (x, y) => phase(y, 0, reserve * 0.9);
+  frame.strength = (x, y) => phase(y, 1, reserve * 0.9);
   return frame;
+}
+// The water and the left-hand shelf of ice are inside the silhouette.
+// Onshore the trail rejoins the actual edge of the landscape mask.
+function readingTrail(cfg, px, edge) {
+  if (cfg.id === "water") return 674;
+  if (cfg.id === "cliff")
+    return mix(928, Math.max(edge, interp(coastalLedge, px)), phase(px, 1040, 1082));
+  if (cfg.id === "glacier" && px < 550)
+    return mix(Math.max(edge, interp(iceLedge, px)), edge, phase(px, 518, 550));
+  return edge;
 }
 const lane = $("#paceLane"),
   walker = $("#paceWalker"),
@@ -41,13 +59,13 @@ function measurePace() {
   const cfg = places[pick],
     pic = $("#p" + cfg.id);
   if (!pic.naturalWidth || !lane.clientWidth || !$("#cut-" + cfg.id).complete) return;
-  const w = pacePrint.clientWidth,
+  const width = lane.clientWidth,
     available = lane.clientHeight,
     figure = walker.offsetWidth;
-  if (!w || !available) return;
+  if (!width || !available) return;
   const text = customLine || settings.writing.copy;
   const key = [
-    w,
+    width,
     available,
     figure,
     pick,
@@ -57,30 +75,23 @@ function measurePace() {
   ].join("|");
   if (key !== paceKey) {
     const h = available;
-    const reserve = Math.ceil(figure * 0.88) + 2;
-    const frame = marginCrop(cfg, pic, w, h, reserve);
-    const { print, feet } = finishPrint(inkRows(frame, cfg, text, true));
+    const reserve = Math.ceil(figure * 0.85) + 1;
+    const frame = marginCrop(cfg, pic, width, h, reserve);
+    const w = frame.W;
+    const { print, edge } = finishPrint(inkRows(frame, cfg, text, true));
     paceKey = key;
     paceMap = frame;
-    paceGround = feet.map((edge, x) => {
-      const px = frame.fromX(x);
-      if (cfg.id === "water") return clamp(frame.toY(708), reserve, h - 5);
-      let level = edge;
-      // Use the same footholds as the full-size figure. The top of the
-      // photograph is a crop through the ice and is never part of the track.
-      if (cfg.id === "glacier" && px < 530) level = Math.max(edge, frame.toY(interp(iceLedge, px)));
-      if (cfg.id === "cliff") {
-        const rock = Math.max(edge, frame.toY(interp(coastalLedge, px)));
-        level = mix(frame.toY(943), rock, phase(px, 1040, 1118));
-      }
-      const headroom = reserve + Math.min(7, h * 0.115);
-      if (level < headroom) {
-        const top = frame.toY(0);
-        level = mix(reserve, headroom, phase(level, Math.max(top, 0), headroom));
-      }
-      return clamp(level, reserve, h - 4);
+    // Keep fine peaks intact. Average only the neighbouring pixels
+    // under each foot so an individual letter cannot throw the step.
+    paceGround = edge.map((v, x) => {
+      const px = frame.fromX(x + 0.5);
+      const neighbours = (edge[Math.max(0, x - 1)] + edge[Math.min(w - 1, x + 1)]) / 2;
+      const lip = v + clamp((neighbours - v) * 0.35, -0.75, 0.75);
+      return frame.toY(readingTrail(cfg, px, frame.fromY(lip)));
     });
     paceWidth = w;
+    lane.style.setProperty("--rangeWidth", w + "px");
+    lane.style.setProperty("--pace-left", (width - w) / 2 + "px");
     lane.style.setProperty("--rangeHeight", h + "px");
     for (const c of [pacePrint, paceTrace]) {
       c.width = print.width;
@@ -90,9 +101,10 @@ function measurePace() {
       else {
         ctx.scale(c.width / w, c.height / h);
         ctx.beginPath();
-        paceGround.forEach((v, x) => ctx.lineTo(x, v));
+        paceGround.forEach((v, x) => ctx.lineTo(x + 0.5, v));
         ctx.lineJoin = "round";
-        ctx.lineWidth = 1.12;
+        ctx.lineCap = "round";
+        ctx.lineWidth = 1;
         ctx.strokeStyle = getComputedStyle(root).getPropertyValue("--fresh");
         ctx.stroke();
       }
@@ -109,15 +121,17 @@ function matchPace() {
   const inset = width * 0.51;
   const x = inset + ratio * Math.max(1, paceWidth - 2 * inset);
   const step = motionOK() ? Math.sin((x - inset) * 0.48) : 0;
-  const ix = Math.floor(x);
-  const ground = mix(paceGround[ix], paceGround[Math.min(ix + 1, paceWidth - 1)], fract(x));
+  const ix = Math.floor(x - 0.5);
+  const ground = mix(paceGround[ix], paceGround[Math.min(ix + 1, paceWidth - 1)], fract(x - 0.5));
   const slope =
     (paceGround[clamp(ix + 3, 0, paceWidth - 1)] - paceGround[clamp(ix - 3, 0, paceWidth - 1)]) / 6;
   const lean = clamp(Math.atan(slope) * 14, -7, 7);
-  walker.style.transform = shiftCSS(
-    x - width * 0.5,
-    ground - width * 0.864 + Math.abs(step) * 0.47
-  );
+  walker.style.transform =
+    "translate3d(" +
+    round(x - width * 0.5) +
+    "px," +
+    round(ground - width * 0.864 + Math.abs(step) * 0.18) +
+    "px,0)";
   const coast = places[pick].id === "cliff";
   const water = places[pick].id === "water" || (coast && paceMap.fromX(x) < 1060);
   for (const g of [paceBody, paceBack, paceFront]) g.style.display = water ? "none" : "";
@@ -129,8 +143,8 @@ function matchPace() {
       "M17 101 Q39 " + round(71 + 18 * step) + " 56 101"
     );
   }
-  tr(paceBack, rot(-28 + step * 26, 59, 71));
-  tr(paceFront, rot(28 - step * 26, 59, 71));
+  tr(paceBack, rot(-26 + step * 18, 59, 71));
+  tr(paceFront, rot(25 - step * 18, 59, 71));
   tr(paceBody, rot(2 * step - lean, 59, 71));
   const travelled = ratio === 0 ? 0 : ratio === 1 ? 100 : (100 * x) / paceWidth;
   paceTrace.style.clipPath = "inset(0 " + (100 - travelled) + "% 0 0)";

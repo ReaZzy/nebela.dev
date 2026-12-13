@@ -46,8 +46,6 @@ function typing(now, x) {
       round(0.12 + 0.88 * raised) +
       " 0 0) translate(-83 -74)"
   );
-  tr(rig.prompt, direction < 0 ? "translate(185 0) scale(-1 1)" : "");
-  rig.caret.style.opacity = raised * (fract(now * 1.25) < 0.62 ? 1 : 0.08);
   if (!chunk && !editing) extractLine();
   if (!still && !editing && begin > 0.56 && time - manualAt > 0.9) {
     const next = chunk[typed - 1],

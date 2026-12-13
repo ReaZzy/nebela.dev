@@ -268,7 +268,8 @@
   fill: #476356;
 }
 #draft.light #passer .figure .screen {
-  fill: #142a23;
+  fill: #a4b1ac;
+  stroke: #344842;
 }
 #draft #scroll:focus {
   outline: none;

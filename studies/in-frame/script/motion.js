@@ -1,9 +1,11 @@
 let moving = false,
-  awaitCross = 0;
+  awaitCross = 0,
+  lingerUntil = 0;
 function waypoints() {
-  if (map && onCoast()) return [655, 1305, 1510, 680, 1140].map((n) => onCourse(map.toX(n) / W));
-  if (map && onLake()) return [0.17, 0.43, 0.78, 0.31, 0.67].map(onCourse);
-  const route = closeup ? [0.29, 0.49, 0.695, 0.32, 0.54] : places[pick].route;
+  const stops = places[pick].route;
+  if (map && onCoast()) return stops.map((n) => onCourse(map.toX(n) / W));
+  if (map && onLake()) return stops.map(onCourse);
+  const route = closeup ? [0.29, 0.49, 0.695, 0.32, 0.54] : stops;
   const [lo, hi] = courseLimits();
   return route.map((p) => mix(lo, hi, clamp((p - 0.06) / 0.88)));
 }
@@ -29,6 +31,7 @@ function destination(fraction, manual = false) {
   const side = Math.sign(goal - progress);
   face(side);
   if (manual) {
+    lingerUntil = time + 16;
     restUntil = time + (kind === "run" ? 0.22 : 0.092);
     arrive = -10;
     targetX = goal;
@@ -44,10 +47,12 @@ function destination(fraction, manual = false) {
     drawFrame(0);
   }
 }
-function initRoute(keep = false) {
+function initRoute(keep = false, crossing = false) {
   const route = waypoints();
   if (!keep) progress = firstPosition(kind);
-  startTrek();
+  startTrek(crossing);
+  // A chosen photograph gets a full visit, even after a short final leg.
+  lingerUntil = time + (keep && !crossing ? 21 : 14);
   if (kind === "code" && !onLake() && !onCoast()) progress = flatSpot(progress);
   progress = onCourse(progress);
   direction = 1;
@@ -201,7 +206,9 @@ function selectRole(next) {
   changeRole(next, { keep: next !== kind });
 }
 function walkTo(point) {
-  travelOut = point < 0.085 ? -1 : point > 0.915 ? 1 : 0;
+  const exit = point < 0.085 ? -1 : point > 0.915 ? 1 : 0;
+  if (exit && (changingPlace() || travelOut === exit)) return;
+  travelOut = exit;
   const reach = Math.min(0.21, (74 * u) / W);
   const to = travelOut
     ? travelOut > 0
@@ -213,7 +220,11 @@ function walkTo(point) {
 }
 function nextTurn() {
   const [lo, hi] = courseLimits();
-  return mix(lo, hi, progress > (lo + hi) * 0.5 ? 0.036 : 0.964);
+  if (progress < (lo + hi) * 0.5) return mix(lo, hi, 0.964);
+  // Stay in the open channel shared by the adjoining photographs.
+  const next = places[placeIndex(pick + 1)].id;
+  const join = next === "water" ? 0.24 : next === "cliff" ? 0.36 : 0;
+  return onCourse(Math.max(join, mix(lo, hi, 0.036)));
 }
 function hop() {
   if (time - jumpAt < 0.73) return;
@@ -231,7 +242,7 @@ function hop() {
 }
 function travelStep(delta) {
   const run = kind === "run";
-  if (isPaused) return;
+  if (!delta || isPaused) return;
   if (kind === "travel") {
     const looking = pressed || (scouting && !handoff && !travelOut && !closeup);
     peekLevel = spring(peekLevel, looking ? 1 : 0, looking ? 10 : 7, delta);
@@ -253,14 +264,33 @@ function travelStep(delta) {
     }
     return;
   }
-  if (arrive > 0 && time >= restUntil) {
-    if (targetX !== null) targetX = null;
+  if (arrive > 0) {
     const route = waypoints();
-    trailNo = (trailNo + 1) % route.length;
-    if (run) destination(nextTurn());
-    else {
-      const to = route[trailNo];
-      if (Math.abs(progress - to) < 0.025) trailNo = (trailNo + 1) % route.length;
+    const lastStop = run ? trailNo >= 2 : trailNo >= route.length - 1;
+    // Leave on a footfall, after looking around. A manual destination or
+    // an interaction with the print stack always takes priority.
+    if (lastStop && !closeup && !reel && targetX === null && time >= lingerUntil) {
+      if (
+        pressed ||
+        swipeStart ||
+        scouting ||
+        pendingRidge ||
+        handoff ||
+        time - focusAt < 1.8 ||
+        photoPair.matches(":has(:focus-visible)") ||
+        (matchMedia("(hover: hover)").matches && photoPair.matches(":hover"))
+      )
+        return;
+      awaitCross = 1;
+      return;
+    }
+    targetX = null;
+    if (run) {
+      trailNo++;
+      destination(nextTurn());
+    } else {
+      trailNo = (trailNo + 1) % route.length;
+      if (Math.abs(progress - route[trailNo]) < 0.04) trailNo = (trailNo + 1) % route.length;
       destination(route[trailNo]);
     }
     arrive = -10;
@@ -312,7 +342,8 @@ function travelStep(delta) {
   if (dist - dd < 0.42 && distance(dist) - distance(dd) < 0.42) {
     progress = goal;
     arrive = time;
-    restUntil = time + (targetX !== null ? 4.7 : run ? 3.15 : 2.86);
+    const pause = wet ? 1.65 : trailNo % 2 ? 2.85 : 1.48;
+    restUntil = time + (targetX !== null ? 4.7 : run ? 3.15 : pause);
   }
 }
 function pinDrop() {
@@ -441,7 +472,7 @@ function drawFrame(delta) {
   if (awaitCross) {
     const step = awaitCross;
     awaitCross = 0;
-    choosePlace(pick + step, true, step);
+    choosePlace(pick + step, true, step, targetX === null);
   }
 }
 function shiftCSS(a, b) {

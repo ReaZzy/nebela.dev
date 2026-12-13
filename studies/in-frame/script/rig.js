@@ -10,8 +10,6 @@ function prepare() {
     tug: get(".tug"),
     top: get(".lid"),
     keys: [get(".typeleft"), get(".typeright")],
-    caret: get(".caret"),
-    prompt: get(".prompt"),
   };
   part.limbs = [get(".back"), get(".front")].filter(Boolean).map((g) => ({
     shin: g.firstElementChild,
@@ -197,7 +195,9 @@ function onFeet(x, now) {
         beat(t, 0.12, 0.43, 0.48, 0.83),
         beat(now - startTime, 0.2, 0.48, 0.58, 0.91)
       );
-    const scan = beat(t, 0.65, 1.36, 2.1, 2.6);
+    // On a short halt, adjust the pack. Save the longer lookout for
+    // a viewpoint where there is time to lower the hand before walking.
+    const scan = restUntil - arrive > 2.6 ? beat(t, 0.65, 1.36, 2.1, 2.6) : 0;
     const scout = Math.max(scan * 0.97, peekLevel) * (1 - trek.climb) * (1 - trek.sail);
     tr(rig.head, rot(gaze * 0.8 - 11 * scout + pull * 6 - 1.6 * step * d - posture * 0.4, 60, 41));
     tr(

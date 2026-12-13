@@ -341,6 +341,7 @@ function rebuildRidge(old, mode, dir = 1) {
   ctx.canvas.style.cssText = "top:auto;bottom:0;height:" + height + "px";
   ridgeFill.replaceChildren(ctx.canvas);
   const bounds = {
+    changing: mode === "place" || mode === "walk",
     height,
     ctx,
     scale: old.scale,

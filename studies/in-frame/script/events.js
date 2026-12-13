@@ -1,5 +1,5 @@
 function beam() {
-  const paths = $$("path", readingNow() ? sign.lastElementChild : sign.firstElementChild);
+  const paths = $$("path", sign);
   if (!motionOK()) return;
   const shade = $(".nameShade", sign);
   if (shade && !readingNow()) {
@@ -458,9 +458,10 @@ vista.onkeydown = (e) => {
   if (!isUp() || !offset) return;
   e.preventDefault();
   e.stopPropagation();
-  if (kind === "travel")
+  if (kind === "travel") {
+    if (e.repeat) return;
     walkTo(offset < 0 ? Math.max(0, progress - 0.18) : Math.min(1, progress + 0.18));
-  else if (kind === "code") typeMore(true);
+  } else if (kind === "code") typeMore(true);
   else tapRidge();
 };
 root.addEventListener("click", (e) => {

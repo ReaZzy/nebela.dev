@@ -1,4 +1,5 @@
 const pile = $(".prints", root),
+  photoPair = $(".pair", root),
   label = $("#shot"),
   placeIndex = (i) => (i + places.length) % places.length;
 // A card, its typed landscape and the first frame in the album share one negative.
@@ -34,7 +35,7 @@ function contactPrint() {
   });
 }
 
-// Read the live positions, even if a second gesture catches a card in flight.
+// Start the shuffle from the live positions of the prints.
 const printMoves = new WeakMap();
 function printSnapshot(next) {
   if (closeup || !motionOK()) return;
@@ -147,14 +148,28 @@ function shufflePrints(before, dir) {
     );
   }
 }
-function choosePlace(id, restart = true, fromWalk = 0) {
+// One turn per gesture, with no trailing queue. Use the actual ink turn
+// as the lock and a short double-tap guard for instantaneous changes.
+let lastPlaceTurn = -Infinity;
+function changingPlace() {
+  return pendingRidge || handoff?.changing || performance.now() - lastPlaceTurn < 290;
+}
+function stepPlace(step) {
+  if (changingPlace()) return;
+  choosePlace(pick + step);
+}
+function choosePlace(id, restart = true, fromWalk = 0, automatic = false) {
   if (restart && reel) stopReel();
   const old = pick,
     next = placeIndex(id),
     moved = next !== old && restart;
   const before = moved && previousRidge(),
     cards = moved && printSnapshot(next);
-  if (moved) turnDirection = placeIndex(next - old) > places.length / 2 ? -1 : 1;
+  if (moved) {
+    lastPlaceTurn = performance.now();
+    turnDirection = placeIndex(next - old) > places.length / 2 ? -1 : 1;
+    label.setAttribute("aria-live", automatic ? "off" : "polite");
+  }
   pick = next;
   const cfg = places[pick];
   label.textContent = placeName.textContent = cfg.name;
@@ -165,21 +180,20 @@ function choosePlace(id, restart = true, fromWalk = 0) {
   // Never paint a transient pose on a different shoreline.
   ink(true, !moved);
   if (!moved) return;
-  const dir = fromWalk || turnDirection;
-  if (fromWalk) {
-    travelOut = 0;
-    direction = dir;
-  }
+  // Photograph order and walking direction are independent. If the
+  // traveller heads left, keep moving left while the next print develops.
+  const dir = automatic ? direction : fromWalk || turnDirection;
   const stride = footCycle,
     speed = drive;
-  initRoute(true);
+  travelOut = awaitCross = 0;
+  initRoute(true, !!fromWalk);
   footCycle = stride;
   drive = speed;
   if (fromWalk) {
-    goal = clamp(progress + dir * Math.min(0.23, (90 * u) / W), edge(), 1 - edge());
+    goal = onCourse(progress + dir * Math.min(0.17, ((automatic ? 38 : 82) * u) / W));
     direction = dir;
-    restUntil = time + 0.025;
-    drive = 0.62;
+    restUntil = time + (automatic ? 0.1 : 0.025);
+    drive = automatic ? 0.16 : 0.62;
     trailNo = 0;
   }
   if (kind === "code") {
@@ -187,7 +201,7 @@ function choosePlace(id, restart = true, fromWalk = 0) {
     paragraphAt = 0;
   }
   rebuildRidge(before, fromWalk ? "walk" : "place", dir);
-  shufflePrints(cards, dir);
+  shufflePrints(cards, turnDirection);
   const title = closeup ? placeName : label;
   artistMotion(
     title,
@@ -199,13 +213,13 @@ function choosePlace(id, restart = true, fromWalk = 0) {
   );
   drawFrame(0);
 }
-for (const button of [$("#beforeShot"), $("#prevPlace")])
-  button.onclick = () => choosePlace(pick - 1);
-for (const button of [$("#afterShot"), $("#nextPlace")])
-  button.onclick = () => choosePlace(pick + 1);
+for (const button of [$("#beforeShot"), $("#prevPlace")]) button.onclick = () => stepPlace(-1);
+for (const button of [$("#afterShot"), $("#nextPlace")]) button.onclick = () => stepPlace(1);
 label.onclick = () => album(true);
 pile.onpointerdown = (e) => {
+  if (e.button !== 0 || !e.isPrimary) return;
   dragged = false;
+  e.target.setPointerCapture?.(e.pointerId);
   swipeStart = { start: e.clientX, id: e.pointerId };
 };
 pile.onpointermove = (e) => {
@@ -213,7 +227,7 @@ pile.onpointermove = (e) => {
   const distance = e.clientX - swipeStart.start;
   if (Math.abs(distance) > 26) {
     dragged = true;
-    choosePlace(pick + (distance < 0 ? 1 : -1));
+    stepPlace(distance < 0 ? 1 : -1);
   }
 };
 pile.onpointercancel = pile.onpointerup = () => {
@@ -227,14 +241,24 @@ printButtons.forEach(
         return;
       }
       if (!i) album(false);
-      else choosePlace(pick + i);
+      else stepPlace(i);
     })
 );
-$(".pair", root).onkeydown = (e) => {
+// A held Return key should select once, just like holding a pointer.
+root.addEventListener("keydown", (e) => {
+  if (
+    e.repeat &&
+    (e.key === "Enter" || e.key === " ") &&
+    e.target.closest(".pair button, #prevPlace, #nextPlace")
+  )
+    e.preventDefault();
+});
+photoPair.onkeydown = (e) => {
   let s = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
   if (!s) return;
   e.preventDefault();
   e.stopPropagation();
-  choosePlace(pick + s);
+  if (e.repeat) return;
+  stepPlace(s);
   printButtons[0].focus({ preventScroll: true });
 };

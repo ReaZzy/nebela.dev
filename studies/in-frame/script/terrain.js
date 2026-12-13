@@ -8,6 +8,8 @@ const trek = {
   spray: [],
   climb: 0,
   sail: 0,
+  flight: null,
+  landedAt: -20,
   swimming: false,
   afloat: false,
   slide: 0,
@@ -93,8 +95,13 @@ const iceLedge = [
 ];
 function trailY(x) {
   if (onLake()) return surfaceAt(x);
-  if (places[pick].id === "glacier" && map.fromX(x) < 530) {
-    return trackHeight(x, Math.max(groundAt(x), map.toY(interp(iceLedge, map.fromX(x)))));
+  if (places[pick].id === "glacier" && map.fromX(x) < 550) {
+    // At the saddle, join the shelf to the ice continuously, even when
+    // a large screen resolves the small step at the end of the shelf.
+    const px = map.fromX(x);
+    const edge = groundAt(x);
+    const shelf = Math.max(edge, map.toY(interp(iceLedge, px)));
+    return trackHeight(x, mix(shelf, edge, phase(px, 518, 550)));
   }
   if (!onCoast()) return trackHeight(x, groundAt(x));
   // Climb out onto the *near* foot of the rock, below the distant horizon.
@@ -137,7 +144,7 @@ function courseLimits() {
 function onCourse(point) {
   return clamp(point, ...courseLimits());
 }
-function startTrek() {
+function startTrek(crossing) {
   const next = places[pick].id;
   const newPlace = next !== trek.place;
   trek.previous = newPlace ? trek.last : null;
@@ -146,13 +153,15 @@ function startTrek() {
   const stillSwimming = trek.previous?.swimmer && roaming() && (onLake() || onCoast());
   if (!stillSwimming) trek.stroke = 0;
   trek.climb = trek.sail = trek.slide = 0;
+  trek.flight = null;
+  trek.landedAt = -20;
   trek.swimming = false;
   trek.diveAt = -10;
   trek.entering = false;
   jumpAt = -20;
   hopHeight = 0;
-  if (newPlace && onCoast() && map) progress = onCourse(map.toX(655) / W);
-  if (newPlace && onLake()) progress = onCourse(Math.min(progress, 0.36));
+  if (newPlace && !crossing && onCoast() && map) progress = onCourse(map.toX(655) / W);
+  if (newPlace && !crossing && onLake()) progress = onCourse(Math.min(progress, 0.36));
   if (onCoast() && map && !roaming() && progress * W > map.toX(1040) - 66 * u)
     progress = onCourse(map.toX(726) / W);
   if (
@@ -190,7 +199,7 @@ function inviteTrek() {
   if (kind === "travel") {
     if (onLake()) hint = "Tap to dive and swim. Hold to look ahead.";
     else if (onCoast()) hint = "Tap the sea to swim or the rocks to climb.";
-    else if (mountain) hint = "Tap uphill to climb or downhill to glide.";
+    else if (mountain) hint = "Tap to climb. He glides on steep descents.";
   } else if (kind === "code" && water)
     hint = "Tap the water or press i to type. Enter prints your line.";
   else if (kind === "run" && water) hint = "Tap to leap. Hold to swim faster.";
@@ -509,6 +518,49 @@ function availableRise(x, y, halfWidth) {
   }
   return cap;
 }
+// Look down the actual route, stopping at the requested destination. A
+// single crag or a shallow dip should cost a step, never a deployment.
+function landingAhead(x, y) {
+  const reach = Math.min(120, Math.abs(goal * W - x) / u);
+  if (reach < 47) return null;
+  const drop = (n) => (trailY(x + direction * n * u) - y) / u;
+  if (drop(32) < 10) return null;
+  let fall = 0,
+    span = 0;
+  for (let d = 14; d < reach + 14; d += 14) {
+    const at = Math.min(d, reach);
+    const level = drop(at);
+    if (level < fall - 6) break;
+    if (level >= fall) {
+      fall = level;
+      span = at;
+    }
+  }
+  if (fall < 45 || span < 42 || fall < span * 0.4) return null;
+  return { side: direction, end: (x + direction * span * u) / W };
+}
+function glide(x, y, delta) {
+  if (kind !== "travel" || handoff) {
+    trek.flight = null;
+    return 0;
+  }
+  const room = availableRise(x, y, 77 * u) / u;
+  const moving = !pressed && !scouting && drive > 0.48 && time > restUntil;
+  if (!trek.flight && moving && room > 52 && time - trek.landedAt > 16) {
+    trek.flight = landingAhead(x, y);
+  }
+  let lift = 0;
+  if (trek.flight) {
+    const { end, side } = trek.flight;
+    const remaining = ((end - progress) * W * side) / u;
+    if (!moving || side !== direction || remaining <= 1 || room < 32) {
+      trek.flight = null;
+      trek.landedAt = time;
+    } else lift = phase(remaining, 0, 30);
+  }
+  const support = spring(trek.sail, lift, lift > trek.sail ? 6.4 : 7, delta);
+  return Math.min(support, phase(room, 24, 55), clamp((room + 10) / 89));
+}
 function terrainStep(x, y, delta, wet) {
   if (
     wet &&
@@ -528,6 +580,7 @@ function terrainStep(x, y, delta, wet) {
   const rock =
     !wet && roaming() && ["saxer", "cliff", "evening", "glacier"].includes(places[pick].id);
   if (!rock) {
+    trek.flight = null;
     trek.climb = trek.sail = trek.slide = 0;
     return 0;
   }
@@ -540,25 +593,11 @@ function terrainStep(x, y, delta, wet) {
   const speed = phase(drive, 0.1, 0.76);
   const amount = uphill * (0.6 + 0.4 * speed);
   trek.climb = delta ? spring(trek.climb, amount, 13, delta) : amount;
-  // A short foot-launched glide on a real drop. Leave breathing room below
-  // captions and wait for a clear landing before opening the fabric.
-  const drop = (front(62) - y) / u;
-  const room = availableRise(x, y, 74 * u) / u;
-  const descending = targetX !== null && trailY(targetX * W) - y > 9 * u;
-  const lift = phase(drop, descending ? 3 : 10, descending ? 14 : 26) * speed * phase(room, 31, 60);
-  const air = kind === "travel" && !pressed && !handoff ? lift : 0;
-  trek.sail =
-    kind === "travel" && !handoff
-      ? Math.min(
-          spring(trek.sail, air, air > trek.sail ? 5.8 : 3.3, delta),
-          phase(room, 25, 54),
-          clamp((room + 10) / 84)
-        )
-      : 0;
+  trek.sail = glide(x, y, delta);
   const ice = kind === "run" && places[pick].id === "glacier" && !handoff;
   const coast = ice ? speed * phase(slope, 0.04, 0.32) * (1 - hopHeight) : 0;
   trek.slide = ice ? spring(trek.slide, coast, 7, delta) : 0;
-  return trek.sail * (22 + 1.9 * wave(time, 0.54)) * u;
+  return trek.sail * (27 + 1.9 * wave(time, 0.54)) * u;
 }
 function canopy(x, baseY, spread) {
   if (spread < 0.015) return;

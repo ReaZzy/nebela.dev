@@ -2,20 +2,22 @@
 // opening and reader. Ridge coordinates are measured on a 2000 × 1333 grid.
 // Each frame lists the minimum width of the crop, its horizontal pivot, the
 // subject's height, the near and far foreground limits and the highest point.
-// The margin lists left, right, focal height and lowest visible detail for Pace.
+// The margin lists left, right and the lowest detail to keep in the reading strip.
+// A route lists the first position and the stops before the next photograph.
+// The coast uses source coordinates to meet the actual shore on every crop.
 // A ridge is a guide to the walk. The 2D landscape mask carries the silhouette.
 export const places = [
   {
     id: "cottage",
     frame: [1210, 0.85, 460, 794, 1020, 434],
-    margin: [0, 2000, 455, 746],
+    margin: [0, 2000, 711],
     file: "export-ir",
     name: "Ireland",
     alt: "A stone cottage in long grass under a quiet grey sky",
     subject: [1630, 459],
     pos: 67,
     levels: [9, 167],
-    route: [0.115, 0.268, 0.46, 0.318, 0.08, 0.191, 0.41],
+    route: [0.115, 0.268, 0.46, 0.601],
     // prettier-ignore
     ridge: [
       [0,648], [90,645], [144,640], [191,627], [327,573], [373,562], [399,559], [541,565],
@@ -30,14 +32,14 @@ export const places = [
   {
     id: "saxer",
     frame: [1290, 0.52, 352, 740, 1000, 233],
-    margin: [32, 1966, 339, 647],
+    margin: [35, 1970, 651],
     file: "swiss-00000008",
     name: "Switzerland",
     alt: "A row of limestone towers above green Swiss pastures",
     subject: [1345, 347],
     pos: 55,
     levels: [22, 157],
-    route: [0.122, 0.317, 0.425, 0.56, 0.331, 0.089],
+    route: [0.122, 0.475, 0.337, 0.155],
     // prettier-ignore
     ridge: [
       [0,446], [19,440], [22,418], [32,405], [40,400], [66,399], [90,405], [114,414],
@@ -69,14 +71,14 @@ export const places = [
   {
     id: "steam",
     frame: [1140, 0.39, 353, 821, 1040, 60],
-    margin: [0, 1910, 363, 696],
+    margin: [0, 2000, 650],
     file: "DSC02460",
     name: "Rotorua",
     alt: "Steam drifting across dark rocks below a forested ridge",
     subject: [1008, 410],
     pos: 52,
     levels: [19, 205],
-    route: [0.104, 0.233, 0.434, 0.33, 0.173, 0.084],
+    route: [0.104, 0.287, 0.448, 0.671],
     // prettier-ignore
     ridge: [
       [0,414], [12,431], [23,414], [30,420], [47,403], [65,400], [76,392], [100,406],
@@ -103,14 +105,14 @@ export const places = [
   {
     id: "evening",
     frame: [1300, 0.56, 466, 810, 985, 140],
-    margin: [365, 1998, 422, 728],
+    margin: [162, 1998, 595],
     file: "DSC01979",
     name: "Alpine dusk",
     alt: "Pale ranges receding into a golden sunset between dark slopes",
     subject: [1267, 443],
     pos: 45,
     levels: [7, 186],
-    route: [0.16, 0.313, 0.439, 0.548, 0.78, 0.607, 0.301],
+    route: [0.16, 0.552, 0.395, 0.215],
     // prettier-ignore
     ridge: [
       [0,165], [16,181], [46,180], [88,195], [131,220], [158,240], [191,250], [204,258],
@@ -134,14 +136,14 @@ export const places = [
   {
     id: "water",
     frame: [1220, 0.61, 480, 974, 1108, 394],
-    margin: [285, 2000, 647, 992],
+    margin: [283, 2000, 962],
     file: "DSC02491",
     name: "Black swans",
     alt: "Two black swans and a gull on a windblown lake",
     subject: [1610, 427],
     pos: 62,
     levels: [25, 187],
-    route: [0.115, 0.266, 0.443, 0.59, 0.309, 0.14],
+    route: [0.17, 0.46, 0.723, 0.353],
     // prettier-ignore
     ridge: [
       [0,473], [288,478], [373,473], [411,480], [492,472], [585,478], [636,473], [826,479],
@@ -153,14 +155,14 @@ export const places = [
   {
     id: "cliff",
     frame: [1650, 0.54, 765, 1050, 1235, 62],
-    margin: [0, 1390, 778, 1000],
+    margin: [0, 1550, 961],
     file: "export-ir-4",
     name: "Irish coast",
     alt: "A boat passing a steep cliff in rough grey water",
     subject: [400, 848],
     pos: 59,
     levels: [5, 151],
-    route: [0.137, 0.25, 0.414, 0.634, 0.403, 0.28],
+    route: [655, 1155, 1340, 1510],
     // prettier-ignore
     ridge: [
       [0,751], [65,731], [142,722], [174,715], [186,716], [196,714], [218,718], [223,716],
@@ -179,14 +181,14 @@ export const places = [
   {
     id: "sunlight",
     frame: [1340, 0.68, 490, 849, 1085, 439],
-    margin: [0, 2000, 475, 772],
+    margin: [0, 2000, 713],
     file: "export-ir-6",
     name: "Irish hills",
     alt: "Low sun, a hillside path and the dark roofs of a valley",
     subject: [1594, 588],
     pos: 55,
     levels: [13, 207],
-    route: [0.106, 0.201, 0.318, 0.445, 0.529, 0.35],
+    route: [0.106, 0.544, 0.36, 0.158],
     // prettier-ignore
     ridge: [
       [0,469], [36,466], [146,484], [217,499], [262,502], [293,498], [397,513], [442,514],
@@ -199,14 +201,14 @@ export const places = [
   {
     id: "glacier",
     frame: [1740, 0.49, 452, 911, 1150, 0],
-    margin: [251, 1840, 434, 714],
+    margin: [151, 1640, 685],
     file: "glacier",
     name: "Glacier",
     alt: "A mountain framed by a deep cleft between walls of blue ice",
     subject: [963, 461],
     pos: 53,
     levels: [36, 228],
-    route: [0.14, 0.36, 0.51, 0.65, 0.43, 0.21],
+    route: [0.14, 0.35, 0.517, 0.681, 0.434, 0.169],
     // prettier-ignore
     ridge: [
       [0,0], [476,0], [485,15], [511,62], [517,457], [518,596], [525,629], [533,625],
