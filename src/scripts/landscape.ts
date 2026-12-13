@@ -17,7 +17,7 @@ const plate = land.querySelector<HTMLElement>(".plate")!;
 const actor = land.querySelector<HTMLButtonElement>(".actor")!;
 const motion = land.querySelector<HTMLButtonElement>(".motion")!;
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
-const desk = land.dataset.art === "desk";
+let desk = land.dataset.art === "desk";
 let paused = reduce.matches;
 let visible = false;
 let frame = 0,
@@ -28,6 +28,10 @@ let stamp = "";
 let crossing = 0;
 let changing = false;
 let lastTurn = -Infinity;
+let pendingRole: "walk" | "code" | null = desk ? "code" : "walk";
+let morphGen = 0;
+let pendingRoute: { art: Scene; character: "walk" | "code"; isCover: boolean } | null = null;
+let currentField = document.querySelector<HTMLElement>(".field")!;
 export function turning() {
   return changing || changingPlace() || performance.now() - lastTurn < 290;
 }
@@ -45,10 +49,15 @@ function tick(now: number) {
     step(last ? Math.min(elapsed / 1000, 0.065) : 0);
     last = now;
   }
-  frame = requestAnimationFrame(tick);
+  if ((visible || changingPlace()) && !paused && !document.hidden) {
+    frame = requestAnimationFrame(tick);
+  } else {
+    frame = last = 0;
+    land.dataset.running = "false";
+  }
 }
 function sync() {
-  const running = visible && !paused && !document.hidden;
+  const running = (visible || changingPlace()) && !paused && !document.hidden;
   land.dataset.paused = String(paused);
   land.dataset.running = String(running);
   motion.title = paused ? "Play motion" : "Pause motion";
@@ -83,7 +92,13 @@ function load(src: string) {
   }
   return pending;
 }
-const interests = document.querySelectorAll<HTMLButtonElement>(".intro [data-interest]");
+let interests = document.querySelectorAll<HTMLButtonElement>(".intro [data-interest]");
+let pageControls: AbortController | undefined;
+function prefetchScene(id: string) {
+  const place = places.find((p) => p.id === id)?.id ?? places[0].id;
+  void load("/photos/" + place + ".jpg").catch(() => {});
+  void load("/scenes/" + place + ".png").catch(() => {});
+}
 function describe(name: string) {
   for (const button of interests) {
     button.setAttribute("aria-pressed", String(button.dataset.interest === name));
@@ -92,23 +107,42 @@ function describe(name: string) {
   actor.title = "Next character · " + names[name] + " selected";
   actor.setAttribute("aria-label", actor.title);
 }
+function updateActorControls() {
+  if (desk) {
+    actor.disabled = true;
+    actor.setAttribute("aria-hidden", "true");
+    actor.removeAttribute("aria-keyshortcuts");
+    actor.removeAttribute("aria-label");
+    actor.removeAttribute("title");
+    land.dataset.character = "code";
+  } else {
+    actor.disabled = false;
+    actor.removeAttribute("aria-hidden");
+    actor.setAttribute("aria-keyshortcuts", "ArrowLeft ArrowRight");
+    describe(land.dataset.character === "code" ? "walk" : land.dataset.character || "walk");
+  }
+}
 function cross(direction: number) {
   crossing = direction;
   land.dispatchEvent(new CustomEvent("travel", { detail: direction }));
   crossing = 0;
 }
-async function render(direction = 0) {
+async function render(direction = 0, morph = false) {
   if (!land.clientWidth || !land.clientHeight) return;
+  const field = document.querySelector<HTMLElement>(".field");
+  if (!field) return;
   const { id } = places[selected];
   const key = [
     id,
+    document.body.className,
+    pendingRole ?? "",
     land.clientWidth,
     land.clientHeight,
     innerHeight,
-    Math.round(document.querySelector(".field")!.getBoundingClientRect().height),
+    Math.round(field.getBoundingClientRect().height),
     document.documentElement.dataset.theme,
   ].join("/");
-  if (stamp === key) return;
+  if (stamp === key && !morph) return;
   stamp = key;
   const token = ++version;
   let pair;
@@ -124,86 +158,109 @@ async function render(direction = 0) {
   }
   if (token !== version) return;
   const [photo, mask] = pair;
-  await mount(selected, Object.assign(photo, { mask }), direction, cross, () => token === version);
+  const kind = await mount(
+    selected,
+    Object.assign(photo, { mask }),
+    direction,
+    cross,
+    () => token === version,
+    { morph, role: pendingRole }
+  );
   if (token !== version) return;
   changing = false;
-  if (!desk) {
-    actor.disabled = false;
-    actor.removeAttribute("aria-hidden");
-    actor.setAttribute("aria-keyshortcuts", "ArrowLeft ArrowRight");
-    describe(land.dataset.character!);
-  }
+  if (kind) land.dataset.character = kind === "travel" ? "walk" : kind;
+  updateActorControls();
   motion.hidden = false;
   sync();
 }
-export function setScene(id: Scene) {
+export function setScene(
+  id: Scene,
+  options: { morph?: boolean; role?: "walk" | "code" | null } = {}
+) {
   selected = Math.max(
     0,
     places.findIndex((p) => p.id === id)
   );
-  if (land.dataset.art !== id) {
+  if (options.role !== undefined) pendingRole = options.role;
+  desk = id === "desk" || pendingRole === "code";
+  if (land.dataset.art !== id || options.morph) {
     changing = true;
     lastTurn = performance.now();
   }
   land.dataset.art = id;
-  void render(crossing);
+  if (options.morph) stamp = "";
+  void render(crossing, Boolean(options.morph));
 }
-if (!desk) {
-  if (interests.length) {
-    selectCharacter("walk");
-    describe("walk");
+function nextCharacter() {
+  if (desk) return;
+  const kind = cycle();
+  if (kind) describe(kind === "travel" ? "walk" : kind);
+}
+function bindPageControls() {
+  pageControls?.abort();
+  pageControls = new AbortController();
+  const { signal } = pageControls;
+  interests = document.querySelectorAll<HTMLButtonElement>(".intro [data-interest]");
+  if (!desk && interests.length) {
     for (const button of interests) {
       button.disabled = false;
-      button.addEventListener("click", () => {
-        const name = button.dataset.interest!;
-        selectCharacter(name);
-        describe(name);
-      });
+      button.addEventListener(
+        "click",
+        () => {
+          const name = button.dataset.interest!;
+          selectCharacter(name);
+          describe(name);
+        },
+        { signal }
+      );
     }
+    describe(land.dataset.character === "code" ? "walk" : land.dataset.character || "walk");
   }
-  function nextCharacter() {
-    const kind = cycle();
-    if (kind) describe(kind === "travel" ? "walk" : kind);
-  }
-  actor.addEventListener("click", nextCharacter);
   const brand = document.querySelector<HTMLButtonElement>("button.brand");
-  if (brand) {
+  if (!desk && brand) {
     brand.disabled = false;
-    brand.addEventListener("click", nextCharacter);
+    brand.addEventListener("click", nextCharacter, { signal });
   }
-  actor.addEventListener("keydown", (event) => {
-    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-      event.preventDefault();
-      nudge(event.key === "ArrowLeft" ? -1 : 1);
-    }
-  });
-  let down = 0;
-  function point(event: PointerEvent) {
-    const rect = plate.getBoundingClientRect();
-    aim((event.clientX - rect.left) / rect.width, (event.clientY - rect.top) / rect.height, true);
-  }
-  plate.addEventListener("pointermove", point);
-  plate.addEventListener("pointerleave", () => aim(0.5, 0.5, false));
-  plate.addEventListener("pointerdown", (event) => {
-    if (
-      !event.isPrimary ||
-      event.button ||
-      actor.contains(event.target as Node) ||
-      !land.dataset.ready
-    )
-      return;
-    point(event);
-    down = performance.now();
-    plate.setPointerCapture(event.pointerId);
-    press(true);
-  });
-  plate.addEventListener("pointerup", (event) => {
-    if (!plate.hasPointerCapture(event.pointerId)) return;
-    point(event);
-    press(false, performance.now() - down < 263);
-  });
-  plate.addEventListener("pointercancel", cancelPress);
 }
+actor.addEventListener("click", nextCharacter);
+actor.addEventListener("keydown", (event) => {
+  if (desk) return;
+  if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+    event.preventDefault();
+    nudge(event.key === "ArrowLeft" ? -1 : 1);
+  }
+});
+let down = 0;
+function point(event: PointerEvent) {
+  const rect = plate.getBoundingClientRect();
+  aim((event.clientX - rect.left) / rect.width, (event.clientY - rect.top) / rect.height, true);
+}
+plate.addEventListener("pointermove", (event) => {
+  if (!desk) point(event);
+});
+plate.addEventListener("pointerleave", () => {
+  if (!desk) aim(0.5, 0.5, false);
+});
+plate.addEventListener("pointerdown", (event) => {
+  if (
+    desk ||
+    !event.isPrimary ||
+    event.button ||
+    actor.contains(event.target as Node) ||
+    !land.dataset.ready
+  )
+    return;
+  point(event);
+  down = performance.now();
+  plate.setPointerCapture(event.pointerId);
+  press(true);
+});
+plate.addEventListener("pointerup", (event) => {
+  if (!plate.hasPointerCapture(event.pointerId)) return;
+  point(event);
+  press(false, performance.now() - down < 263);
+});
+plate.addEventListener("pointercancel", cancelPress);
 motion.addEventListener("click", () => {
   paused = !paused;
   try {
@@ -226,11 +283,88 @@ new IntersectionObserver(([entry]) => {
 const refresh = () => void render();
 const resize = new ResizeObserver(refresh);
 resize.observe(land);
-resize.observe(document.querySelector(".field")!);
+resize.observe(currentField);
 new MutationObserver(refresh).observe(document.documentElement, {
   attributes: true,
   attributeFilter: ["data-theme"],
 });
+
+const landscapeRoutes = new Set(["/", "/about/", "/blog/"]);
+document.addEventListener("astro:before-preparation", (event) => {
+  const nav = event as Event & { to?: URL };
+  const targetPath = nav.to?.pathname.replace(/\/?$/, "/");
+  if (!targetPath || !landscapeRoutes.has(targetPath)) return;
+  morphGen++;
+  document.documentElement.dataset.landMorph = "";
+  let nextScene = "cottage";
+  if (targetPath === "/") {
+    try {
+      nextScene =
+        new URLSearchParams(nav.to?.search).get("scene") ||
+        sessionStorage.getItem("reading-scene") ||
+        "cottage";
+    } catch {
+      /* Optional storage */
+    }
+  }
+  prefetchScene(nextScene);
+});
+
+document.addEventListener("astro:before-swap", (event) => {
+  const swap = event as Event & {
+    newDocument: Document;
+    viewTransition?: { finished: Promise<void> };
+  };
+  const nextRoot = swap.newDocument.documentElement;
+  nextRoot.dataset.js = "";
+  nextRoot.dataset.navigation = "";
+  if (document.documentElement.dataset.theme) {
+    nextRoot.dataset.theme = document.documentElement.dataset.theme;
+  }
+  if (document.documentElement.hasAttribute("data-land-morph")) {
+    nextRoot.dataset.landMorph = "";
+  }
+  const incomingLand = swap.newDocument.querySelector<HTMLElement>(".land");
+  pendingRoute = incomingLand
+    ? {
+        art: (incomingLand.dataset.art as Scene) || "cottage",
+        character: (incomingLand.dataset.character as "walk" | "code") || "walk",
+        isCover: Boolean(swap.newDocument.querySelector(".rail")),
+      }
+    : null;
+  const gen = morphGen;
+  const clear = () => {
+    if (gen === morphGen) delete document.documentElement.dataset.landMorph;
+  };
+  if (swap.viewTransition?.finished) {
+    swap.viewTransition.finished.then(clear, clear);
+  } else {
+    requestAnimationFrame(clear);
+  }
+});
+
+document.addEventListener("astro:after-swap", () => {
+  const nextField = document.querySelector<HTMLElement>(".field");
+  if (nextField && nextField !== currentField) {
+    resize.unobserve(currentField);
+    currentField = nextField;
+    resize.observe(currentField);
+  }
+  land.dataset.persisted = "";
+  const route = pendingRoute;
+  pendingRoute = null;
+  if (route) {
+    desk = route.art === "desk" || route.character === "code";
+    bindPageControls();
+    if (!route.isCover) {
+      setScene(route.art, { morph: true, role: route.character });
+    }
+  } else {
+    bindPageControls();
+  }
+});
+
+bindPageControls();
 loadMotion();
 // The cover chooses its initial scene from history in cover.ts.
 if (!document.querySelector(".rail")) setScene(land.dataset.art as Scene);

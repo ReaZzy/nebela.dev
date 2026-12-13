@@ -57,7 +57,6 @@ const root = $(".land"),
   fg = $(".inside", root).getContext("2d"),
   airSpace = $(".sky", root);
 const expanded = root.matches(".archive > .land, .profile > .land");
-const photoPair = $(".rail") || root;
 const cast = [...flip.children].map((node) => node.cloneNode(true));
 const roles = ["travel", "photo", "run", "code"];
 const portrait = $(".intro .portrait");
@@ -68,7 +67,7 @@ const motionOK = () => !isPaused;
 const frozen = () => isPaused;
 const placeIndex = (i) => (i + places.length) % places.length;
 const changingPlace = () => !!handoff;
-const canTravel = document.body.classList.contains("cover");
+const canTravel = () => document.body.classList.contains("cover");
 
 let kind = "travel",
   rig,
@@ -167,7 +166,13 @@ function finishRidge() {
 }
 function rebuildRidge(old, mode, dir = 1) {
   if (!old || !map || old.W !== W || !motionOK()) return;
-  if (old.print === map.print) return;
+  if (
+    old.print === map.print &&
+    old.H === H &&
+    Math.abs(old.scale - u) < 0.005 &&
+    old.kind === kind
+  )
+    return;
   const height = Math.max(old.H, H);
   // Only the moving dissolve uses a lighter buffer. Its final frame is
   // replaced with the full-resolution ink canvas.
@@ -186,14 +191,17 @@ function rebuildRidge(old, mode, dir = 1) {
   const img = new Uint32Array(pixels.data.buffer);
   const target = Float32Array.from(map.edge, (y) => H - y);
 
-  const across = 0.32;
+  const sizing = mode === "size";
+  const from = old.actor;
+  const distance = Math.max(from, 1 - from) || 1;
+  const across = sizing ? 0.22 : 0.32;
   const sheetDelay = Float32Array.from(
     { length: W },
-    (_, x) => across * (dir > 0 ? 1 - x / W : x / W)
+    (_, x) => across * (sizing ? Math.abs(x / W - from) / distance : dir > 0 ? 1 - x / W : x / W)
   );
   const onset = exchangeTimes(old, target, w, h, height, sheetDelay, across, a, b);
   const fade = Float32Array.from({ length: 41 }, (_, i) => smooth(i / 40));
-  const duration = mode === "walk" ? 0.685 : 0.505;
+  const duration = mode === "walk" ? 0.685 : sizing ? 0.44 : 0.505;
   timeEntry(onset, w, h, height, duration);
   const delay = time;
   const drift = old.actor - progress;
@@ -399,7 +407,7 @@ function destination(fraction, manual = false) {
     if (travelOut) {
       const dir = travelOut;
       travelOut = 0;
-      if (canTravel) cross(dir);
+      if (canTravel()) cross(dir);
     } else progress = goal;
     drive = 0;
     drawFrame(0);
@@ -438,8 +446,8 @@ function snapshotBody() {
     at: time,
     was: kind,
     from: direction,
-    x: progress * W,
-    y: groundY,
+    x: (progress + (handoff?.offset || 0)) * W,
+    bottom: H - groundY,
     baseline: kind === "code" ? 98 : 103,
   };
 }
@@ -462,8 +470,9 @@ function dress() {
   const a = phase(age, 0.016, 0.171),
     b = out((age - 0.091) / 0.24),
     bounce = beat(age, 0.184, 0.236, 0.241, 0.358);
-  const x = prev.x - progress * W,
-    y = prev.y - groundY + ((kind === "code" ? 98 : 103) - prev.baseline) * u;
+  const prevY = H - prev.bottom;
+  const x = prev.x - (progress + (handoff?.offset || 0)) * W,
+    y = prevY - groundY + ((kind === "code" ? 98 : 103) - prev.baseline) * u;
   const roll = soft((age - 0.058) / 0.265);
   const delta = "translate3d(" + round(x * (1 - roll)) + "px," + round(y * (1 - roll)) + "px,0) ";
   old.style.transform =
@@ -488,7 +497,7 @@ function dress() {
     "deg)";
 }
 function walkTo(point) {
-  const exit = !canTravel ? 0 : point < 0.085 ? -1 : point > 0.915 ? 1 : 0;
+  const exit = !canTravel() ? 0 : point < 0.085 ? -1 : point > 0.915 ? 1 : 0;
   if (exit && (changingPlace() || travelOut === exit)) return;
   travelOut = exit;
   const reach = Math.min(0.21, (74 * u) / W);
@@ -551,13 +560,14 @@ function travelStep(delta) {
     const lastStop = run ? trailNo >= 2 : trailNo >= route.length - 1;
     // Leave on a footfall, after looking around. A manual destination or
     // an interaction with the print stack always takes priority.
-    if (lastStop && canTravel && targetX === null && time >= lingerUntil) {
+    if (lastStop && canTravel() && targetX === null && time >= lingerUntil) {
+      const pair = $(".rail") || root;
       if (
         pressed ||
         handoff ||
         time - focusAt < 1.8 ||
-        photoPair.matches(":has(:focus-visible)") ||
-        (matchMedia("(hover: hover)").matches && photoPair.matches(":hover"))
+        pair.matches(":has(:focus-visible)") ||
+        (matchMedia("(hover: hover)").matches && pair.matches(":hover"))
       )
         return;
       awaitCross = 1;
@@ -750,7 +760,7 @@ function drawFrame(delta) {
   if (awaitCross) {
     const step = awaitCross;
     awaitCross = 0;
-    if (canTravel) cross(step);
+    if (canTravel()) cross(step);
   }
 }
 function shiftCSS(a, b) {
@@ -1028,17 +1038,28 @@ function shelve(token, entry) {
   cachedArea += area;
 }
 
-async function mount(index, pic, travel, callback, current) {
+async function mount(index, pic, travel, callback, current, options = {}) {
   // Leave the live scene running until both new layers are complete.
+  const { morph = false, role = null } = options;
   const cfg = places[index];
   const width = root.clientWidth;
   const altitude = document.body.clientHeight;
+  const savedWidth = avatar.style.width;
+  if (savedWidth) avatar.style.width = "";
   const scale = avatar.offsetWidth / 120;
+  if (savedWidth) avatar.style.width = savedWidth;
   const crop = framingFor(root, cfg, width, altitude);
   const frame = composition(cfg, pic, width, altitude, crop, scale);
-  const cacheKey = [index, width, crop.H, altitude, Math.round(crop.available), nightInk()].join(
-    "|"
-  );
+  const cacheKey = [
+    index,
+    document.body.className,
+    width,
+    crop.H,
+    altitude,
+    Math.round(crop.available),
+    Math.round(scale * 100),
+    nightInk(),
+  ].join("|");
   let cached = cachedLand.get(cacheKey);
   if (!cached) {
     const budget = map ? 7 : 10;
@@ -1055,8 +1076,30 @@ async function mount(index, pic, travel, callback, current) {
   }
   const { ink, sky } = cached;
   const first = !map;
+  const targetKind = first
+    ? root.dataset.art === "desk" || role === "code"
+      ? "code"
+      : "travel"
+    : role === "code"
+      ? "code"
+      : role === "walk"
+        ? kind === "code"
+          ? "travel"
+          : kind
+        : kind;
+  const roleChanged = !first && targetKind !== kind;
   const changed = index !== pick;
-  const before = changed ? previousRidge() : null;
+  const visualChanged =
+    !first &&
+    (changed ||
+      roleChanged ||
+      crop.H !== H ||
+      width !== W ||
+      Math.abs(scale - u) > 0.005 ||
+      map.print !== ink.print);
+  const shouldMorph = !first && (changed || (morph && visualChanged));
+  const before = shouldMorph ? previousRidge() : null;
+  const nextSwap = roleChanged ? snapshotBody() : null;
   stopOpening();
   finishRidge();
   const dir = travel || (index > pick ? 1 : -1);
@@ -1066,6 +1109,12 @@ async function mount(index, pic, travel, callback, current) {
   root.style.setProperty("--altitude", altitude + "px");
   document.body.style.setProperty("--scene-green", skyPalette[cfg.id].green);
   document.body.style.setProperty("--scene-key", skyPalette[cfg.id].key);
+  const nextWords = $(".read h1,.posts h2,.intro h1,h1")?.textContent.trim() || "Writing";
+  if (nextWords !== sourceWords) {
+    sourceWords = nextWords;
+    paragraphAt = 0;
+    chunk = "";
+  }
 
   H = crop.H;
   vista.style.height = H + "px";
@@ -1095,7 +1144,7 @@ async function mount(index, pic, travel, callback, current) {
   const skyCtx = draw(sky.width, sky.height);
   skyCtx.putImageData(sky, 0, 0);
   root.dataset.exposure = document.documentElement.dataset.theme;
-  exposeSky(skyCtx, changed);
+  exposeSky(skyCtx, shouldMorph);
   ridgeFill.replaceChildren(map.print);
   vapor.style.left = map.toX(1630) - 102 + "px";
   vapor.style.top = map.toY(456) - 101 + "px";
@@ -1104,25 +1153,39 @@ async function mount(index, pic, travel, callback, current) {
   vapor.hidden = index !== 0;
   lastVapor = -50;
   if (first) {
-    if (root.dataset.art === "desk") kind = "code";
+    kind = targetKind;
     prepare();
     initRoute();
-  } else if (changed) {
-    const stride = footCycle,
-      speed = drive;
-    travelOut = awaitCross = 0;
-    initRoute(true, !!travel);
-    footCycle = stride;
-    drive = speed;
-    if (travel) {
-      goal = onCourse(progress + dir * Math.min(0.17, (38 * u) / W));
-      direction = dir;
-      restUntil = time + 0.1;
-      drive = 0.16;
-      trailNo = 0;
+  } else {
+    if (roleChanged) {
+      endChange();
+      coatSwap = nextSwap;
+      kind = targetKind;
+      pressed = false;
+      lift = speedUp = hopHeight = 0;
+      startTime = time;
+      prepare();
+    }
+    if (changed || roleChanged || morph) {
+      const stride = footCycle,
+        speed = drive;
+      travelOut = awaitCross = 0;
+      initRoute(true, !!travel);
+      if (!roleChanged) {
+        footCycle = stride;
+        drive = speed;
+      }
+      if (travel) {
+        goal = onCourse(progress + dir * Math.min(0.17, (38 * u) / W));
+        direction = dir;
+        restUntil = time + 0.1;
+        drive = 0.16;
+        trailNo = 0;
+      }
     }
   }
-  if (changed) rebuildRidge(before, travel ? "walk" : "place", dir);
+  if (shouldMorph && before)
+    rebuildRidge(before, travel ? "walk" : changed ? "place" : "size", dir);
   root.dataset.ready = "true";
   if (first && motionOK() && !document.documentElement.hasAttribute("data-navigation")) {
     opening = boot();
@@ -1131,6 +1194,7 @@ async function mount(index, pic, travel, callback, current) {
     opening.refresh(0);
   }
   drawFrame(0);
+  return kind;
 }
 export { changingPlace, mount, setPaused, advance as step, cycle, press, aim, nudge };
 

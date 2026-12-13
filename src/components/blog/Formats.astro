@@ -26,43 +26,59 @@ const { post } = Astro.props;
   </div>
 </div>
 <script>
-  for (const formats of document.querySelectorAll(".formats")) {
-    const button = formats.querySelector("button")!;
-    const manual = formats.querySelector("textarea")!;
-    const status = formats.querySelector<HTMLElement>('[role="status"]')!;
-    let reset: number;
-    button.hidden = false;
-    button.addEventListener("click", async () => {
-      if (button.hasAttribute("aria-busy")) return;
-      button.setAttribute("aria-busy", "true");
-      window.clearTimeout(reset);
-      button.textContent = "Copy Markdown";
-      manual.hidden = true;
-      status.textContent = "";
-      let text = "";
-      try {
-        const response = await fetch(button.dataset.source!);
-        if (!response.ok) throw new Error();
-        text = await response.text();
-        if (!text.startsWith("# ")) throw new Error();
-        await navigator.clipboard.writeText(text);
-        button.textContent = "Copied";
-        reset = window.setTimeout(() => {
+  let formatsController: AbortController | undefined;
+  function initFormats() {
+    formatsController?.abort();
+    formatsController = new AbortController();
+    const { signal } = formatsController;
+    for (const formats of document.querySelectorAll(".formats")) {
+      const button = formats.querySelector("button")!;
+      const manual = formats.querySelector("textarea")!;
+      const status = formats.querySelector<HTMLElement>('[role="status"]')!;
+      let reset: number;
+      signal.addEventListener("abort", () => window.clearTimeout(reset), { once: true });
+      button.hidden = false;
+      button.addEventListener(
+        "click",
+        async () => {
+          if (button.hasAttribute("aria-busy")) return;
+          button.setAttribute("aria-busy", "true");
+          window.clearTimeout(reset);
           button.textContent = "Copy Markdown";
-        }, 1500);
-      } catch {
-        if (!text.startsWith("# ")) {
-          status.textContent = "Couldn’t load Markdown. Try again.";
-          return;
-        }
-        status.textContent = "Copy the selected text.";
-        manual.value = text;
-        manual.hidden = false;
-        manual.focus();
-        manual.select();
-      } finally {
-        button.removeAttribute("aria-busy");
-      }
-    });
+          manual.hidden = true;
+          status.textContent = "";
+          let text = "";
+          try {
+            const response = await fetch(button.dataset.source!, { signal });
+            if (!response.ok) throw new Error();
+            text = await response.text();
+            if (signal.aborted || !text.startsWith("# ")) throw new Error();
+            await navigator.clipboard.writeText(text);
+            if (signal.aborted) return;
+            button.textContent = "Copied";
+            reset = window.setTimeout(() => {
+              if (!signal.aborted) button.textContent = "Copy Markdown";
+            }, 1500);
+          } catch {
+            if (signal.aborted) return;
+            if (!text.startsWith("# ")) {
+              status.textContent = "Couldn’t load Markdown. Try again.";
+              return;
+            }
+            status.textContent = "Copy the selected text.";
+            manual.value = text;
+            manual.hidden = false;
+            manual.focus();
+            manual.select();
+          } finally {
+            if (!signal.aborted) button.removeAttribute("aria-busy");
+          }
+        },
+        { signal }
+      );
+    }
   }
+  document.addEventListener("astro:before-swap", () => formatsController?.abort());
+  document.addEventListener("astro:page-load", initFormats);
+  initFormats();
 </script>

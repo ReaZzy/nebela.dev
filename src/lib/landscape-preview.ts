@@ -39,7 +39,7 @@ function paint(previews: Preview[], crop: typeof framingFor) {
   const selected = document.querySelector<HTMLElement>(".frame[aria-pressed=true]")?.dataset.place;
   const item = previews.find((p) => p.id === selected) ?? previews[0];
   const W = land.clientWidth;
-  if (!W) return;
+  if (!W || land.dataset.ready) return;
   const { x, span, bottom, available } = crop(land, item, W, document.body.clientHeight);
   const { width, height, top, samples } = item;
   const bytes = atob(samples);

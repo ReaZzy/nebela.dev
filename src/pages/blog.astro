@@ -46,7 +46,7 @@ const schema = {
                 <ReadTime post={post} />
               </div>
               <h2>
-                <a href={post.path}>
+                <a href={post.path} data-astro-reload>
                   {post.title.slice(0, lastWord)}
                   <span class="keep">
                     {post.title.slice(lastWord)} <Icon name="forward" />

@@ -18,6 +18,18 @@
   ::view-transition-new(masthead) {
     animation: none;
   }
+  /* During landscape-to-landscape client navigation, let the live canvas
+     morph smoothly underneath while only typography and chrome transition. */
+  :root[data-land-morph]:not([data-switching]),
+  :root[data-land-morph] .land {
+    view-transition-name: none !important;
+  }
+  :root[data-land-morph] .rail {
+    view-transition-name: rail;
+  }
+  :root[data-land-morph] .place {
+    view-transition-name: place;
+  }
   /* Move images with their containing layout. A shared transition name
      would lift the thumbnail out of its rail and across the article. */
   .cover .lead {

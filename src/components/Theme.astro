@@ -7,15 +7,17 @@ import Icon from "./Icon.astro";
   <Icon name="sun" />
 </button>
 <script>
-  const toggle = document.querySelector<HTMLButtonElement>(".tone")!;
-  const root = document.documentElement;
   const preference = matchMedia("(prefers-color-scheme: dark)");
   let chosen: string | null = null;
   function refreshTheme() {
+    const root = document.documentElement;
+    const toggle = document.querySelector<HTMLButtonElement>(".tone");
     const dark = chosen === "light" || chosen === "dark" ? chosen === "dark" : preference.matches;
     root.dataset.theme = dark ? "dark" : "light";
-    toggle.title = dark ? "Switch to light theme" : "Switch to dark theme";
-    toggle.setAttribute("aria-label", toggle.title);
+    if (toggle) {
+      toggle.title = dark ? "Switch to light theme" : "Switch to dark theme";
+      toggle.setAttribute("aria-label", toggle.title);
+    }
   }
   function loadTheme() {
     try {
@@ -25,8 +27,9 @@ import Icon from "./Icon.astro";
     }
     refreshTheme();
   }
-  toggle.addEventListener("click", () => {
-    if (root.hasAttribute("data-switching")) return;
+  function handleClick(toggle: HTMLButtonElement) {
+    const root = document.documentElement;
+    if (root.hasAttribute("data-switching") || root.hasAttribute("data-land-morph")) return;
     chosen = root.dataset.theme === "dark" ? "light" : "dark";
     root.dataset.switching = "";
     const finish = () => delete root.dataset.switching;
@@ -45,11 +48,16 @@ import Icon from "./Icon.astro";
     } catch {
       /* Keep this choice for the current page. */
     }
+  }
+  document.addEventListener("click", (event) => {
+    const toggle = (event.target as Element | null)?.closest<HTMLButtonElement>(".tone");
+    if (toggle) handleClick(toggle);
   });
   preference.addEventListener("change", refreshTheme);
   window.addEventListener("pageshow", loadTheme);
   window.addEventListener("storage", (e) => {
     if (e.key === "theme" || e.key === null) loadTheme();
   });
+  document.addEventListener("astro:after-swap", refreshTheme);
   loadTheme();
 </script>

@@ -19,7 +19,13 @@ const desk = character === "code";
 const scene = desk ? "desk" : "cottage";
 ---
 
-<div class="land" data-art={scene} data-character={character} data-paused="true">
+<div
+  class="land"
+  transition:persist="landscape"
+  data-art={scene}
+  data-character={character}
+  data-paused="true"
+>
   <div class="preview-crop" aria-hidden="true">
     <canvas class="impression"></canvas>
   </div>

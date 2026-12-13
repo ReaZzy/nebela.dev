@@ -29,6 +29,7 @@ const path = Astro.url.pathname.replace(/\/?$/, "/");
     {sections.map(([label, url]) => (
       <a
         href={url}
+        data-astro-reload={url === "/photos/" ? "" : undefined}
         aria-current={path === url ? "page" : path.startsWith(url) ? "true" : undefined}
       >
         {label}

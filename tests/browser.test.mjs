@@ -248,6 +248,71 @@ for (const engine of [chromium, webkit]) {
       assert.ok(await page.evaluate(() => window.gaps.every((gap) => Math.abs(gap) < 1)));
     });
 
+    await suite.test("Landscape morphs persist across Home, About and Writing", async (t) => {
+      const page = await visit(browser, t, { width: 1440, reducedMotion: "no-preference" });
+      await page.goto(host + "/?scene=saxer");
+      await page.locator(".land[data-ready]:not([data-boot])").waitFor();
+      await page.evaluate(() => {
+        window.initialLand = document.querySelector(".land");
+      });
+
+      await page.click('.mast a[href="/about/"]');
+      await page.waitForURL(host + "/about/");
+      await page.waitForFunction(
+        () =>
+          document.body.classList.contains("profile") &&
+          !document.documentElement.hasAttribute("data-land-morph") &&
+          !document.querySelector(".print canvas")?.style.height &&
+          document.querySelector(".sky")?.children.length === 1
+      );
+      assert.deepEqual(
+        await page.evaluate(() => ({
+          sameNode: document.querySelector(".land") === window.initialLand,
+          boot: document.querySelector(".land").hasAttribute("data-boot"),
+          character: document.querySelector(".land").dataset.character,
+        })),
+        { sameNode: true, boot: false, character: "walk" }
+      );
+
+      await page.click('.mast a[href="/blog/"]');
+      await page.waitForURL(host + "/blog/");
+      await page.waitForFunction(
+        () =>
+          document.body.classList.contains("archive") &&
+          document.querySelector(".land")?.dataset.character === "code" &&
+          !document.documentElement.hasAttribute("data-land-morph") &&
+          !document.querySelector(".print canvas")?.style.height &&
+          document.querySelector(".sky")?.children.length === 1
+      );
+      assert.deepEqual(
+        await page.evaluate(() => ({
+          sameNode: document.querySelector(".land") === window.initialLand,
+          art: document.querySelector(".land").dataset.art,
+          character: document.querySelector(".land").dataset.character,
+        })),
+        { sameNode: true, art: "desk", character: "code" }
+      );
+
+      await page.click(".mast a.brand");
+      await page.waitForURL(host + "/");
+      await page.waitForFunction(
+        () =>
+          document.body.classList.contains("cover") &&
+          document.querySelector(".land")?.dataset.character === "walk" &&
+          !document.documentElement.hasAttribute("data-land-morph") &&
+          !document.querySelector(".print canvas")?.style.height &&
+          document.querySelector(".sky")?.children.length === 1
+      );
+      assert.deepEqual(
+        await page.evaluate(() => ({
+          sameNode: document.querySelector(".land") === window.initialLand,
+          hasRail: Boolean(document.querySelector(".rail")),
+          character: document.querySelector(".land").dataset.character,
+        })),
+        { sameNode: true, hasRail: true, character: "walk" }
+      );
+    });
+
     await suite.test("The footer blends a delayed landscape into the page", async (t) => {
       const page = await visit(browser, t, { reducedMotion: "no-preference" });
       await page.goto(host + "/photos/");
