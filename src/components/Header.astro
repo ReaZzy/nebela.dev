@@ -3,8 +3,8 @@ import Theme from "./Theme.astro";
 import { ME } from "@/constants/me";
 const sections = [
   ["Writing", "/blog/"],
-  ["Photos", "/photos/"],
   ["About", "/about/"],
+  ["Photos", "/photos/"],
 ] as const;
 const path = Astro.url.pathname.replace(/\/?$/, "/");
 ---
