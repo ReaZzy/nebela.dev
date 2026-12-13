@@ -387,32 +387,6 @@
   }
 }
 
-@media (370px <= width <= 388px) {
-  .rail {
-    width: calc(100% + 24px);
-    margin-inline: -12px;
-  }
-}
-@media (width < 370px) {
-  .rail {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    column-gap: 5px;
-  }
-  .frame img {
-    aspect-ratio: 1.85;
-    max-height: 36px;
-  }
-  .prints {
-    margin-top: 1.1rem;
-  }
-}
-@media (max-width: 48rem) and (min-height: 48rem) {
-  .prints {
-    margin-top: clamp(2.5rem, 6.3svh, 4rem);
-  }
-}
-
 [data-theme="dark"] :is(.cover, .archive, .profile, .lost) {
   --local-light: color-mix(in srgb, var(--scene-key, #c7e4bf) 82%, #f7f5ec);
   --ink: color-mix(in srgb, #faf7ef 88%, var(--local-light));
@@ -421,8 +395,8 @@
   color: var(--ink);
 }
 
-/* The N5 film roll sits beside the headline when all eight targets fit. */
-@media (min-width: 23rem) and (max-width: 48rem) and (min-height: 46rem) {
+/* Keep the numbered film roll beside the headline on portrait phones. */
+@media (max-width: 48rem) and (orientation: portrait) {
   .cover .field {
     display: grid;
     grid-template-columns: clamp(56px, 15vw, 78px) minmax(0, 1fr);
@@ -495,17 +469,35 @@
   }
 }
 
-@media (max-width: 48rem) and (max-height: 45.99rem) {
+@media (max-width: 22rem) and (orientation: portrait) {
+  .cover .field {
+    grid-template-columns: 52px minmax(0, 1fr);
+    column-gap: 12px;
+  }
+  .lead .meta,
+  .lead .kicker {
+    font-size: 0.75rem;
+  }
+  .lead .kicker {
+    margin-right: 0.6rem;
+  }
+  .lead .meta time + span::before {
+    padding-inline: 0.4em;
+  }
+}
+@media (max-width: 48rem) and (orientation: portrait) and (max-height: 37rem) {
+  .cover .mast {
+    margin-bottom: 1rem;
+  }
+}
+@media (max-width: 48rem) and (orientation: landscape) {
   .cover .lead {
     margin-block: 0.9rem;
   }
   .cover .prints {
     margin-top: 1rem;
   }
-  .cover .rail {
-    display: flex;
-    column-gap: 0;
-  }
+
   .cover .read h1 {
     font-size: clamp(1.9rem, min(9.9vw, 6svh), 3rem);
   }
