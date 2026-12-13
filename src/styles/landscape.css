@@ -203,6 +203,10 @@
 [data-theme="dark"] .land[data-exposure="light"] .sky {
   visibility: hidden;
 }
+.land:is([data-ready], [data-fallback]) .impression,
+:root:not([data-js]) .impression {
+  display: none;
+}
 .land .sky {
   height: var(--altitude, 100%);
 }

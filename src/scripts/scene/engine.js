@@ -40,7 +40,8 @@ import {
 import { animatePlace, cloudStamp } from "./weather.js";
 import { crosswind, skyImpression, skyPalette } from "./sky.js";
 import { swingEye } from "./rig.js";
-import { framingFor, composition } from "./frame.js";
+import { composition } from "./frame.js";
+import { framingFor } from "./crop.js";
 import { finishPrint, inkRows } from "./print.js";
 import { boot } from "./boot.js";
 const $ = (selector, parent = document) => parent.querySelector(selector);
@@ -989,7 +990,7 @@ async function mount(index, pic, travel, callback, current) {
   const width = root.clientWidth;
   const altitude = document.body.clientHeight;
   const scale = avatar.offsetWidth / 120;
-  const crop = framingFor(index, width, altitude);
+  const crop = framingFor(root, cfg, width, altitude);
   const frame = composition(cfg, pic, width, altitude, crop, scale);
   const ink = await finishPrint(inkRows(frame, cfg), current);
   if (!ink || !current()) return;

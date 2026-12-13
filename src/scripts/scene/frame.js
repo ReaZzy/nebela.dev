@@ -1,6 +1,4 @@
-import { places } from "../../content/terrain";
 import { clamp, phase, mix, interp } from "./math.js";
-import { root } from "./engine.js";
 // The routes and weather are drawn in 2000 × 1333 reference coordinates.
 // Return to native pixels exactly once, including for the 1616 × 1080 glacier.
 // A single scale maps *both* axes. Outside the negative the sheet is transparent.
@@ -32,48 +30,6 @@ function project(pic, W, H, x0, span, bottom) {
     left: Math.max(0, toX(0)),
     right: Math.min(W, toX(2000)),
   };
-}
-
-// Source-space framing. Leave space for the subject below the waterline.
-// The tall walls on the coast and glacier are allowed to rise beside the text.
-function framingFor(index, W, altitude) {
-  const {
-    id,
-    frame: [minSpan, pivot, focus, near, far, top],
-  } = places[index];
-  const broad = W / altitude;
-  let span = clamp((2000 * broad) / 1.48, minSpan, 2000);
-  // Keep the entire gull or crop it out. Never split the wing at the bezel.
-  if (id === "water" && span < 2000 && (2000 - span) * pivot < 290)
-    span = broad > 1.31 ? 2000 : 1515;
-  // Wide screens see the full width of the negative. A natural crop
-  // at the top is preferable to a stretched print or vertical side seams.
-  const x = (2000 - span) * pivot;
-  const scale = W / span;
-  // Reserve the original N5 caption height even when the headline is short.
-  const field = document.querySelector(".field");
-  const measure = Math.min(altitude * 0.67, altitude * 0.4 + 174);
-  const available = Math.max(
-    90,
-    Math.min(
-      root.getBoundingClientRect().bottom - field.getBoundingClientRect().bottom,
-      field.querySelector(".rail") ? altitude - measure : altitude
-    )
-  );
-  const clearance = clamp(altitude * 0.091, 52, 100);
-  let bottom = clamp(focus + Math.max(available - clearance, 75) / scale, near, far);
-  // Trade a little foreground for the tip of the ice or cliff on panoramic
-  // displays. The swimming channel and the glacier saddle must stay in shot.
-  if (id === "glacier" || id === "cliff") {
-    const ice = id === "glacier";
-    const summit = ice ? 65 : 87;
-    const floor = ice ? 788 : 991;
-    bottom = Math.min(bottom, Math.max(floor, summit + (altitude - 63) / scale));
-  }
-  const H = Math.ceil(
-    Math.min(altitude, Math.max(altitude * 0.31, (bottom - top) * scale * 1.004 + 14))
-  );
-  return { x, span, bottom, H, available, top };
 }
 
 function composition(cfg, pic, W, altitude, crop, u) {
@@ -122,4 +78,4 @@ function composition(cfg, pic, W, altitude, crop, u) {
   return { ...frame, room, strength, altitude, caption: altitude - available };
 }
 
-export { framingFor, composition };
+export { composition };

@@ -248,6 +248,15 @@ for (const engine of [chromium, webkit]) {
                 () => document.readyState !== "loading" && document.querySelector("main")
               );
               initial = await page.evaluate(measure);
+              const preview = page.locator(".land .impression");
+              if (await preview.count()) {
+                const painted = await preview.evaluate((canvas) => {
+                  const { width: w, height } = canvas;
+                  const { data } = canvas.getContext("2d").getImageData(0, 0, w, height);
+                  return canvas.checkVisibility() && data.some((value, i) => i % 4 === 3 && value);
+                });
+                assert.ok(painted, "Landscape before module load on " + path);
+              }
               if (path === "/") {
                 const controls = await page
                   .locator(".pen-arrow, .place .icon")
@@ -259,8 +268,10 @@ for (const engine of [chromium, webkit]) {
             }
             await page.waitForLoadState("load");
             await page.unroute("**/_astro/*.js", hold);
-            if (await page.locator(".land").count())
+            if (await page.locator(".land").count()) {
               await page.locator(".land[data-ready]").waitFor();
+              assert.equal(await page.locator(".impression").isVisible(), false);
+            }
             await page.evaluate(
               () =>
                 new Promise((done) =>
