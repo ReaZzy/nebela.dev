@@ -229,8 +229,14 @@ form button {
 :root:not([data-theme="dark"]) .sun {
   display: none;
 }
-.mast nav a[aria-current],
-.mast nav a:hover,
+.mast nav a:is([aria-current], :hover) {
+  color: var(--fir);
+  text-decoration: none;
+}
+.brand:disabled {
+  cursor: default;
+  opacity: 1;
+}
 .read:hover .action,
 .contact a:hover,
 .return:hover,

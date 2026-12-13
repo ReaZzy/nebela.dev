@@ -599,6 +599,32 @@ for (const engine of [chromium, webkit]) {
       }
     );
 
+    await suite.test(
+      "The name cycles characters only on the homepage and nav stays unlined",
+      async (t) => {
+        const page = await visit(browser, t);
+        await page.goto(host + "/");
+        const brand = page.locator(".brand");
+        const land = page.locator(".land[data-ready]");
+        await land.waitFor();
+        await brand.click();
+        assert.equal(await land.getAttribute("data-character"), "photo");
+        await brand.press("Enter");
+        assert.equal(await land.getAttribute("data-character"), "run");
+        assert.equal(page.url(), host + "/");
+        await page.locator('.mast a[href="/about/"]').click();
+        await page.waitForURL(host + "/about/");
+        assert.equal(await brand.getAttribute("href"), "/");
+        await page.locator('.mast a[href="/blog/"]').hover();
+        const lines = await page
+          .locator(".mast nav a")
+          .evaluateAll((links) => links.map((link) => getComputedStyle(link).textDecorationLine));
+        assert.deepEqual(lines, ["none", "none", "none"]);
+        await brand.click();
+        await page.waitForURL(host + "/");
+      }
+    );
+
     await suite.test("All four characters animate and respond to the motion control", async (t) => {
       const page = await visit(browser, t);
       await page.goto(host + "/");

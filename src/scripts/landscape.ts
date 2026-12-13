@@ -161,10 +161,16 @@ if (!desk) {
       });
     }
   }
-  actor.addEventListener("click", () => {
+  function nextCharacter() {
     const kind = cycle();
     if (kind) describe(kind === "travel" ? "walk" : kind);
-  });
+  }
+  actor.addEventListener("click", nextCharacter);
+  const brand = document.querySelector<HTMLButtonElement>("button.brand");
+  if (brand) {
+    brand.disabled = false;
+    brand.addEventListener("click", nextCharacter);
+  }
   actor.addEventListener("keydown", (event) => {
     if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
       event.preventDefault();
