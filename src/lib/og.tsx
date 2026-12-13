@@ -48,6 +48,8 @@ export async function generateOgImage({ title, description, label, character }: 
   const ink = "#18211c";
   const green = "#005a34";
   const paper = "#fafaf4";
+  const width = 1200;
+  const gutter = 76;
   const headingSize = title.length > 48 ? 64 : title.length > 28 ? 74 : 88;
   const svg = await satori(
     <div
@@ -59,13 +61,15 @@ export async function generateOgImage({ title, description, label, character }: 
         backgroundColor: paper,
         color: ink,
         fontFamily: "Geist",
-        padding: "56px 76px",
+        padding: `56px ${gutter}px`,
       }}
     >
       <div
         style={{
           display: "flex",
           justifyContent: "space-between",
+          // Satori otherwise stretches this row to the full canvas inside the padding.
+          width: width - 2 * gutter,
           fontFamily: "Mono",
           fontSize: 23,
           color: green,
@@ -102,7 +106,7 @@ export async function generateOgImage({ title, description, label, character }: 
       </div>
     </div>,
     {
-      width: 1200,
+      width,
       height: 630,
       fonts: [
         { name: "Geist", data: geist, weight: 400 },

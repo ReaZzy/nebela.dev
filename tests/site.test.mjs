@@ -1,7 +1,7 @@
 import sharp from "sharp";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, existsSync, globSync } from "node:fs";
 import { JSDOM, VirtualConsole } from "jsdom";
 import { Readability } from "@mozilla/readability";
 import { unzipSync, strFromU8 } from "fflate";
@@ -32,6 +32,27 @@ const byline = /Maksym Nebela/i;
 const opening = "Have you ever been afraid to SSH";
 const ending = "Thank you for reading!";
 const note = "Software Developer in Test";
+
+test("Social card labels stay inside the right gutter", async () => {
+  const cards = globSync("dist/og/**/*.png");
+  assert.ok(cards.length > 0);
+  await Promise.all(
+    cards.map(async (file) => {
+      // Check the rendered ink, including labels that could disappear past the canvas.
+      const { data, info } = await sharp(file)
+        .extract({ left: 600, top: 40, width: 600, height: 60 })
+        .greyscale()
+        .raw()
+        .toBuffer({ resolveWithObject: true });
+      let right = -1;
+      for (let i = 0; i < data.length; i++) {
+        if (data[i] < 160) right = Math.max(right, i % info.width);
+      }
+      const gutter = info.width - right - 1;
+      assert.ok(gutter >= 74 && gutter <= 84, `${file} has a ${gutter}px label gutter`);
+    })
+  );
+});
 
 test("Every sitemap entry is a complete page with working local links and unique fragments", () => {
   assert.equal(pages.size, urls.length);
