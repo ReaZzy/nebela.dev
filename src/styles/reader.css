@@ -336,6 +336,13 @@
 .contents-link {
   display: none;
 }
+[data-js] .meter[hidden] {
+  display: flex !important;
+  visibility: hidden;
+}
+[data-js] .outline:not(.folding) .branches {
+  display: none;
+}
 .meter {
   display: flex;
   min-width: 0;
@@ -508,7 +515,7 @@ dialog form button {
     background: var(--paper);
     z-index: 4;
   }
-  .ready .way {
+  [data-js] .reader .way {
     position: sticky;
     box-shadow: inset 0 -1px color-mix(in srgb, var(--rule) 70%, transparent);
   }
@@ -545,7 +552,11 @@ dialog form button {
   }
   /* Without scripts, the list closes as soon as the URL points to a heading.
     That keeps the heading in the same position if the browser restores the scroll offset. */
-  .reader:not(.ready) .contents-link {
+  [data-js] .reader:not(.ready) .open-menu[hidden] {
+    display: inline-flex !important;
+    visibility: hidden;
+  }
+  :root:not([data-js]) .reader .contents-link {
     display: inline-flex;
     align-items: center;
     gap: 0.4em;
@@ -560,7 +571,7 @@ dialog form button {
   .reader:not(.ready) .toc:target {
     scroll-margin-block-start: 4rem;
   }
-  .ready .outline-home {
+  [data-js] .reader .outline-home {
     display: none;
   }
   .meter {
@@ -643,7 +654,7 @@ dialog form button {
   }
 }
 @media (max-width: 38em) and (max-height: 24em) {
-  .ready .way {
+  [data-js] .reader .way {
     position: static;
   }
 }
@@ -695,7 +706,7 @@ dialog .outline {
 .outline li:has(> .fold) {
   position: relative;
 }
-.outline li:has(> .fold:not([hidden])) > a {
+[data-js] .outline li:has(> .fold) > a {
   margin-right: 44px;
 }
 .outline .fold {

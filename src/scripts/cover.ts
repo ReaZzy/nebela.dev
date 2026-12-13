@@ -6,11 +6,11 @@ const view = document.querySelector<HTMLAnchorElement>("#view")!;
 const label = view.querySelector("span")!;
 const arrows = document.querySelector<HTMLElement>(".arrows")!;
 const small = matchMedia("(max-width:48rem) and (max-height:45.99rem), (max-width:369px)");
-let selected = 0;
+let selected = -1;
 
 function select(index: number, focus = false) {
   if (turning()) return;
-  const changed = index !== selected;
+  const changed = selected >= 0 && index !== selected;
   selected = (index + frames.length) % frames.length;
   const frame = frames[selected];
   const id = frame.dataset.place as Scene;
@@ -82,11 +82,10 @@ arrows
 document
   .querySelector(".land")!
   .addEventListener("travel", (event) => select(selected + (event as CustomEvent<number>).detail));
-const previous = history.state?.scene ?? new URLSearchParams(location.search).get("scene");
 select(
   Math.max(
     0,
-    frames.findIndex((el) => el.dataset.place === previous)
+    frames.findIndex((el) => el.hasAttribute("aria-pressed"))
   )
 );
 label.setAttribute("aria-live", "polite");

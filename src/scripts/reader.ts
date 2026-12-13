@@ -31,6 +31,7 @@ const groups = [...menu.querySelectorAll<HTMLButtonElement>(".fold")].map((butto
     expand(branch.inert);
     arrangeOutline();
   });
+  expand(false);
   button.hidden = false;
   return { row, branch, expand };
 });

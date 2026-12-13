@@ -43,6 +43,76 @@ for (const engine of [chromium, webkit]) {
     const browser = await engine.launch();
     suite.after(() => browser.close());
 
+    await suite.test("Reload keeps first-paint geometry while modules are delayed", async (t) => {
+      const paths = [
+        "/",
+        "/blog/",
+        post,
+        "/about/",
+        "/cv/",
+        "/photos/",
+        "/photos/on-the-ridge/#steam",
+        "/photos/coast-and-city/",
+        "/404.html",
+      ];
+      const measure = () =>
+        [
+          ...document.querySelectorAll(
+            ".mast, .mast nav, .brand, main, h1, h2, .place, .frame, .topline, .return, .outline, .photo-head, .album, .series-links, .credit, .land"
+          ),
+        ].map((el) => {
+          const { x, y, width, height } = el.getBoundingClientRect();
+          return [el.classList[0] || el.tagName, ...[x, y, width, height].map(Math.round)];
+        });
+      await Promise.all(
+        [390, 1440].map(async (width) => {
+          const page = await visit(browser, t, { width, reducedMotion: "no-preference" });
+          // The same tab must finish each reload before visiting the next URL.
+          /* oxlint-disable no-await-in-loop */
+          for (const path of paths) {
+            await page.goto(host + path);
+            const { promise, resolve: resume } = Promise.withResolvers();
+            const hold = async (route) => {
+              await promise;
+              await route.fallback();
+            };
+            await page.route("**/_astro/*.js", hold);
+            let initial;
+            try {
+              await page.reload({ waitUntil: "commit" });
+              await page.waitForFunction(
+                () => document.readyState !== "loading" && document.querySelector("main")
+              );
+              initial = await page.evaluate(measure);
+            } finally {
+              resume();
+            }
+            await page.waitForLoadState("load");
+            await page.unroute("**/_astro/*.js", hold);
+            if (await page.locator(".land").count())
+              await page.locator(".land[data-ready]").waitFor();
+            await page.evaluate(
+              () =>
+                new Promise((done) =>
+                  requestAnimationFrame(() => requestAnimationFrame(() => done()))
+                )
+            );
+            assert.deepEqual(await page.evaluate(measure), initial, width + "px " + path);
+          }
+          /* oxlint-enable no-await-in-loop */
+          await page.goto(host + post);
+          const position = await page.evaluate(() => {
+            scrollTo(0, document.documentElement.scrollHeight * 0.45);
+            return scrollY;
+          });
+          assert.ok(position > 0);
+          await page.reload();
+          await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done())));
+          assert.equal(await page.evaluate(() => scrollY), position);
+        })
+      );
+    });
+
     await suite.test(
       "The N5 sky covers the page and the ridge has room below the controls",
       async (t) => {
@@ -143,21 +213,18 @@ for (const engine of [chromium, webkit]) {
       }
     );
 
-    await suite.test(
-      "The reader carries the selected waterline",
-      async (t) => {
-        const page = await visit(browser, t, { reducedMotion: "no-preference" });
-        await page.goto(host + "/");
-        await page.locator(".land[data-ready]").waitFor();
-        await page.locator("[data-place=water]").click();
-        await page.locator(".read").click();
-        await page.waitForURL(host + post);
-        await page.locator('.meter img[src$="trail-water.webp"]').waitFor({ state: "attached" });
-        await page.waitForFunction(
-          () => document.querySelector(".cut .body").style.display === "none"
-        );
-      }
-    );
+    await suite.test("The reader carries the selected waterline", async (t) => {
+      const page = await visit(browser, t, { reducedMotion: "no-preference" });
+      await page.goto(host + "/");
+      await page.locator(".land[data-ready]").waitFor();
+      await page.locator("[data-place=water]").click();
+      await page.locator(".read").click();
+      await page.waitForURL(host + post);
+      await page.locator('.meter img[src$="trail-water.webp"]').waitFor({ state: "attached" });
+      await page.waitForFunction(
+        () => document.querySelector(".cut .body").style.display === "none"
+      );
+    });
 
     await suite.test("All four characters animate and respond to the motion control", async (t) => {
       const page = await visit(browser, t);

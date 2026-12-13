@@ -399,6 +399,10 @@
 
 /* Share a stage and caption row across the series. Inactive captions
    participate in sizing only. Their full-size photos stay lazy. */
+.enhanced .pager[hidden] {
+  display: flex !important;
+  visibility: hidden;
+}
 .enhanced .album {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -406,12 +410,17 @@
   container-type: inline-size;
 }
 .enhanced .album figure {
+  scroll-margin-block-start: 100vh;
   grid-area: 1 / 1 / 3 / 2;
   display: grid;
   grid-template-rows: subgrid;
   min-width: 0;
 }
+/* Until gallery.ts connects, show the URL fragment or the first frame. */
+.enhanced .album:not(:has([hidden])):has(figure:target) figure:not(:target),
+.enhanced .album:not(:has([hidden], figure:target)) figure:not(:first-child),
 .enhanced .album figure[hidden] {
+  --photo-transition: none;
   display: grid !important;
   visibility: hidden;
   pointer-events: none;

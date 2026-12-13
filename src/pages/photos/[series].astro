@@ -52,6 +52,10 @@ const description = named
   image={frames[0].large}
   imageAlt={frames[0].alt}
 >
+  <script is:inline>
+    // Reserve the single-frame stage before the first image is parsed.
+    document.body.classList.add("enhanced");
+  </script>
   <div class="field">
     <Header />
     <main id="main" tabindex="-1">

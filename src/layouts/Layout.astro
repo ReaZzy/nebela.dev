@@ -42,27 +42,12 @@ const preview = image || `/og/${path.slice(1, -1) || "home"}.png`;
         }
       }
     </style>
+    <script is:inline src="/fonts/type.js"></script>
     <title>{title}</title>
     <meta name="description" content={description} />
     <meta name="author" content={ME.name} />
     <meta name="color-scheme" content="light dark" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link
-      rel="preload"
-      href="/fonts/geist.woff2"
-      as="font"
-      type="font/woff2"
-      crossorigin="anonymous"
-    />
-    {page !== "reader" && (
-      <link
-        rel="preload"
-        href="/fonts/GeistPixelVF.woff2"
-        as="font"
-        type="font/woff2"
-        crossorigin="anonymous"
-      />
-    )}
     {error ? (
       <meta name="robots" content="noindex" />
     ) : (
@@ -109,6 +94,10 @@ const preview = image || `/og/${path.slice(1, -1) || "home"}.png`;
     <script is:inline>
       // Match the saved theme before first paint, even if the storage API is blocked.
       (() => {
+        const root = document.documentElement;
+        root.dataset.js = "";
+        if (performance.getEntriesByType("navigation")[0]?.type === "reload")
+          root.dataset.reload = "";
         let theme;
         try {
           theme = localStorage.getItem("theme");
@@ -127,5 +116,37 @@ const preview = image || `/og/${path.slice(1, -1) || "home"}.png`;
       Skip to content
     </a>
     <slot />
+    <script is:inline>
+      // Some engines restore before the new document is tall enough. Apply
+      // the last offset only to a reload of this exact URL, never Back or links.
+      (() => {
+        const key = "reload-position";
+        window.addEventListener("pagehide", () => {
+          try {
+            sessionStorage.setItem(key, JSON.stringify([location.href, scrollY]));
+          } catch {}
+        });
+        if (!document.documentElement.hasAttribute("data-reload")) return;
+        try {
+          const [url, y] = JSON.parse(sessionStorage.getItem(key) || "[]");
+          sessionStorage.removeItem(key);
+          if (url !== location.href || !Number.isFinite(y)) return;
+          history.scrollRestoration = "manual";
+          window.scrollTo(0, y);
+          // A fragment can otherwise scroll a second time when images finish.
+          const target = document.getElementById(location.hash.slice(1));
+          if (target) target.style.scrollMarginTop = target.getBoundingClientRect().top + "px";
+          window.addEventListener(
+            "pageshow",
+            () =>
+              requestAnimationFrame(() => {
+                history.scrollRestoration = "auto";
+                if (target) target.style.removeProperty("scroll-margin-top");
+              }),
+            { once: true }
+          );
+        } catch {}
+      })();
+    </script>
   </body>
 </html>

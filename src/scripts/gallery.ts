@@ -119,8 +119,6 @@ document.addEventListener("keydown", (event) => {
 });
 window.addEventListener("hashchange", () => show());
 window.addEventListener("popstate", () => show());
-document.body.classList.add("enhanced");
+
 pager.hidden = shots.length < 2;
 show();
-if (shots.some((shot) => location.hash === "#" + shot.id))
-  requestAnimationFrame(() => window.scrollTo(0, 0));

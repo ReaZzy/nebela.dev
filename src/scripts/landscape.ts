@@ -101,6 +101,7 @@ async function render(direction = 0) {
     pair = await Promise.all([load("/photos/" + id + ".jpg"), load("/scenes/" + id + ".png")]);
   } catch {
     if (token === version) {
+      land.dataset.fallback = "";
       stamp = "";
       changing = false;
     }
@@ -198,4 +199,5 @@ new MutationObserver(refresh).observe(document.documentElement, {
   attributeFilter: ["data-theme"],
 });
 loadMotion();
-setScene(land.dataset.art as Scene);
+// The cover chooses its initial scene from history in cover.ts.
+if (!document.querySelector(".rail")) setScene(land.dataset.art as Scene);

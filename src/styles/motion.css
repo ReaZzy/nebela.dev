@@ -39,7 +39,7 @@
   }
   .frame[aria-pressed="true"] img,
   .enhanced .album figure:not([hidden]) img {
-    view-transition-name: photograph;
+    view-transition-name: var(--photo-transition, photograph);
   }
   ::view-transition-group(*) {
     animation-duration: 232ms;
@@ -224,10 +224,14 @@
     transform: scale(1.012) translateY(6px);
   }
 }
+/* Repainting the current document should never slide its contents. */
+:root[data-reload] {
+  --arrival-offset: 0px;
+}
 @keyframes unfold {
   from {
     opacity: 0;
-    translate: 0 6px;
+    translate: 0 var(--arrival-offset, 6px);
   }
 }
 @keyframes turn {

@@ -1,20 +1,20 @@
 @font-face {
-  font-family: Geist;
+  font-family: "Geist fallback";
   src: url(/fonts/geist.woff2) format("woff2");
   font-weight: 100 900;
-  font-display: swap;
+  font-display: optional;
 }
 @font-face {
-  font-family: Mono;
+  font-family: "Mono fallback";
   src: url(/fonts/geist-mono.woff2) format("woff2");
   font-weight: 100 900;
-  font-display: swap;
+  font-display: optional;
 }
 @font-face {
-  font-family: "Geist Pixel";
+  font-family: "Geist Pixel fallback";
   src: url(/fonts/GeistPixelVF.woff2) format("woff2");
   font-weight: 400;
-  font-display: swap;
+  font-display: optional;
 }
 :root {
   color-scheme: light dark;
@@ -26,9 +26,9 @@
   --tint: #e4efe5;
   --code: #edf0e9;
   --rule: #cbd5ca;
-  --mono: Mono, ui-monospace, monospace;
-  --pixel: "Geist Pixel", Mono, monospace;
-  --sans: Geist, Arial, sans-serif;
+  --mono: Mono, "Mono fallback", ui-monospace, monospace;
+  --pixel: "Geist Pixel", "Geist Pixel fallback", var(--mono);
+  --sans: Geist, "Geist fallback", Arial, sans-serif;
   --frame: min(100% - 2 * clamp(20px, 5.5vw, 80px), 69rem);
   --narrow: min(100% - 2 * clamp(20px, 5.5vw, 80px), 56rem);
   font-family: var(--sans);
@@ -200,6 +200,10 @@ form button {
   justify-content: center;
   min-height: 44px;
   min-width: 44px;
+}
+[data-js] .tone[hidden] {
+  display: inline-flex !important;
+  visibility: hidden;
 }
 .tone {
   margin-inline-end: -10px;

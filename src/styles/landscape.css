@@ -24,6 +24,14 @@
   bottom: auto;
   translate: 0 -100%;
 }
+/* The still illustration is for the script-free page. Don't flash a
+   differently cropped cottage under the selected canvas during a reload. */
+[data-js] .land:not([data-ready], [data-fallback]) .plate {
+  visibility: hidden;
+}
+[data-js] .land:not([data-fallback]) .print {
+  background-image: none;
+}
 .plate .print {
   background: var(--art) center bottom / 100% 100% no-repeat;
   mask-image: linear-gradient(transparent var(--start, 0%), black var(--fade));
