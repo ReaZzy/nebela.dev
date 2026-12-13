@@ -1,0 +1,263 @@
+.profile main {
+  padding-top: clamp(0.75rem, 1.8svh, 1.5rem);
+}
+.profile .intro h1 {
+  font-size: clamp(2.25rem, 3.6vw, 3.25rem);
+}
+.intro > p,
+.cv header p {
+  font-size: 1.08rem;
+  line-height: 1.5;
+  margin-top: 0.55rem;
+}
+.intro > p {
+  text-wrap: balance;
+}
+.cv header p {
+  max-width: 56ch;
+}
+.intro [data-interest] {
+  display: inline;
+  max-width: calc(100% - 1em);
+  white-space: normal;
+  color: inherit;
+}
+.intro [data-interest]:disabled {
+  cursor: text;
+}
+.intro .interest-link:not([aria-pressed="true"]) {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+  text-decoration-thickness: 1px;
+}
+.intro [data-interest="code"] {
+  text-decoration-line: line-through;
+}
+.intro [data-interest="code"]:not([aria-pressed="true"]) {
+  text-decoration-line: underline line-through;
+}
+.intro .interest-link:enabled:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  color: var(--fir);
+}
+:is(.intro, .cv header) .contact {
+  margin-top: 0.55rem;
+}
+.section-title,
+.cv h2 {
+  font-size: 1.35rem;
+  margin: 0.95em 0 0.45em;
+}
+#experience {
+  list-style: none;
+  padding: 0;
+}
+#experience li {
+  display: grid;
+  grid-template-columns: minmax(11.5rem, 13.5rem) minmax(0, 1fr);
+  column-gap: 1.75rem;
+  align-items: baseline;
+  border-top: 1px solid var(--rule);
+  padding: 0.62rem 0 0.68rem;
+}
+#experience :is(h3, h4) {
+  letter-spacing: -0.02em;
+  line-height: 1.4;
+  font-size: 0.98rem;
+}
+#experience h4 {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.15rem 1rem;
+}
+#experience a {
+  color: var(--fir);
+}
+#experience p {
+  color: var(--dim);
+  line-height: 1.48;
+  font-size: 0.95rem;
+  margin-top: 0.16rem;
+}
+#experience li > .roles > div:only-child > p {
+  margin-top: 0;
+}
+#experience h4 span,
+#experience small,
+.cv .dates {
+  text-wrap: balance;
+}
+#experience small {
+  display: block;
+  color: var(--dim);
+  font: 440 0.78rem/1.45 var(--mono);
+  letter-spacing: -0.035em;
+  margin-top: 0.1rem;
+}
+#experience h4 span {
+  color: var(--dim);
+  font: 440 0.78rem/1.45 var(--mono);
+  letter-spacing: -0.035em;
+}
+
+.roles > div + div {
+  margin-top: 0.55rem;
+}
+.profile .land {
+  margin-top: auto;
+}
+@media (width > 48rem) and (height < 53rem) {
+  .profile {
+    --clearance: max(7rem, 18svh);
+  }
+  .profile .land .actor {
+    width: clamp(88px, 15svh, 128px);
+  }
+  .profile .section-title {
+    margin-block: 0.4em 0.25em;
+  }
+  #experience li {
+    padding-block: 0.34rem;
+  }
+  #experience p {
+    line-height: 1.36;
+  }
+}
+.cv main {
+  margin: 0 auto 6rem;
+  max-width: 43rem;
+}
+.cv header p,
+.cv main > p {
+  text-wrap: balance;
+}
+.cv header p,
+.cv h3 {
+  container-type: inline-size;
+}
+/* Let locations wrap when the reader enlarges the type. */
+@container (width < 11em) {
+  .cv .keep {
+    white-space: normal;
+  }
+}
+.cv main > p + p {
+  margin-top: 0.45rem;
+}
+.cv h3 {
+  margin: 1.8rem 0 0.32em;
+  font-size: 1.2rem;
+  border-top: 1px solid var(--rule);
+  padding-top: 1.35rem;
+}
+
+.cv li::marker {
+  color: var(--fir);
+}
+@media (max-width: 48rem) {
+  .intro h1 {
+    font-size: clamp(1.875rem, 9.1vw, 3.2rem);
+  }
+  .cv h1 {
+    font-size: clamp(2.35rem, 9.3vw, 3.2rem);
+  }
+  .intro > p,
+  .cv header p {
+    font-size: 1.1rem;
+  }
+  .section-title,
+  .cv h2 {
+    font-size: 1.5rem;
+    margin: 1.35em 0 0.7em;
+  }
+  #experience li {
+    display: block;
+    padding: 0.95rem 0 1.05rem;
+  }
+  #experience h4 {
+    display: block;
+  }
+  #experience h4 span {
+    display: block;
+    margin-top: 0.1rem;
+  }
+  #experience li > * + * {
+    margin-top: 0.5rem;
+  }
+  #experience h3 {
+    font-weight: 600;
+    font-size: 1.1rem;
+  }
+  #experience p {
+    font-size: 0.98rem;
+  }
+  .profile .contact {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(7.5rem, 100%), 1fr));
+    gap: 0 1.1rem;
+    max-width: 100%;
+  }
+  .profile .contact a {
+    white-space: normal;
+  }
+}
+
+.cv main li {
+  margin-top: 0.32rem;
+  color: var(--ink);
+  font-size: 1.04rem;
+  line-height: 1.59;
+}
+.cv main ul {
+  max-width: 62ch;
+}
+.cv h2 + h3 {
+  margin-top: 0.7rem;
+}
+.cv main li + li {
+  margin-top: 0.62rem;
+}
+.cv .role {
+  font-size: 1.06rem;
+  color: var(--ink);
+  font-weight: 550;
+  letter-spacing: -0.02em;
+  margin-top: 1.22rem;
+}
+.cv .role + .dates {
+  color: var(--fir);
+  font: 440 0.91rem/1.5 var(--mono);
+  letter-spacing: -0.02em;
+  margin: 0.32rem 0 0.58rem;
+  break-after: avoid;
+}
+.cv h3 + .role {
+  margin-top: 1rem;
+}
+
+@media print {
+  .cv .field {
+    width: 100%;
+  }
+  .cv main ul {
+    max-width: none;
+  }
+  .cv main li {
+    font-size: 11.5pt;
+    line-height: 1.48;
+  }
+  .cv main li + li {
+    margin-top: 0.42rem;
+  }
+  .cv h3 {
+    margin-top: 1.3rem;
+    padding-top: 1rem;
+  }
+  .cv .role {
+    margin-top: 0.75rem;
+  }
+  .cv .role + .dates {
+    margin: 0.22rem 0 0.4rem;
+  }
+}

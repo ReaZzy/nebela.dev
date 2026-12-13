@@ -1,0 +1,30 @@
+---
+import Icon from "@/components/Icon.astro";
+import Formats from "./Formats.astro";
+import RssLink from "./RssLink.astro";
+import { ME } from "@/constants/me";
+import type { BlogPost } from "@/utils/blog";
+
+interface Props {
+  post: BlogPost;
+}
+const { post } = Astro.props;
+const links = [
+  ["X", ME.x],
+  ["GitHub", ME.github],
+  ["LinkedIn", ME.linkedIn],
+  ["Email me", ME.email + "?subject=" + encodeURIComponent(post.title)],
+];
+---
+
+<div class="article-links">
+  <Formats post={post} />
+  <nav aria-label="Links">
+    {links.map(([label, href]) => (
+      <a href={href}>
+        {label} <Icon name="external" />
+      </a>
+    ))}
+    <RssLink />
+  </nav>
+</div>

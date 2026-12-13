@@ -1,0 +1,314 @@
+.land {
+  position: relative;
+  margin-top: auto;
+  isolation: isolate;
+  overflow: clip;
+  width: 100%;
+  height: min(30vw, 55svh);
+  --art: url("/scenes/cottage-wide.webp");
+  --fade: 25%;
+}
+[data-theme="dark"] .land {
+  --art: url("/scenes/cottage-wide-dark.webp");
+}
+.plate,
+.plate .print {
+  position: absolute;
+  inset: 0;
+}
+.plate {
+  height: 100%;
+  container-type: size;
+  /* Keep the layout origin fixed when the next ridge has a different height. */
+  top: 100%;
+  bottom: auto;
+  translate: 0 -100%;
+}
+/* The still illustration is for the script-free page. Don't flash a
+   differently cropped cottage under the selected canvas during a reload. */
+[data-js] .land:not([data-ready], [data-fallback]) .plate {
+  visibility: hidden;
+}
+[data-js] .land:not([data-fallback]) .print {
+  background-image: none;
+}
+.plate .print {
+  background: var(--art) center bottom / 100% 100% no-repeat;
+  mask-image: linear-gradient(transparent var(--start, 0%), black var(--fade));
+}
+.actor {
+  position: absolute;
+  min-width: 44px;
+  min-height: 44px;
+  width: 7.3%;
+  left: 0;
+  top: 0;
+  transform: translate(10.8cqw, 60.5cqh);
+  translate: -50% -88.8%;
+  max-width: 108px;
+  filter: drop-shadow(0 1px 1.6px var(--paper));
+}
+.actor:disabled {
+  cursor: default;
+}
+.actor:focus-visible {
+  border-radius: 1em;
+  outline-color: var(--paper);
+  box-shadow: 0 0 0 7px var(--ink);
+}
+.pose,
+.pose .figure {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.land .pose .figure {
+  display: none;
+}
+[data-character="walk"] .figure:first-child,
+[data-character="photo"] .figure:nth-child(2),
+[data-character="run"] .figure:nth-child(3),
+[data-character="code"] .figure:last-child {
+  display: block;
+}
+[data-character="code"] .actor {
+  translate: -50% -84%;
+}
+[data-art="desk"] .actor {
+  transform: translate(22.2cqw, 55.4cqh);
+  width: 8.5%;
+}
+.land .pose {
+  transform: scaleX(var(--facing, 1));
+  transform-origin: 50% 88%;
+}
+.smoke {
+  pointer-events: none;
+  position: absolute;
+}
+.motion {
+  position: absolute;
+  bottom: max(4px, env(safe-area-inset-bottom));
+  right: max(4px, env(safe-area-inset-right));
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+}
+.motion .icon {
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: 0 1px 5px #1113;
+  padding: 6px;
+  width: 28px;
+  height: 28px;
+}
+.motion .play {
+  fill: currentColor;
+}
+.motion .pause {
+  stroke-width: 3;
+}
+[data-paused="true"] .pause,
+[data-paused="false"] .play {
+  display: none;
+}
+.motion:focus-visible {
+  outline-offset: -3px;
+  border-radius: 50%;
+}
+@media (max-width: 48rem) {
+  .land {
+    height: min(82vw, 25rem);
+    --start: 20%;
+    --fade: 55%;
+    --art: url("/scenes/cottage-phone.webp");
+  }
+  [data-theme="dark"] .land {
+    --art: url("/scenes/cottage-phone-dark.webp");
+  }
+  .land .plate {
+    height: min(101.86vw, 30rem);
+  }
+  .actor {
+    width: 14.2%;
+    transform: translate(11.2cqw, 64.7cqh);
+  }
+  [data-art="desk"] .actor {
+    width: 18.1%;
+    transform: translate(19.5cqw, 64.9cqh);
+  }
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .land {
+    --art: url("/scenes/cottage-wide-dark.webp");
+  }
+  @media (max-width: 48rem) {
+    :root:not([data-theme]) .land {
+      --art: url("/scenes/cottage-phone-dark.webp");
+    }
+  }
+}
+@media (forced-colors: active), print {
+  .land {
+    display: none !important;
+  }
+}
+/* Reserve the expanded view before either the preview or the live scene
+   paints. Keep enough foreground for the seated and walking poses. */
+.archive .land {
+  height: min(88vw, 52svh);
+}
+/* Let the landscape fill the space below the bio. Only the character's
+   clearance contributes to page height on a short desktop. */
+.profile {
+  --clearance: min(64vw, 30svh);
+  padding-bottom: var(--clearance);
+}
+@media (width > 48rem) {
+  .profile {
+    --clearance: min(10.5rem, 26svh);
+  }
+}
+.profile .land:not([data-ready]) .plate {
+  height: var(--clearance);
+}
+:is(.archive, .profile) .land .actor {
+  width: clamp(88px, min(20vw, 23svh), 156px);
+  max-width: 32vw;
+}
+.archive .field {
+  margin-bottom: max(-3.5vw, -3rem);
+}
+
+.land .costume,
+.land .former {
+  display: block;
+  transform-origin: 50% 88%;
+}
+.land .former {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.land[data-ready] .figure {
+  display: block;
+}
+.land[data-ready] .actor {
+  translate: none;
+  transform-origin: 0 0;
+}
+
+.land[data-ready] .print {
+  background: none;
+  mask-image: none;
+}
+.land canvas,
+.land .sky {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+/* A new exposure is built asynchronously. Never put the previous
+   theme's sky behind the new ink, even for one frame. */
+[data-theme="light"] .land[data-exposure="dark"] .sky,
+[data-theme="dark"] .land[data-exposure="light"] .sky {
+  visibility: hidden;
+}
+/* The sky can extend above the footer, but the oversized preview must
+   never extend the scrollable page below the ridge. */
+.preview-crop {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  pointer-events: none;
+}
+.land:is([data-ready], [data-fallback]) :is(.preview-crop, .impression),
+:root:not([data-js]) :is(.preview-crop, .impression) {
+  display: none;
+}
+/* Keep the outgoing sky at least as tall as the destination page. Both
+   sheets start at the baseline, just like the two ridges. */
+.land .sky canvas {
+  top: 100%;
+  bottom: auto;
+  translate: 0 -100%;
+  min-height: var(--altitude);
+}
+.land .smoke {
+  width: 150px;
+  height: 105px;
+  transform-origin: 102px 101px;
+}
+.land[data-boot] .print {
+  isolation: isolate;
+}
+.land .opening {
+  mix-blend-mode: plus-lighter;
+}
+.land[data-boot] .smoke {
+  visibility: hidden;
+}
+.land[data-ready]:not([data-art="desk"], [data-character="code"]) .plate {
+  cursor: pointer;
+}
+/* Let the sky and high peaks extend behind the page without exposing
+   moving artwork outside its edges. */
+:is(.cover, .profile) .land {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+}
+.cover .land:not([data-ready]) .plate {
+  height: min(30vw, 55svh);
+}
+@media (max-width: 48rem) {
+  .cover .land:not([data-ready]) .plate {
+    height: min(101.86vw, 30rem);
+  }
+}
+:not(.cover, .profile) > .land[data-ready] {
+  /* Keep high peaks visible above the plate. A previous frame can be
+     wider than the viewport while a resize is being developed. */
+  overflow: clip visible;
+  clip-path: inset(calc(100% - var(--altitude)) 0 0);
+}
+
+.land .outgoing {
+  will-change: opacity;
+}
+.land .plate :is(.inside, .outside, .effects, .outgoing, .print canvas, .opening) {
+  top: 0;
+  bottom: auto;
+  translate: 0 calc(var(--plate-height, 100%) - 100%);
+}
+
+/* Image decoding can finish well after the document transition. Keep the
+   first impression underneath until the live layers have settled. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .land[data-ready]:not([data-persisted]) :is(.preview-crop, .impression) {
+    display: block;
+    visibility: hidden;
+    animation: retire-preview 160ms steps(1, end) backwards;
+  }
+  .land[data-ready]:not([data-persisted]) :is(.plate, .motion) {
+    animation: develop-scene 160ms cubic-bezier(0.22, 0.61, 0.36, 1) backwards;
+  }
+  @keyframes retire-preview {
+    from {
+      visibility: visible;
+    }
+    to {
+      visibility: hidden;
+    }
+  }
+  @keyframes develop-scene {
+    from {
+      opacity: 0;
+    }
+  }
+}

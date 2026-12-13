@@ -1,37 +1,15 @@
 // @ts-check
+import { satteri } from "@astrojs/markdown-satteri";
 import { defineConfig } from "astro/config";
-import react from "@astrojs/react";
-import tailwindcss from "@tailwindcss/vite";
 
-import cloudflare from "@astrojs/cloudflare";
-
-// https://astro.build/config
 export default defineConfig({
   site: "https://nebela.dev",
-  integrations: [react()],
-
-  prefetch: {
-    prefetchAll: true,
-    defaultStrategy: "viewport",
+  output: "static",
+  // Only generated images opt in. Pages and feeds are always rendered.
+  experimental: { incrementalBuild: true },
+  build: { concurrency: 3 },
+  markdown: {
+    syntaxHighlight: false,
+    processor: satteri({ features: { smartPunctuation: false } }),
   },
-
-  vite: {
-    plugins: [tailwindcss()],
-    build: {
-      minify: "esbuild",
-      rollupOptions: {
-        output: {
-          manualChunks(id) {
-            if (id.includes("node_modules")) {
-              if (id.includes("react") || id.includes("react-dom")) {
-                return "react-vendor";
-              }
-            }
-          },
-        },
-      },
-    },
-  },
-
-  adapter: cloudflare()
 });

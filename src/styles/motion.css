@@ -1,0 +1,346 @@
+/* Native document transitions preserve ordinary links, history and scroll restoration. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  :root {
+    --settle: cubic-bezier(0.18, 0.75, 0.22, 1);
+  }
+  /* Keep the header stationary. The sky belongs to the page underneath
+     the text, never to a separate foreground snapshot. */
+  .mast {
+    view-transition-name: masthead;
+  }
+  ::view-transition-group(masthead) {
+    z-index: 4;
+  }
+  ::view-transition-old(masthead) {
+    animation: none;
+    opacity: 0;
+  }
+  ::view-transition-new(masthead) {
+    animation: none;
+  }
+  /* During landscape-to-landscape client navigation, let the live canvas
+     morph smoothly underneath while only typography and chrome transition. */
+  :root[data-land-morph]:not([data-switching]),
+  :root[data-land-morph] .land {
+    view-transition-name: none !important;
+  }
+  :root[data-land-morph] .rail {
+    view-transition-name: rail;
+  }
+  :root[data-land-morph] .place {
+    view-transition-name: place;
+  }
+  /* Move images with their containing layout. A shared transition name
+     would lift the thumbnail out of its rail and across the article. */
+  .cover .lead {
+    view-transition-name: lead;
+  }
+  .profile-footer {
+    view-transition-name: contacts;
+  }
+  .profile main {
+    view-transition-name: profile;
+  }
+  .archive main {
+    view-transition-name: archive;
+  }
+  .catalogue main {
+    view-transition-name: catalogue;
+  }
+  .photos:not(.catalogue) main {
+    view-transition-name: var(--album-name);
+  }
+  .cv main {
+    view-transition-name: cv;
+  }
+  .lost main {
+    view-transition-name: lost;
+  }
+  .reader .spread {
+    view-transition-name: reading;
+  }
+  ::view-transition-old(*):only-child {
+    animation: leave-column 130ms ease-in both;
+  }
+  ::view-transition-new(*):only-child {
+    animation: enter-column 260ms var(--settle) 40ms both;
+  }
+  @keyframes leave-column {
+    to {
+      opacity: 0;
+      transform: translateY(-6px);
+    }
+  }
+  @keyframes enter-column {
+    from {
+      opacity: 0;
+      transform: translateY(10px);
+    }
+  }
+  .read p,
+  .posts li:first-child > p,
+  .prose > p:first-child {
+    view-transition-name: introduction;
+  }
+  ::view-transition-group(headline),
+  ::view-transition-group(introduction) {
+    animation-duration: 240ms;
+    animation-timing-function: cubic-bezier(0.15, 0.83, 0.3, 1);
+  }
+  ::view-transition-old(introduction),
+  ::view-transition-new(introduction) {
+    object-fit: contain;
+    object-position: top left;
+    width: 100%;
+    height: 100%;
+  }
+  .read h1,
+  .posts li:first-child h2,
+  #opening h1 {
+    view-transition-name: headline;
+  }
+  ::view-transition-group(*) {
+    animation-duration: 240ms;
+    animation-timing-function: var(--settle);
+  }
+  /* Crossfade the whole background quickly so the new page settles without lag. */
+  ::view-transition-old(root) {
+    animation: none;
+  }
+  ::view-transition-new(root) {
+    mix-blend-mode: normal;
+    animation: arrive 195ms cubic-bezier(0.2, 0.8, 0.25, 1) both;
+  }
+  :root:has(.photos)::view-transition-new(root) {
+    animation-duration: 120ms;
+  }
+  /* Move the new print and its character together beneath the stationary mast. */
+  :root:has(body:is(.archive, .profile))::view-transition-new(root) {
+    animation:
+      arrive 195ms ease-out both,
+      expand-scene 330ms var(--settle) both;
+  }
+  @keyframes expand-scene {
+    from {
+      transform: translateY(3svh);
+    }
+  }
+  @keyframes arrive {
+    from {
+      opacity: 0;
+    }
+  }
+  /* The same title wraps differently in each column. Exchange the type
+     midway through the move so two line breaks never linger together. */
+  ::view-transition-old(headline),
+  ::view-transition-old(introduction) {
+    animation: depart 50ms ease-in 30ms both;
+  }
+  ::view-transition-new(headline),
+  ::view-transition-new(introduction) {
+    animation: show-type 75ms ease-out 45ms both;
+  }
+  ::view-transition-old(headline),
+  ::view-transition-new(headline) {
+    height: 100%;
+    width: 100%;
+    object-fit: contain;
+  }
+  ::view-transition-old(headline),
+  ::view-transition-new(headline) {
+    object-position: left center;
+  }
+  .profile-footer,
+  .lead .meta,
+  .read p,
+  .archive-title,
+  .posts .meta,
+  .posts p,
+  .intro,
+  .roles,
+  .photo-head,
+  .series-grid li,
+  .cv main,
+  .lost main {
+    animation: var(--entry, unfold) 190ms var(--settle) backwards;
+  }
+  #sections[open],
+  #sections[open]::backdrop {
+    animation: unfold 190ms var(--settle) backwards;
+  }
+  :is(#picture, #lightbox)[open]::backdrop {
+    animation: dim-in 100ms ease-out;
+  }
+  :is(#picture, #lightbox)[data-closing]::backdrop {
+    animation: dim-in 140ms ease-in reverse both;
+  }
+  @keyframes dim-in {
+    from {
+      opacity: 0;
+    }
+  }
+  .read p,
+  .posts p,
+  .roles {
+    animation-delay: 42ms;
+  }
+  .prose > :nth-child(2),
+  .prose > :nth-child(3),
+  .prose > h2:first-of-type,
+  .outline,
+  .way .topline {
+    animation: var(--entry, unfold) 163ms cubic-bezier(0.15, 0.83, 0.3, 1) 74ms backwards;
+  }
+  .frame {
+    animation: var(--entry, unfold) 190ms var(--settle) backwards;
+    animation-delay: calc(var(--index) * 19ms);
+  }
+  /* A reload restores the finished page. Navigation has its own transition. */
+  :root:is([data-navigation], [data-reload]) {
+    --entry: none;
+  }
+  .frame img,
+  .cover-thumbnail img,
+  .photo-index img,
+  .enlarge img {
+    transition:
+      scale 245ms var(--settle),
+      opacity 175ms,
+      filter 190ms;
+  }
+  img[data-developing] {
+    opacity: 0 !important;
+    transition: none !important;
+  }
+  .sketch a img {
+    transition:
+      scale 210ms var(--settle),
+      opacity 175ms;
+  }
+  .frame:not([aria-pressed="true"]):hover img {
+    scale: 0.93;
+  }
+  .series-grid a:is(:hover, :focus-visible) img {
+    scale: 1.055;
+  }
+  :is(.sketch a, .enlarge):is(:hover, :focus-visible) img {
+    scale: 1.012;
+  }
+  .read h1,
+  .mast .brand,
+  .posts h2 {
+    transition:
+      font-variation-settings 180ms ease-out,
+      color 145ms;
+  }
+  .read:is(:hover, :focus-visible) h1,
+  .posts h2:has(a:is(:hover, :focus-visible)) {
+    font-variation-settings: "ELSH" 1;
+  }
+  a,
+  button:not(.actor),
+  summary,
+  .frame span,
+  .permalink,
+  .icon,
+  .photo-index a::after {
+    transition:
+      color 145ms,
+      opacity 145ms,
+      background-color 155ms,
+      text-decoration-color 145ms,
+      scale 160ms var(--settle),
+      translate 180ms var(--settle),
+      rotate 180ms var(--settle),
+      transform 180ms var(--settle);
+  }
+  /* Change the complete palette as one image. Interpolating ink and
+     paper separately produces grey-on-grey frames halfway through. */
+  :root[data-switching] body * {
+    view-transition-name: none !important;
+    transition: none !important;
+  }
+  :root[data-switching]::view-transition-old(root) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+  :root[data-switching]::view-transition-new(root) {
+    mask-image: none;
+    animation: reveal-paper 290ms cubic-bezier(0.22, 0.62, 0.34, 1) both;
+    mix-blend-mode: normal;
+    will-change: clip-path;
+  }
+  /* A square with corner radius equal to half its side clips to the same
+     circle. The compositor can move this rounded clip without repainting
+     the full-page mask. Keep the centre on the switch at every radius. */
+  @keyframes reveal-paper {
+    from {
+      clip-path: inset(
+        var(--switch-y) calc(100% - var(--switch-x)) calc(100% - var(--switch-y)) var(--switch-x)
+          round 0px
+      );
+    }
+    to {
+      clip-path: inset(
+        calc(var(--switch-y) - 145vmax) calc(100% - var(--switch-x) - 145vmax)
+          calc(100% - var(--switch-y) - 145vmax) calc(var(--switch-x) - 145vmax) round 145vmax
+      );
+    }
+  }
+  .formats [role="status"]:not(:empty) {
+    animation: unfold 165ms var(--settle);
+  }
+  .credit .scope {
+    transition: rotate 240ms var(--settle);
+    transform-origin: 41px 56px;
+    animation: focus-camera 4.8s 1 both;
+  }
+  .credit:hover .scope,
+  .credit:focus-within .scope {
+    animation: none;
+    rotate: -39deg;
+  }
+
+  .meter .figure {
+    transition: transform 75ms linear;
+  }
+  .meter .line {
+    transition: clip-path 75ms linear;
+  }
+}
+@keyframes depart {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes show-type {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes unfold {
+  from {
+    opacity: 0.58;
+    translate: 0 8px;
+  }
+}
+@keyframes focus-camera {
+  0%,
+  32%,
+  78%,
+  100% {
+    rotate: 0deg;
+  }
+  44%,
+  66% {
+    rotate: -39deg;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .toc summary .icon {
+    transition: rotate 155ms var(--settle);
+  }
+  .toc[open] > summary .icon {
+    rotate: 180deg;
+  }
+}

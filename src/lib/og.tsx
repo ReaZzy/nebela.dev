@@ -1,135 +1,125 @@
 import satori from "satori";
 import sharp from "sharp";
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 
-const colors = {
-  bg: "#18181b",
-  text: "#f4f4f5",
-  muted: "#a1a1aa",
-  green: "#4ade80",
-};
-
-let fontRegular: Buffer;
-let fontBold: Buffer;
-let asciiLines: string[];
-
-async function loadAssets() {
-  if (!fontRegular) {
-    fontRegular = await readFile(join(process.cwd(), "public/fonts/GeistMono-Regular.ttf"));
-    fontBold = await readFile(join(process.cwd(), "public/fonts/GeistMono-Bold.ttf"));
-    const asciiArt = await readFile(
-      join(process.cwd(), "public/ascii-images/ascii-2.txt"),
-      "utf-8"
-    );
-    asciiLines = asciiArt.split("\n");
-  }
-}
-
-interface OgImageProps {
+export interface ShareCard {
   title: string;
-  description?: string;
-  isArticle?: boolean;
+  description: string;
+  label: string;
+  character: "daypack" | "camera" | "code";
 }
 
-function OgImage({ title, description, isArticle }: OgImageProps) {
-  const titleSize = isArticle ? 44 : 56;
-  const descSize = isArticle ? 20 : 24;
+// These assets are only read during static generation. The landscape and the title
+// share the same colors and drawing as the site, even on clients without web fonts.
+const sources = [
+  "src/assets/geist-pixel.woff",
+  "src/assets/geist-500.ttf",
+  "src/assets/GeistMono-Regular.ttf",
+  "public/scenes/cottage-wide.webp",
+];
+const characterFile = (name: ShareCard["character"]) => `src/assets/characters/${name}.svg`;
 
-  return (
+// Files read through Node are outside Astro's module graph. Include their bytes
+// in the key without decoding or compositing any images on a cache hit.
+export async function cardDigest(cards: ShareCard[]) {
+  const files = [...sources, ...new Set(cards.map((card) => characterFile(card.character)))];
+  const hash = createHash("sha256");
+  for (const data of await Promise.all(files.map((file) => readFile(file)))) hash.update(data);
+  return hash.digest("hex");
+}
+
+async function assets() {
+  const [pixel, geist, mono, background] = await Promise.all(sources.map((file) => readFile(file)));
+  const mask = Buffer.from(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="360"><defs><linearGradient id="fade" x2="0" y2="1"><stop offset=".18" stop-opacity="0"/><stop offset=".52" stop-opacity="1"/></linearGradient></defs><rect width="1200" height="360" fill="url(#fade)"/></svg>`
+  );
+  const scene = await sharp(background)
+    .resize(1200, 360)
+    .ensureAlpha()
+    .composite([{ input: mask, blend: "dest-in" }])
+    .png()
+    .toBuffer();
+  return { pixel, geist, mono, scene };
+}
+let cached: ReturnType<typeof assets> | undefined;
+export async function generateOgImage({ title, description, label, character }: ShareCard) {
+  const { pixel, geist, mono, scene } = await (cached ??= assets());
+  const ink = "#18211c";
+  const green = "#005a34";
+  const paper = "#fafaf4";
+  const headingSize = title.length > 48 ? 64 : title.length > 28 ? 74 : 88;
+  const svg = await satori(
     <div
       style={{
-        height: "100%",
-        width: "100%",
         display: "flex",
-        backgroundColor: colors.bg,
-        fontFamily: "Geist Mono",
-        position: "relative",
-        overflow: "hidden",
+        flexDirection: "column",
+        width: "100%",
+        height: "100%",
+        backgroundColor: paper,
+        color: ink,
+        fontFamily: "Geist",
+        padding: "56px 76px",
       }}
     >
       <div
         style={{
           display: "flex",
-          flexDirection: "column",
-          justifyContent: "center",
-          padding: "80px",
-          paddingRight: "260px",
-          flex: 1,
+          justifyContent: "space-between",
+          fontFamily: "Mono",
+          fontSize: 23,
+          color: green,
+          marginBottom: 36,
         }}
       >
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            marginBottom: 24,
-          }}
-        >
-          <span style={{ color: colors.green, fontSize: 24 }}>~</span>
-          <span style={{ color: colors.muted, fontSize: 24, marginLeft: 8 }}>nebela.dev</span>
-        </div>
-
-        <div
-          style={{
-            fontSize: titleSize,
-            fontWeight: 700,
-            color: colors.text,
-            marginBottom: 24,
-            lineHeight: 1.2,
-          }}
-        >
-          {title}
-        </div>
-
-        {description && (
-          <div
-            style={{
-              fontSize: descSize,
-              color: colors.muted,
-              display: "flex",
-              alignItems: "flex-start",
-            }}
-          >
-            <span style={{ color: colors.green, marginRight: 12, flexShrink: 0 }}>{">"}</span>
-            <span style={{ overflow: "hidden" }}>{description}</span>
-          </div>
-        )}
+        <span>nebela.dev</span>
+        <span>{label}</span>
       </div>
-
       <div
         style={{
-          position: "absolute",
-          right: -50,
-          bottom: 0,
+          fontFamily: "Pixel",
           display: "flex",
-          flexDirection: "column",
-          justifyContent: "flex-end",
-          opacity: 0.3,
-          fontSize: 6,
-          lineHeight: 1,
-          color: colors.green,
-          whiteSpace: "pre",
+          fontSize: headingSize,
+          letterSpacing: "-0.052em",
+          lineHeight: 1.04,
+          maxWidth: 1010,
         }}
       >
-        {asciiLines.map((line) => (
-          <>{line}</>
-        ))}
+        {title}
       </div>
-    </div>
+      <div
+        style={{
+          display: "flex",
+          marginTop: 20,
+          fontSize: 27,
+          letterSpacing: "-0.018em",
+          lineHeight: 1.38,
+          color: "#43534a",
+          maxWidth: 880,
+        }}
+      >
+        {description}
+      </div>
+    </div>,
+    {
+      width: 1200,
+      height: 630,
+      fonts: [
+        { name: "Geist", data: geist, weight: 400 },
+        { name: "Pixel", data: pixel, weight: 400 },
+        { name: "Mono", data: mono, weight: 400 },
+      ],
+    }
   );
-}
-
-export async function generateOgImage(props: OgImageProps): Promise<Buffer> {
-  await loadAssets();
-
-  const svg = await satori(<OgImage {...props} />, {
-    width: 1200,
-    height: 630,
-    fonts: [
-      { name: "Geist Mono", data: fontRegular, weight: 400, style: "normal" },
-      { name: "Geist Mono", data: fontBold, weight: 700, style: "normal" },
-    ],
-  });
-
-  return sharp(Buffer.from(svg)).png().toBuffer();
+  const figure = await sharp(characterFile(character), { density: 192 })
+    .resize(135)
+    .png()
+    .toBuffer();
+  return sharp(Buffer.from(svg))
+    .composite([
+      { input: scene, left: 0, top: 270 },
+      { input: figure, left: 72, top: character === "code" ? 381 : 375 },
+    ])
+    .png({ palette: true, colours: 256 })
+    .toBuffer();
 }

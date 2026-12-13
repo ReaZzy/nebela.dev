@@ -1,39 +1,40 @@
 ---
-import { ThemeToggle } from "@/components/ThemeToggle";
-
-interface Props {
-  currentPage?: "home" | "blog";
-}
-
-const { currentPage } = Astro.props;
+import Theme from "./Theme.astro";
+import { ME } from "@/constants/me";
+const sections = [
+  ["Writing", "/blog/"],
+  ["About", "/about/"],
+  ["Photos", "/photos/"],
+] as const;
+const path = Astro.url.pathname.replace(/\/?$/, "/");
 ---
 
-<header
-  class="w-full max-w-4xl mx-auto px-4 mt-8 mb-4"
-  transition:name="header"
-  transition:animate="fade"
->
-  <nav class="flex gap-4 font-mono text-base items-center" aria-label="Main navigation">
-    <a
-      href="/"
-      {...currentPage !== "home" && { "data-astro-navigate": true }}
-      class={currentPage === "home"
-        ? "text-green-600 dark:text-green-400 cursor-default pointer-events-none"
-        : "text-zinc-500 dark:text-zinc-400 hover:text-green-600 dark:hover:text-green-400 active:text-green-600 dark:active:text-green-400 transition-colors duration-200"}
-      {...currentPage === "home" && { "aria-current": "page" }}
+<header class="mast">
+  {path === "/" ? (
+    <button
+      class="brand"
+      type="button"
+      disabled
+      aria-label={`${ME.name}, next character`}
+      title="Next character"
     >
-      [h] home
+      <span>Maksym </span>Nebela
+    </button>
+  ) : (
+    <a href="/" class="brand" aria-label={`${ME.name}, home`}>
+      <span>Maksym </span>Nebela
     </a>
-    <a
-      href="/blog"
-      {...currentPage !== "blog" && { "data-astro-navigate": true }}
-      class={currentPage === "blog"
-        ? "text-green-600 dark:text-green-400 cursor-default pointer-events-none"
-        : "text-zinc-500 dark:text-zinc-400 hover:text-green-600 dark:hover:text-green-400 active:text-green-600 dark:active:text-green-400 transition-colors duration-200"}
-      {...currentPage === "blog" && { "aria-current": "page" }}
-    >
-      [b] blog
-    </a>
-    <ThemeToggle client:load className="ml-auto" />
+  )}
+  <nav aria-label="Site">
+    {sections.map(([label, url]) => (
+      <a
+        href={path === url ? undefined : url}
+        data-astro-reload={url === "/photos/" && path !== url ? "" : undefined}
+        aria-current={path === url ? "page" : path.startsWith(url) ? "true" : undefined}
+      >
+        {label}
+      </a>
+    ))}
+    <Theme />
   </nav>
 </header>

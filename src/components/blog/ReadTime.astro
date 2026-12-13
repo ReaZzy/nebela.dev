@@ -1,0 +1,9 @@
+---
+import type { BlogPost } from "@/utils/blog";
+interface Props {
+  post: BlogPost;
+}
+const { post } = Astro.props;
+---
+
+<time datetime={post.published}>{post.dateLabel}</time> <span>{post.minutes} min read</span>

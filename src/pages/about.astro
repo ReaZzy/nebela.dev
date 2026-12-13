@@ -1,0 +1,90 @@
+---
+import Layout from "@/layouts/Layout.astro";
+import Header from "@/components/Header.astro";
+import Landscape from "@/components/Landscape.astro";
+import WorkExperience from "@/components/WorkExperience.astro";
+import Icon from "@/components/Icon.astro";
+import { ME, person } from "@/constants/me";
+import "@/styles/profile.css";
+---
+
+<Layout
+  page="profile"
+  title="About Maksym Nebela · Software engineer"
+  description="Software engineer at Veeam in Prague. Work, photographs, writing and contact information."
+  schema={{ "@type": "ProfilePage", mainEntity: person }}
+>
+  <div class="field">
+    <Header />
+    <main id="main" tabindex="-1">
+      <div class="intro">
+        <h1>Hi, I’m {ME.name}.</h1>
+        <p>
+          I’m interested in software architecture, distributed systems, and applied AI.{" "}
+          <span class="keep">
+            I{" "}
+            <button type="button" disabled class="interest-link" data-interest="code">
+              use nvim btw,
+            </button>
+          </span>{" "}
+          <span class="keep">
+            <button type="button" disabled class="interest-link" data-interest="run">
+              run marathons
+            </button>
+            ,
+          </span>{" "}
+          <span class="keep">
+            <button type="button" disabled class="interest-link" data-interest="photo">
+              enjoy photography
+            </button>
+            ,
+          </span>{" "}
+          <span class="keep">
+            <button type="button" disabled data-interest="walk">
+              love traveling
+            </button>
+            ,
+          </span>{" "}
+          and{" "}
+          <span class="keep">
+            <button type="button" disabled data-interest="read">
+              read technical books
+            </button>
+            .
+          </span>
+        </p>
+        <div class="contact">
+          <a href={ME.email}>
+            Email me <Icon name="external" />
+          </a>
+          <a href="/cv/" data-astro-reload>
+            View CV <Icon name="forward" />
+          </a>
+          <a href={ME.github}>
+            GitHub <Icon name="external" />
+          </a>
+          <a href={ME.linkedIn}>
+            LinkedIn <Icon name="external" />
+          </a>
+        </div>
+      </div>
+      <WorkExperience />
+    </main>
+  </div>
+  <template id="reading-prop">
+    <svg xmlns="http://www.w3.org/2000/svg">
+      <g class="book" stroke-width="1.7" stroke-linejoin="round">
+        <path d="M66 51 84 57 103 50 98 72 80 77 63 71Z" fill="#b65c39" stroke="#572f20" />
+        <path
+          d="M67 52 69 48Q80 49 84 55Q93 48 102 48L102 52 84 58Z"
+          fill="#fff1cd"
+          stroke="#765338"
+        />
+        <path d="M84 58 80 76M68 57 78 60M68 61 74 63" stroke="#ffda94" />
+        <path d="M64 68 69 69" stroke="#F3F0E7" stroke-width="4" />
+        <path d="M94 51 93 60 96 58 98 60 99 50Z" fill="#285346" />
+      </g>
+    </svg>
+  </template>
+  <Landscape />
+</Layout>

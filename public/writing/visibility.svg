@@ -1,0 +1,20 @@
+<svg viewBox="0 0 500 320" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Chart comparing visibility of work vs effort for Frontend and SDET roles" focusable="false" stroke-linecap="round">
+  <path d="M30 10V300H490" stroke="currentColor" stroke-width="1.5"/>
+  <g fill="currentColor">
+    <path d="M30 100C35 92.5 45 64.67 60 55S80 46.83 120 42S241.67 29.33 300 26S441.67 22.67 470 22" fill="none" stroke="currentColor" stroke-width="3"/>
+    <circle cx="50" cy="64.67" r="8"><title>Adding a new simple page</title></circle>
+    <circle cx="380" cy="23.29" r="8"><title>Rolling out a design-system change</title></circle>
+  </g>
+  <g fill="var(--fir,#005a34)">
+    <path d="M30 295C41.67 295 76.67 295.17 100 295S146.67 294.83 170 294S208.33 296.5 240 290S321.67 282.5 360 255S451.67 146.67 470 125" fill="none" stroke="var(--fir,#005a34)" stroke-dasharray="7 5" stroke-width="3"/>
+    <circle cx="208" cy="294" r="8"><title>Making tests actually reliable</title></circle>
+    <circle cx="288" cy="282.22" r="8"><title>Catching regressions before release and QA</title></circle>
+    <circle cx="388" cy="229.13" r="8"><title>Making tests part of everyday dev workflow</title></circle>
+  </g>
+  <g fill="currentColor" font-family="sans-serif" font-size="18">
+    <text x="50" y="25">Frontend</text>
+    <text x="50" y="275" fill="var(--fir,#005a34)">SDET</text>
+    <text x="438" y="317">Effort</text>
+    <text transform="translate(20,224) rotate(-90)">Visibility of work</text>
+  </g>
+</svg>

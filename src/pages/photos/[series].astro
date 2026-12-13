@@ -1,0 +1,192 @@
+---
+import Layout from "@/layouts/Layout.astro";
+import Header from "@/components/Header.astro";
+import Icon from "@/components/Icon.astro";
+import Credit from "@/components/photos/Credit.astro";
+import { galleries, numberLabel, pathFor, ridge, type Album } from "@/utils/photos";
+import { ME, person, absolute } from "@/constants/me";
+import "@/styles/photos.css";
+
+export function getStaticPaths() {
+  return galleries.map((album, index) => ({
+    params: { series: album.slug },
+    props: { album, next: galleries[(index + 1) % galleries.length] },
+  }));
+}
+interface Props {
+  album: Album;
+  next: Album;
+}
+const { album, next } = Astro.props;
+const { frames, title } = album;
+const stageRatio = Math.min(...frames.map((frame) => frame.ratio ?? frame.width / frame.height));
+const named = album.slug === ridge.slug;
+const url = absolute(pathFor(album));
+const schema = {
+  "@type": "ImageGallery",
+  name: title,
+  url,
+  author: person,
+  isPartOf: absolute("/photos/"),
+  image: frames.map((frame) => ({
+    "@type": "ImageObject",
+    url: url + "#" + frame.id,
+    contentUrl: absolute(frame.large),
+    caption: frame.alt,
+    thumbnailUrl: absolute(frame.thumb),
+  })),
+};
+const description = named
+  ? "Eight photographs from the hills of Ireland to the peaks of Switzerland."
+  : `${frames.length} photographs. ${frames
+      .slice(0, 2)
+      .map((p) => p.alt + ".")
+      .join(" ")}`;
+---
+
+<Layout
+  page={named ? "photos" : "photos collection"}
+  title={`${title} · Photographs by ${ME.name}`}
+  description={description}
+  schema={schema}
+  image={frames[0].large}
+  imageAlt={frames[0].alt}
+>
+  <script is:inline>
+    // Reserve the single-frame stage before the first image is parsed.
+    document.body.classList.add("enhanced");
+  </script>
+  <div class="field">
+    <Header />
+    <main id="main" tabindex="-1" style={{ "--album-name": `album-${album.slug}` }}>
+      <div class="photo-head">
+        <h1>{title}</h1>
+        <div class="pager" hidden>
+          <a
+            href={`#${frames.at(-1)!.id}`}
+            aria-label="Previous photograph"
+            aria-keyshortcuts="ArrowLeft"
+          >
+            <Icon name="back" />
+          </a>
+          <span role="status" aria-atomic="true">
+            01 / {numberLabel(frames.length - 1)}
+          </span>
+          <a
+            href={`#${(frames[1] ?? frames[0]).id}`}
+            aria-label="Next photograph"
+            aria-keyshortcuts="ArrowRight"
+          >
+            <Icon name="forward" />
+          </a>
+        </div>
+      </div>
+      <div class="photo-main">
+        <nav class="photo-index" aria-label="Photographs">
+          {frames.map((frame, i) => (
+            <a href={`#${frame.id}`} aria-label={`${numberLabel(i)} · ${frame.caption}`}>
+              {named ? (
+                <>
+                  <span>{numberLabel(i)}</span> {frame.caption}
+                </>
+              ) : (
+                <img
+                  class:list={{ matted: frame.ratio }}
+                  width="80"
+                  height="66"
+                  src={frame.thumb}
+                  alt=""
+                />
+              )}
+            </a>
+          ))}
+        </nav>
+        <div class="album" style={{ "--stage-ratio": stageRatio }}>
+          {frames.map((frame, i) => (
+            <figure id={frame.id} tabindex="-1">
+              <a
+                class="enlarge"
+                href={frame.large}
+                aria-label={`View larger photograph · ${frame.caption}`}
+              >
+                <img
+                  width={frame.width}
+                  height={frame.height}
+                  style={`--ratio:${frame.ratio ?? frame.width / frame.height};--natural:${frame.width}px`}
+                  src={frame.src}
+                  alt={frame.alt}
+                  loading="lazy"
+                />
+              </a>
+              <figcaption>
+                <div>
+                  <strong>{frame.caption}</strong>
+                  {named && <p>{frame.alt}.</p>}
+                </div>
+                <div class="picture-links">
+                  {frame.instagram && (
+                    <a
+                      class="insta"
+                      href={frame.instagram}
+                      rel="noopener noreferrer"
+                      target="_blank"
+                    >
+                      Instagram <Icon name="external" />
+                    </a>
+                  )}
+                  <a
+                    class="save"
+                    href={frame.large}
+                    download={`nebela-${album.slug}-${numberLabel(i)}.${frame.large.split(".").pop()}`}
+                    aria-label={`Download ${frame.caption} photograph`}
+                  >
+                    <>
+                      <Icon name="download" />
+                      <span>Download</span>
+                    </>
+                  </a>
+                </div>
+              </figcaption>
+            </figure>
+          ))}
+          <script is:inline>
+            // :target may not be set until after the first paint. Start only the linked photo.
+            (() => {
+              const album = document.querySelector(".album");
+              const target = document.getElementById(location.hash.slice(1));
+              const frame = target?.parentElement === album ? target : album.firstElementChild;
+              frame.classList.add("initial");
+              const image = frame.querySelector("img");
+              image.fetchPriority = "high";
+              image.loading = "eager";
+            })();
+          </script>
+        </div>
+      </div>
+      <nav class="series-links" aria-label="Photo series">
+        <a href="/photos/">
+          <Icon name="back" /> All series
+        </a>
+        <a href={pathFor(next)}>
+          <span>
+            <small>Next series</small>
+            {next.title}
+          </span>
+          <Icon name="forward" />
+        </a>
+      </nav>
+      <Credit />
+    </main>
+  </div>
+  <dialog id="lightbox" aria-label="Enlarged photograph">
+    <form method="dialog">
+      <button>
+        Close <Icon name="close" />
+      </button>
+    </form>
+    <div></div>
+  </dialog>
+</Layout>
+<script>
+  import "@/scripts/gallery";
+</script>

@@ -1,0 +1,46 @@
+# nebela.dev
+
+Astro generates the cover, Writing, individual posts, photo series, About and CV as separate HTML documents. Cloudflare serves the generated `404.html` for missing paths with HTTP 404. The deployment uses static assets only. The primary links, article text, contents, footnotes and photographs work without JavaScript.
+
+## Architecture
+
+- `src/pages/` owns public routes. Astro components render the HTML and `src/scripts/` adds optional interactions in TypeScript. Satori renders social cards at build time using its own JSX runtime.
+- `src/utils/blog.ts` validates Markdown frontmatter with Astro’s Zod export. `src/lib/article.ts` compiles the shared article body before adding web-only controls. Keep the public section IDs stable for existing links.
+- `src/components/Landscape.astro` shows an inline impression of the selected scene while its photograph and mask load. The script-free page uses a static cottage. `src/scripts/landscape.ts` handles input, loading and the animation clock.
+- Home, About and Writing share one landscape through Astro’s client router. After a swap, bind controls to the incoming page and measure the final layout before starting a new print. The outgoing sky, ridge and character stay visible while the next scene develops.
+- In `src/scripts/scene/`, `renderer.worker.js` prepares the print and draws weather and dissolves while the character keeps moving on the main thread. Both the worker and the incremental fallback use `develop.js`. Keep the 2000 × 1333 reference coordinates in `src/content/terrain.ts` aligned with each photo and mask.
+- The renderer reuses finished prints and skies in memory. IndexedDB keeps up to twelve recent scenes with a 48 MiB limit on their pixel and path data. A reload still plays the opening and starts live weather. Bump `VERSION` in `src/scripts/scene/cache.js` when changing the source images, static ink, sampling or palette.
+
+## Image builds
+
+The photo index uses responsive WebP covers. Album images and downloads keep their original URLs. Astro’s experimental incremental builds reuse generated covers and social cards when the build cache is available. The keys include hashes of files read outside Astro’s module graph. Include any new inputs in those hashes. HTML, articles and feeds regenerate on every build.
+
+Headings use native balanced wrapping and body copy uses `text-wrap: pretty`. Keep text and links in normal HTML so they reflow on resize and in print.
+
+## Local development
+
+Use Node.js 24.15 or newer and Bun. TypeScript is pinned to 6.0.3 because Astro’s checker does not yet support TypeScript 7. Install the locked packages with `bun install --frozen-lockfile`. Use `bun run dev` while editing. Run `bun run build` to generate `dist/`.
+
+| Command                | Coverage                                                                                           |
+| ---------------------- | -------------------------------------------------------------------------------------------------- |
+| `bun run check`        | TypeScript and Astro diagnostics                                                                   |
+| `bun run lint`         | Source, scripts and tests                                                                          |
+| `bun run test`         | Clean build, internal links, metadata, Readability, feeds and downloads                            |
+| `bun run test:browser` | Built pages in Chromium and WebKit, keyboard navigation, disabled scripts, axe and overflow checks |
+| `bun run pdf`          | Rebuild and refresh the printable editions                                                         |
+
+The browser tests use locally installed Playwright browsers and intercept all page requests. Install any missing browsers with `bunx playwright-core install chromium webkit`. The PDF export uses Chromium and also accepts `CHROME_PATH`.
+
+## Publishing a post
+
+Add `src/posts/<slug>.md` with a title, description and quoted publication date in `YYYY-MM-DD` format. Use a second-level heading for each section and third-level headings for the outline. Keep the filename stable. If a heading changes, map its new generated ID to the original public ID in `anchors`.
+
+Each build generates the reader, Markdown, JSON-LD, RSS, JSON Feed, social images and sitemap from that source. Put article drawings in `public/writing/`. A standalone image with a title gets a visible caption.
+
+Set `downloads: [epub, pdf]` to offer both editions. The build creates EPUB automatically. After editing a post that offers PDF, run `bun run pdf` and review the new file in `public/blog/<slug>/article.pdf` before publishing. Keeping the PDF in the project lets the hosting build run without a browser.
+
+## Updating the site
+
+- `src/content/experience.ts` supplies work history for About and CV. Keep the public CV free of phone numbers. When updating `public/cv.pdf`, check the visible contact details and embedded links against `src/constants/me.ts`.
+- `src/content/places.ts` describes the eight cover photographs. `src/content/series.ts` describes the other albums. Keep each frame ID stable so shared photo links keep working.
+- `src/constants/me.ts` supplies profile links and author metadata. The reading view shows only the publication date and reading time below the headline.

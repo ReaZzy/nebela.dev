@@ -1,0 +1,54 @@
+---
+const pixels = [
+  ...Array.from({ length: 9 }, (_, column) => [column, 0]),
+  [7, -1],
+  [6, -2],
+  [5, -3],
+  [7, 1],
+  [6, 2],
+  [5, 3],
+];
+---
+
+<svg
+  class="pen-arrow forward"
+  aria-hidden="true"
+  focusable="false"
+  viewBox="0 0 52 36"
+  fill="currentColor"
+>
+  {pixels.map(([column, row], i) => (
+    <rect
+      x={4 + column * 5}
+      y={16 + row * 5}
+      width="5.1"
+      height="5"
+      style={{ "--column": column, "--scatter": i % 2 ? "7px" : "-7px" }}
+    />
+  ))}
+</svg>
+
+<style>
+  svg {
+    display: inline-block;
+    flex: none;
+    overflow: visible;
+    color: var(--fir);
+    width: 1.7em;
+  }
+  :global(.posts) svg {
+    width: 0.88em;
+    vertical-align: 0.035em;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    :global(a:is(:hover, :focus-visible, :active)) rect {
+      animation: scatter 245ms ease-in-out calc(var(--column) * 18ms);
+    }
+  }
+  @keyframes scatter {
+    35% {
+      transform: translateY(var(--scatter));
+      opacity: 0.28;
+    }
+  }
+</style>

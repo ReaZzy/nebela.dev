@@ -1,103 +1,222 @@
 ---
+import { ClientRouter } from "astro:transitions";
+import { ME, absolute } from "@/constants/me";
+import { skyPalette } from "@/scripts/scene/palette.js";
 import "@/styles/global.css";
-import { ViewTransitions } from "astro:transitions";
-import { ME } from "@/constants/me";
+import "@/styles/motion.css";
 
 interface Props {
-  title?: string;
-  description?: string;
-  ogImage?: string;
+  title: string;
+  description: string;
+  page:
+    | "cover"
+    | "archive"
+    | "reader"
+    | "photos"
+    | "photos catalogue"
+    | "photos collection"
+    | "profile"
+    | "cv"
+    | "lost";
+  schema?: Record<string, unknown>;
+  image?: string;
+  imageAlt?: string;
 }
 
-const { title = ME.name, description = `personal website of ${ME.name}`, ogImage } = Astro.props;
-
-const pathname = Astro.url.pathname === "/" ? "home" : Astro.url.pathname.slice(1).replace(/\/$/, "");
-const ogImagePath = ogImage || `/og/${pathname}.png`;
-const ogImageUrl = new URL(ogImagePath, Astro.site || Astro.url.origin).href;
+const { title, description, page, schema, image, imageAlt } = Astro.props;
+const landscape = ["cover", "archive", "profile", "lost"].includes(page);
+const swatches = Object.fromEntries(
+  Object.entries(skyPalette).map(([id, { green, key }]) => [id, [green, key]])
+);
+const error = page === "lost";
+const morphable = page === "cover" || page === "archive" || page === "profile";
+const path = error ? "" : Astro.url.pathname.replace(/\/?$/, "/");
+const canonical = error ? undefined : absolute(path);
+const kind = page === "reader" ? "article" : page === "profile" ? "profile" : "website";
+const preview = image || `/og/${path.slice(1, -1) || "home"}.png`;
 ---
 
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <!-- Opt in before external stylesheets load so the browser can start the page transition. -->
+    <style is:inline>
+      html[data-theme="dark"] {
+        color-scheme: dark;
+        background: #131817;
+      }
+      html[data-theme="light"] {
+        color-scheme: light;
+        background: #fafaf4;
+      }
+      @media screen and (prefers-reduced-motion: no-preference) {
+        @view-transition {
+          navigation: auto;
+        }
+      }
+    </style>
+    <script is:inline>
+      // Match the saved theme before first paint, even if the storage API is blocked.
+      (() => {
+        const root = document.documentElement;
+        root.dataset.js = "";
+        if (performance.getEntriesByType("navigation")[0]?.type === "reload")
+          root.dataset.reload = "";
+        window.addEventListener("pagereveal", (event) => {
+          if (event.viewTransition) root.dataset.navigation = "";
+        });
+        let theme;
+        try {
+          theme = localStorage.getItem("theme");
+        } catch {}
+        document.documentElement.dataset.theme =
+          theme === "light" || theme === "dark"
+            ? theme
+            : matchMedia("(prefers-color-scheme: dark)").matches
+              ? "dark"
+              : "light";
+      })();
+    </script>
+    {landscape && <script is:inline define:vars={{ swatches, cover: page === "cover" }}>
+      // Discover the actual negative and mask before fonts and the landscape
+      // module finish downloading. The preview and toolbar use this same id.
+      if (!document.querySelector(".land[data-persisted]")) {
+        const root = document.documentElement;
+        let stored;
+        try {
+          stored = sessionStorage.getItem("reading-scene");
+        } catch {}
+        const saved = cover
+          ? (new URLSearchParams(location.search).get("scene") ?? history.state?.scene ?? stored)
+          : stored;
+        const id = typeof saved === "string" && Object.hasOwn(swatches, saved) ? saved : "cottage";
+        root.dataset.scene = id;
+        if (cover) {
+          root.style.setProperty("--scene-green", swatches[id][0]);
+          root.style.setProperty("--scene-key", swatches[id][1]);
+        }
+        if (!matchMedia("(forced-colors: active), print").matches) {
+          // Reuse these exact requests. Some engines download a fetch
+          // preload a second time when the module requests the same URL.
+          const pair = Promise.all([
+            fetch("/photos/" + id + ".jpg", { priority: "high" }),
+            fetch("/scenes/" + id + ".png", { priority: "high" }),
+          ]);
+          window.landscapeRequest = { id, pair };
+          pair.catch(() => {}); // The module handles a failed or unavailable network.
+        }
+      }
+    </script>}
+    {page !== "reader" && <link rel="preload" href="/fonts/pixel.js" as="script" />}
+    <script is:inline src="/fonts/text.js"></script>
+    {page !== "reader" && <script is:inline src="/fonts/pixel.js"></script>}
+    {morphable && <ClientRouter fallback="swap" />}
+    <title>{title}</title>
     <meta name="description" content={description} />
+    <meta name="author" content={ME.name} />
+    <meta name="color-scheme" content="light dark" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="canonical" href={Astro.url.href} />
+    {error ? (
+      <meta name="robots" content="noindex" />
+    ) : (
+      <>
+        <link rel="canonical" href={canonical} />
+        <meta property="og:url" content={canonical} />
+        <meta property="og:type" content={kind} />
+        <meta property="og:title" content={title} />
+        <meta property="og:description" content={description} />
+        <meta property="og:image" content={absolute(preview)} />
+        <meta property="og:image:alt" content={imageAlt ?? title} />
+        <meta property="og:locale" content="en_GB" />
+        {!image && (
+          <>
+            <meta property="og:image:width" content="1200" />
+            <meta property="og:image:height" content="630" />
+          </>
+        )}
+        <meta name="twitter:card" content="summary_large_image" />
+      </>
+    )}
     <link
       rel="alternate"
+      href={absolute("/rss.xml")}
       type="application/rss+xml"
-      title={`${ME.name}'s blog`}
-      href={new URL("rss.xml", Astro.site)}
-    />
-    <meta name="generator" content={Astro.generator} />
-    <link
-      rel="preload"
-      href="/fonts/geist-400.woff2"
-      as="font"
-      type="font/woff2"
-      crossorigin
+      title="Writing (RSS)"
     />
     <link
-      rel="preload"
-      href="/fonts/geist-mono-400.woff2"
-      as="font"
-      type="font/woff2"
-      crossorigin
+      rel="alternate"
+      href={absolute("/feed.json")}
+      type="application/feed+json"
+      title="Writing (JSON Feed)"
     />
-    <title>{title}</title>
-
-    <!-- Open Graph / Facebook -->
-    <meta property="og:type" content="website" />
-    <meta property="og:url" content={Astro.url.href} />
-    <meta property="og:title" content={title} />
-    <meta property="og:description" content={description} />
-    <meta property="og:image" content={ogImageUrl} />
-    <meta property="og:locale" content="en_US">
-
-    <!-- Twitter -->
-    <meta property="twitter:card" content="summary_large_image" />
-    <meta property="twitter:url" content={Astro.url.href} />
-    <meta property="twitter:title" content={title} />
-    <meta property="twitter:description" content={description} />
-    <meta property="twitter:image" content={ogImageUrl} />
-
-    <script is:inline>
-      (function(){var t=localStorage.getItem("theme")||"dark";if(t==="dark")document.documentElement.classList.add("dark")})();
-    </script>
-    <ViewTransitions fallback="none" />
+    <slot name="head" />
+    {schema && (
+      <script
+        type="application/ld+json"
+        set:html={JSON.stringify({ "@context": "https://schema.org", ...schema }).replaceAll(
+          "<",
+          "\\u003c"
+        )}
+      />
+    )}
   </head>
-  <body class="bg-zinc-50 dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 min-h-full w-full">
+  <body class={page}>
+    <a href="#main" class="skip">
+      Skip to content
+    </a>
     <slot />
+    <script>
+      // Only late images need their own reveal. Cached images arrive with
+      // their layout, and subsequent album changes use the gallery dissolve.
+      if (
+        !document.documentElement.hasAttribute("data-reload") &&
+        !matchMedia("(prefers-reduced-motion: reduce)").matches
+      ) {
+        const images = document.querySelectorAll<HTMLImageElement>(
+          ".frame img, .cover-thumbnail img, .photo-index img, .sketch img, .album figure:not([hidden]) img"
+        );
+        for (const image of images) {
+          if (image.complete) continue;
+          image.dataset.developing = "";
+          const reveal = () => delete image.dataset.developing;
+          image.addEventListener("load", reveal, { once: true });
+          image.addEventListener("error", reveal, { once: true });
+        }
+      }
+    </script>
+    <script is:inline>
+      // Some engines restore before the new document is tall enough. Apply
+      // the last offset only to a reload of this exact URL, never Back or links.
+      (() => {
+        const key = "reload-position";
+        window.addEventListener("pagehide", () => {
+          try {
+            sessionStorage.setItem(key, JSON.stringify([location.href, scrollY]));
+          } catch {}
+        });
+        if (!document.documentElement.hasAttribute("data-reload")) return;
+        try {
+          const [url, y] = JSON.parse(sessionStorage.getItem(key) || "[]");
+          sessionStorage.removeItem(key);
+          if (url !== location.href || !Number.isFinite(y)) return;
+          history.scrollRestoration = "manual";
+          window.scrollTo(0, y);
+          // A fragment can otherwise scroll a second time when images finish.
+          const target = document.getElementById(location.hash.slice(1));
+          if (target) target.style.scrollMarginTop = target.getBoundingClientRect().top + "px";
+          window.addEventListener(
+            "pageshow",
+            () =>
+              requestAnimationFrame(() => {
+                history.scrollRestoration = "auto";
+                if (target) target.style.removeProperty("scroll-margin-top");
+              }),
+            { once: true }
+          );
+        } catch {}
+      })();
+    </script>
   </body>
 </html>
-
-<style>
-  html {
-    height: 100%;
-    scrollbar-gutter: stable;
-    overscroll-behavior-y: none;
-  }
-  body {
-    margin: 0;
-    min-height: 100%;
-    overscroll-behavior-y: none;
-  }
-</style>
-
-<script>
-  import { initKeyboardNavigation } from "@/utils/keyboard-navigation";
-  import { getStoredTheme, applyTheme, DEFAULT_THEME } from "@/utils/theme";
-
-  function initTheme() {
-    applyTheme(getStoredTheme() || DEFAULT_THEME);
-  }
-
-  initKeyboardNavigation();
-  initTheme();
-
-  document.addEventListener("astro:after-swap", () => {
-    initKeyboardNavigation();
-    initTheme();
-  });
-</script>

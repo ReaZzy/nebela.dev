@@ -1,35 +1,41 @@
 ---
-import { ME } from "@/constants/me";
+import { experience } from "@/content/experience";
+import EmploymentDates from "./EmploymentDates.astro";
 ---
 
-<section aria-label="Work experience">
-  <h2 class="font-mono text-xl mb-4">
-    <span class="text-green-600 dark:text-green-400">#</span> work
-  </h2>
-  <div class="space-y-4">
-    {
-      ME.workExperience.map((work) => (
-        <div>
-          <div class="flex items-baseline gap-2 flex-wrap">
-            {work.link ? (
-              <a
-                href={work.link}
-                target="_blank"
-                rel="noopener noreferrer"
-                class="font-mono text-base hover:text-green-600 dark:hover:text-green-400 active:text-green-600 dark:active:text-green-400 transition-colors duration-200"
-              >
-                {work.title}
-              </a>
-            ) : (
-              <h3 class="font-mono text-base">{work.title}</h3>
+<h2 class="section-title">Experience</h2>
+<ul id="experience" role="list">
+  {experience.map(({ name, href, roles }) => (
+    <li>
+      <div>
+        <h3>{href ? <a href={href}>{name}</a> : name}</h3>
+        {roles.length === 1 && (
+          <small>
+            <EmploymentDates role={roles[0]} />
+          </small>
+        )}
+      </div>
+      <div class="roles">
+        {roles.map((role) => (
+          <div>
+            {roles.length > 1 && (
+              <h4>
+                {role.title}{" "}
+                <span>
+                  <EmploymentDates role={role} />
+                </span>
+              </h4>
             )}
-            <span class="font-mono text-sm text-zinc-500 dark:text-zinc-400">
-              {work.from} – {work.to}
-            </span>
+            <p>
+              {typeof role.summary === "string"
+                ? role.summary
+                : role.summary.map((part) =>
+                    typeof part === "string" ? part : <a href={part.url}>{part.label}</a>
+                  )}
+            </p>
           </div>
-          <p class="font-mono text-sm text-zinc-500 dark:text-zinc-400 mt-1">{work.experience}</p>
-        </div>
-      ))
-    }
-  </div>
-</section>
+        ))}
+      </div>
+    </li>
+  ))}
+</ul>

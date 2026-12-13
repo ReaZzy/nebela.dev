@@ -1,55 +1,65 @@
 ---
 import Layout from "@/layouts/Layout.astro";
 import Header from "@/components/Header.astro";
-import Footer from "@/components/Footer.astro";
-import { formatDate } from "@/utils/format-date";
-import RandomAsciiImage from "@/components/ascii/random-ascii-image";
-import { ASCII_IMAGE_PATHS } from "@/components/ascii/constants/random-ascii-images.config";
-import { ME } from "@/constants/me";
+import EssayArrow from "@/components/EssayArrow.astro";
+import Landscape from "@/components/Landscape.astro";
+import Formats from "@/components/blog/Formats.astro";
+import RssLink from "@/components/blog/RssLink.astro";
+import ReadTime from "@/components/blog/ReadTime.astro";
 import { getBlogPosts } from "@/utils/blog";
+import { absolute, person } from "@/constants/me";
 
 const posts = getBlogPosts();
+const schema = {
+  "@type": "Blog",
+  name: "Writing",
+  author: person,
+  url: absolute("/blog/"),
+  blogPost: posts.map((post) => ({
+    "@type": "BlogPosting",
+    headline: post.title,
+    url: absolute(post.path),
+    datePublished: post.published,
+  })),
+};
 ---
 
-<Layout title={`Blog | ${ME.name}`} description={`blog posts by ${ME.name}`}>
-  <div class="relative z-10 min-h-screen flex flex-col">
-    <Header currentPage="blog" />
-
-    <main class="w-full max-w-4xl mx-auto px-4 py-8 flex-1 pb-16" transition:name="main-content">
-      <h1 class="font-mono text-2xl md:text-3xl"><span class="text-green-600 dark:text-green-400">#</span> blog</h1>
-
-      <section class="mt-8" aria-label="Blog posts">
-        <h2 class="sr-only">All posts</h2>
-        <ul class="space-y-6 [&>li:last-child]:mb-0" role="list">
-          {
-            posts.map((post) => (
-              <li>
-                <article class="group">
-                  <a href={`/blog/${post.slug}`} data-astro-navigate class="inline-block">
-                    <h3 class="font-mono text-lg group-hover:text-green-600 dark:group-hover:text-green-400 group-active:text-green-600 dark:group-active:text-green-400 transition-colors duration-200">
-                      {post.title}
-                    </h3>
-                    <time
-                      datetime={post.date.toISOString()}
-                      class="font-mono text-sm text-zinc-500 dark:text-zinc-400 mt-1 block"
-                    >
-                      {formatDate(post.date)}
-                    </time>
-                  </a>
-                  <a href={`/blog/${post.slug}`} data-astro-navigate class="block">
-                    <p class="font-mono text-sm text-zinc-500 dark:text-zinc-400 mt-1 mb-0 last:mb-0">
-                      {post.description}
-                    </p>
-                  </a>
-                </article>
-              </li>
-            ))
-          }
-        </ul>
-      </section>
+<Layout
+  page="archive"
+  title="Writing · Maksym Nebela"
+  description="Writing on frontend engineering, test automation and the work behind a release."
+  schema={schema}
+>
+  <div class="field">
+    <Header />
+    <main id="main" tabindex="-1">
+      <div class="archive-title">
+        <h1>Writing</h1>
+        <RssLink />
+      </div>
+      <ol class="posts" role="list">
+        {posts.map((post) => {
+          const lastWord = post.title.lastIndexOf(" ") + 1;
+          return (
+            <li>
+              <div class="meta">
+                <ReadTime post={post} />
+              </div>
+              <h2>
+                <a href={post.path} data-astro-reload>
+                  {post.title.slice(0, lastWord)}
+                  <span class="keep">
+                    {post.title.slice(lastWord)} <EssayArrow />
+                  </span>
+                </a>
+              </h2>
+              <p>{post.description}</p>
+              <Formats post={post} />
+            </li>
+          );
+        })}
+      </ol>
     </main>
-
-    <Footer />
   </div>
-  <RandomAsciiImage client:idle images={ASCII_IMAGE_PATHS.right} />
+  <Landscape character="code" />
 </Layout>

@@ -1,0 +1,90 @@
+---
+import Camera from "@/assets/characters/camera.svg";
+import "@/styles/characters.css";
+---
+
+<footer class="credit">
+  <button class="photographer" disabled aria-label="Play photographer animation">
+    <Camera />
+  </button>
+  <span>
+    Photos by{" "}
+    <a href="/about/" rel="author">
+      me
+    </a>
+  </span>
+</footer>
+
+<style>
+  .photographer {
+    display: flex;
+    flex: none;
+  }
+  .photographer:disabled {
+    cursor: default;
+  }
+</style>
+
+<script>
+  import { beat, wave } from "@/scripts/scene/math.js";
+  import { photograph } from "@/scripts/scene/photograph.js";
+
+  const button = document.querySelector<HTMLButtonElement>(".credit .photographer")!;
+  const rig = {
+    camera: button.querySelector(".scope")!.children,
+    chest: button.querySelector(".body")!.children,
+    head: button.querySelector(".nod"),
+    strap: button.querySelector(".strap"),
+    finger: button.querySelector(".finger"),
+    glint: button.querySelector(".glint"),
+  };
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+  let visible = false;
+  let paused = reduce.matches;
+  try {
+    paused ||= localStorage.getItem("motion") === "paused";
+  } catch {
+    // The animation also works without storage.
+  }
+
+  let elapsed = 0;
+  let last = 0;
+  let frame = 0;
+  function animate(now: number) {
+    // Keep the eight-second pose on time at any display refresh rate.
+    elapsed += Math.max(0, Math.min(now - last, 100)) / 1000;
+    last = now;
+    const age = elapsed % 8;
+    const lift = beat(age, 2.6, 3.5, 5.3, 6.3);
+    photograph(rig, elapsed, age, lift, -5 + 4 * wave(elapsed, 0.3));
+    frame = requestAnimationFrame(animate);
+  }
+
+  function sync() {
+    cancelAnimationFrame(frame);
+    if (!paused && visible && !document.hidden) {
+      last = performance.now();
+      frame = requestAnimationFrame(animate);
+    }
+    button.title = paused ? "Play photographer animation" : "Pause photographer animation";
+    button.setAttribute("aria-label", button.title);
+  }
+
+  button.disabled = false;
+  button.addEventListener("click", () => {
+    paused = !paused;
+    sync();
+  });
+  reduce.addEventListener("change", () => {
+    if (reduce.matches) {
+      paused = true;
+      sync();
+    }
+  });
+  document.addEventListener("visibilitychange", sync);
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    sync();
+  }).observe(button);
+  sync();
+</script>

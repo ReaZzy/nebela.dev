@@ -1,0 +1,57 @@
+---
+import { landscapePreview } from "@/lib/landscape-preview";
+import Icon from "@/components/Icon.astro";
+import Walker from "@/assets/characters/daypack.svg";
+import Camera from "@/assets/characters/camera.svg";
+import Runner from "@/assets/characters/run.svg";
+import Coder from "@/assets/characters/code.svg";
+import "@/styles/landing.css";
+import "@/styles/characters.css";
+import "@/styles/landscape.css";
+
+interface Props {
+  character?: "walk" | "code";
+}
+const { character = "walk" } = Astro.props;
+const firstPaint = await landscapePreview();
+const desk = character === "code";
+const scene = desk ? "desk" : "cottage";
+---
+
+<div
+  class="land"
+  transition:persist="landscape"
+  data-art={scene}
+  data-character={character}
+  data-paused="true"
+>
+  <div class="preview-crop" aria-hidden="true">
+    <canvas class="impression" hidden></canvas>
+  </div>
+  <div class="plate">
+    <div class="sky" aria-hidden="true"></div>
+    <div class="print" aria-hidden="true"></div>
+    <canvas class="smoke" aria-hidden="true" width="300" height="210" hidden></canvas>
+    <canvas class="outside" aria-hidden="true"></canvas>
+    <canvas class="effects" aria-hidden="true"></canvas>
+    <button class="actor" type="button" aria-hidden="true" disabled>
+      <span class="costume">
+        <span class="pose">
+          <Walker />
+          <Camera />
+          <Runner />
+          <Coder />
+        </span>
+      </span>
+    </button>
+    <canvas class="inside" aria-hidden="true"></canvas>
+  </div>
+  <button type="button" class="motion" hidden aria-label="Play motion">
+    <Icon name="play" />
+    <Icon name="pause" />
+  </button>
+</div>
+<script is:inline set:html={firstPaint} />
+<script>
+  import "@/scripts/landscape";
+</script>

@@ -1,11 +1,44 @@
 ---
-import SocialLinks from "@/components/SocialLinks.astro";
+import { ME } from "@/constants/me";
+import Icon from "./Icon.astro";
 ---
 
-<footer
-  class="w-full max-w-4xl mx-auto px-4 mt-4"
-  transition:name="footer"
-  transition:animate="fade"
->
-  <SocialLinks />
+<footer class="profile-footer">
+  <nav id="contacts" aria-label="Contact and profiles">
+    <a href={ME.email}>Email</a>
+    <a href={ME.github}>GitHub</a>
+    <a href={ME.linkedIn}>LinkedIn</a>
+    <a
+      href={ME.cv}
+      type="application/pdf"
+      download="maksym-nebela-cv.pdf"
+      aria-label="CV, download PDF"
+    >
+      CV <Icon name="download" />
+    </a>
+  </nav>
 </footer>
+<style>
+  #contacts {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: clamp(1.1rem, 2.4vw, 2rem);
+    margin-block: 1.75rem 0.4rem;
+    color: var(--fir);
+    font-size: 0.92rem;
+  }
+  #contacts a {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.32rem;
+    min-height: 44px;
+  }
+  #contacts a:hover {
+    text-decoration-thickness: 2px;
+  }
+  @media print {
+    .profile-footer {
+      display: none;
+    }
+  }
+</style>

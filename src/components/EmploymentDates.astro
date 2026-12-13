@@ -1,0 +1,17 @@
+---
+interface Props {
+  role: { start: string; end?: string };
+}
+const { role } = Astro.props;
+const format = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  year: "numeric",
+  timeZone: "UTC",
+});
+const label = (yearMonth: string) =>
+  format.format(new Date(yearMonth + "-01")).replace(" ", "\u00a0");
+---
+
+<time datetime={role.start}>{label(role.start)}</time>
+{" – "}
+{role.end ? <time datetime={role.end}>{label(role.end)}</time> : "Present"}

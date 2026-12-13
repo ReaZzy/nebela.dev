@@ -5,29 +5,40 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
+    "check": "astro check",
+    "test": "astro build && node --test tests/site.test.mjs",
+    "test:browser": "astro build && node --test tests/browser.test.mjs",
+    "pdf": "astro build && node scripts/print/export.mjs",
     "astro": "astro",
-    "lint": "oxlint src",
+    "lint": "oxlint src scripts tests",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
   "dependencies": {
-    "@astrojs/cloudflare": "12.6.12",
-    "@astrojs/react": "4.4.2",
-    "@astrojs/rss": "4.0.15",
-    "@tailwindcss/vite": "4.1.18",
-    "@types/react": "19.2.7",
-    "@types/react-dom": "19.2.3",
-    "astro": "5.16.6",
-    "react": "19.2.3",
-    "react-dom": "19.2.3",
-    "satori": "0.19.1",
-    "sharp": "0.34.5",
-    "tailwindcss": "4.1.18"
+    "@astrojs/markdown-satteri": "0.5.0",
+    "@astrojs/rss": "4.0.20",
+    "astro": "7.5.1",
+    "fflate": "0.8.4",
+    "hast-util-from-html": "2.1.0",
+    "hast-util-to-html": "9.0.7",
+    "hast-util-to-text": "4.0.5",
+    "hastscript": "9.0.3",
+    "satori": "0.65.0",
+    "sharp": "0.35.6",
+    "unist-util-visit": "5.2.0"
   },
   "devDependencies": {
-    "oxlint": "1.36.0",
-    "prettier": "3.7.4",
-    "prettier-plugin-astro": "0.14.1",
-    "wrangler": "4.54.0"
+    "@astrojs/check": "0.9.12",
+    "@mozilla/readability": "0.6.0",
+    "@types/hast": "3.0.5",
+    "axe-core": "4.14.1",
+    "jsdom": "31.3.0",
+    "oxlint": "1.97.0",
+    "pdf-lib": "1.17.1",
+    "playwright-core": "1.66.0",
+    "prettier": "3.10.2",
+    "prettier-plugin-astro": "1.1.2",
+    "typescript": "6.0.3",
+    "wrangler": "4.173.1"
   }
 }

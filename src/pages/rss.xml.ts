@@ -1,25 +1,24 @@
 import rss from "@astrojs/rss";
-import type { APIContext } from "astro";
 import { getBlogPosts } from "@/utils/blog";
-import { ME } from "@/constants/me";
+import { renderPost } from "@/lib/article";
+import { ME, absolute } from "@/constants/me";
 
-export async function GET(context: APIContext) {
-  const posts = getBlogPosts();
-  const site = context.site ?? new URL("https://nebela.dev");
-
-  return rss({
-    title: `${ME.name}'s blog`,
-    description: `Articles and thoughts from ${ME.name}`,
-    site: site,
-    xmlns: {
-      atom: "http://www.w3.org/2005/Atom",
-    },
-    items: posts.map((post) => ({
+export async function GET() {
+  const items = await Promise.all(
+    getBlogPosts().map(async (post) => ({
       title: post.title,
       pubDate: post.date,
       description: post.description,
-      link: `/blog/${post.slug}/`,
-    })),
-    customData: `<language>en-us</language><atom:link href="${new URL("rss.xml", site)}" rel="self" type="application/rss+xml"/>`,
+      link: absolute(post.path),
+      content: (await renderPost(post)).content,
+    }))
+  );
+  return rss({
+    title: `Writing by ${ME.name}`,
+    description: "Frontend engineering, test automation and the work behind a release.",
+    site: absolute("/blog/"),
+    xmlns: { atom: "http://www.w3.org/2005/Atom" },
+    items,
+    customData: `<language>en</language><atom:link href="${absolute("/rss.xml")}" rel="self" type="application/rss+xml"/>`,
   });
 }

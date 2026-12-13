@@ -1,0 +1,62 @@
+---
+import Layout from "@/layouts/Layout.astro";
+import Header from "@/components/Header.astro";
+import Icon from "@/components/Icon.astro";
+import EmploymentDates from "@/components/EmploymentDates.astro";
+import { ME, person } from "@/constants/me";
+import { experience } from "@/content/experience";
+import "@/styles/profile.css";
+const title = `${ME.name} · CV`;
+---
+
+<Layout
+  page="cv"
+  title={title}
+  description="Work experience and technical skills of Maksym Nebela, a software engineer in Prague."
+  schema={{ "@type": "WebPage", name: title, about: person }}
+>
+  <link slot="head" rel="alternate" href={ME.cv} type="application/pdf" title="CV (PDF)" />
+  <div class="field">
+    <Header />
+    <main id="main" tabindex="-1">
+      <header>
+        <h1>{ME.name}</h1>
+        <p>
+          Software engineer · <span class="keep">{ME.location}</span>
+        </p>
+        <div class="contact">
+          <a href={ME.email}>
+            Email me <Icon name="external" />
+          </a>
+          <a href={ME.cv} type="application/pdf" download="maksym-nebela-cv.pdf">
+            Download CV (PDF) <Icon name="download" />
+          </a>
+        </div>
+      </header>
+      <h2>Experience</h2>
+      {experience.map(({ company, location, roles }) => (
+        <>
+          <h3>
+            {company} — <span class="keep">{location}</span>
+          </h3>
+          {roles.map((role) => (
+            <>
+              <h4 class="role">{role.title}</h4>
+              <p class="dates">
+                <EmploymentDates role={role} />
+              </p>
+              <ul>
+                {role.highlights.map((text) => (
+                  <li>{text}</li>
+                ))}
+              </ul>
+            </>
+          ))}
+        </>
+      ))}
+      <h2>Skills</h2>
+      <p>TypeScript, JavaScript, HTML and CSS</p>
+      <p>React, Playwright, Node.js, AWS, Azure and Docker</p>
+    </main>
+  </div>
+</Layout>
