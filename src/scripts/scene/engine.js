@@ -912,7 +912,7 @@ function advance(delta) {
   drawFrame(delta);
   if (opening) {
     const t = time - began;
-    if (t > 0.5) stopOpening();
+    if (t > 0.66) stopOpening();
     else opening.refresh(t);
   }
 }
@@ -1069,7 +1069,7 @@ async function mount(index, pic, travel, callback, current) {
   if (changed) rebuildRidge(before, travel ? "walk" : "place", dir);
   root.dataset.ready = "true";
   if (first && motionOK() && !document.documentElement.hasAttribute("data-navigation")) {
-    opening = boot(document.documentElement.hasAttribute("data-reload"));
+    opening = boot();
     began = time;
     root.dataset.boot = "step";
     opening.refresh(0);

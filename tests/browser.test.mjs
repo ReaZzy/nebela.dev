@@ -156,19 +156,21 @@ for (const engine of [chromium, webkit]) {
       await page.goto(host + "/");
       await page.addInitScript(() => {
         window.ridgeFrames = [];
-        const rect = CanvasRenderingContext2D.prototype.rect;
-        window.revealEdges = new Set();
-        CanvasRenderingContext2D.prototype.rect = function (x, y, w, h) {
-          if (this.canvas.classList.contains("opening") && w > 0 && w < innerWidth / 2)
-            window.revealEdges.add(x === 0 ? "left" : "right");
-          return rect.call(this, x, y, w, h);
-        };
         const draw = CanvasRenderingContext2D.prototype.drawImage;
         CanvasRenderingContext2D.prototype.drawImage = function (source, ...args) {
           if (this.canvas.classList.contains("opening")) {
+            const ink = source === document.querySelector(".print canvas");
+            if (!window.ridgeFrames.length) {
+              const { width, height } = source;
+              const row = source.getContext("2d").getImageData(0, height - 2, width, 1).data;
+              window.firstInk = [0.1, 0.5, 0.9].map((fraction) => {
+                const k = Math.floor(width * fraction) * 4;
+                return row[k] === row[k + 1] && row[k] === row[k + 2] && row[k + 3] > 0;
+              });
+            }
             window.ridgeFrames.push({
-              fullColor:
-                source === document.querySelector(".print canvas") && this.globalAlpha === 1,
+              ink,
+              opacity: this.globalAlpha,
               bottom: this.canvas.getBoundingClientRect().bottom,
             });
           }
@@ -182,11 +184,10 @@ for (const engine of [chromium, webkit]) {
         .evaluate((el) => el.getBoundingClientRect().bottom);
       const frames = await page.evaluate(() => window.ridgeFrames);
       assert.ok(frames.length > 1);
-      assert.deepEqual(await page.evaluate(() => [...window.revealEdges].sort()), [
-        "left",
-        "right",
-      ]);
-      assert.ok(frames.every((frame) => frame.fullColor && Math.abs(frame.bottom - bottom) < 1));
+      assert.deepEqual(await page.evaluate(() => window.firstInk), [true, true, true]);
+      assert.equal(frames[0].opacity, 1);
+      assert.ok(frames.some((frame) => frame.ink && frame.opacity > 0.9));
+      assert.ok(frames.every((frame) => Math.abs(frame.bottom - bottom) < 1));
       const pose = await page.locator(".actor").evaluate((el) => el.style.transform);
       await page.waitForFunction(
         (initial) => document.querySelector(".actor").style.transform !== initial,
