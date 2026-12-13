@@ -18,8 +18,8 @@
   ::view-transition-new(masthead) {
     animation: none;
   }
-  /* Give unrelated columns their own exits. Only matching elements
-     such as the active photograph travel directly between pages. */
+  /* Move images with their containing layout. A shared transition name
+     would lift the thumbnail out of its rail and across the article. */
   .cover .lead {
     view-transition-name: lead;
   }
@@ -39,7 +39,7 @@
     view-transition-name: catalogue;
   }
   .photos:not(.catalogue) main {
-    view-transition-name: album;
+    view-transition-name: var(--album-name);
   }
   .cv main {
     view-transition-name: cv;
@@ -97,10 +97,6 @@
   #opening h1 {
     view-transition-name: headline;
   }
-  .frame[aria-pressed="true"] img,
-  .enhanced .album figure:not([hidden]) img {
-    view-transition-name: var(--photo-transition, photograph);
-  }
   ::view-transition-group(*) {
     animation-duration: 232ms;
     animation-timing-function: var(--settle);
@@ -114,6 +110,10 @@
     mask-image: linear-gradient(black 42%, transparent 58%);
     mask-size: 100% 260%;
     animation: arrive 285ms ease-in-out both;
+  }
+  /* Clear the outgoing landscape before the gallery comes into focus. */
+  :root:has(.photos)::view-transition-new(root) {
+    animation-duration: 115ms;
   }
   @keyframes arrive {
     from {
@@ -133,12 +133,6 @@
   ::view-transition-new(introduction) {
     animation: show-type 88ms ease-out 66ms both;
   }
-  ::view-transition-group(photograph) {
-    animation-duration: 265ms;
-    z-index: 3;
-  }
-  ::view-transition-old(photograph),
-  ::view-transition-new(photograph),
   ::view-transition-old(headline),
   ::view-transition-new(headline) {
     height: 100%;
@@ -210,8 +204,14 @@
       opacity 175ms,
       filter 190ms;
   }
+  img[data-developing] {
+    opacity: 0 !important;
+    transition: none !important;
+  }
   .sketch a img {
-    transition: scale 210ms var(--settle);
+    transition:
+      scale 210ms var(--settle),
+      opacity 175ms;
   }
   .frame:not([aria-pressed="true"]):hover img {
     scale: 0.93;

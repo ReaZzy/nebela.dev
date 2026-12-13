@@ -44,6 +44,40 @@ for (const engine of [chromium, webkit]) {
     suite.after(() => browser.close());
 
     await suite.test(
+      "Photographs remain in their layout during navigation and a slow frame change",
+      async (t) => {
+        const page = await visit(browser, t, { width: 1440, reducedMotion: "no-preference" });
+        await page.goto(host + "/");
+        const transitionName = (el) => getComputedStyle(el).viewTransitionName;
+        assert.equal(
+          await page.locator(".frame[aria-pressed=true] img").evaluate(transitionName),
+          "none"
+        );
+        const gate = Promise.withResolvers();
+        await page.route("**/photos/saxer-small.webp", async (route) => {
+          await gate.promise;
+          await route.fallback();
+        });
+        try {
+          await page.locator("#view").click();
+          const current = page.locator(".album figure:not([hidden])");
+          await page.locator(".photo-index a[aria-current]").waitFor();
+          assert.equal(await current.locator("img").evaluate(transitionName), "none");
+          await page.locator(".photo-index a").nth(1).click();
+          await page.waitForURL("**/#saxer");
+          assert.equal(await current.getAttribute("id"), "cottage");
+          await page.setViewportSize({ width: 390, height: 844 });
+          assert.equal(await page.locator(".album > img").count(), 0);
+        } finally {
+          gate.resolve();
+        }
+        await page.locator("#saxer:not([hidden])").waitFor();
+        await page.locator("[data-outgoing]").waitFor({ state: "detached" });
+        assert.equal(await page.locator(".album figure:visible").count(), 1);
+      }
+    );
+
+    await suite.test(
       "Masthead stays anchored across layouts and light ink survives theme changes",
       async (t) => {
         await Promise.all(

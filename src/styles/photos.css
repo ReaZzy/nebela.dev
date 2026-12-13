@@ -390,7 +390,9 @@
 #lightbox img {
   cursor: zoom-out;
   display: block;
-  width: auto;
+  /* The full-resolution file may have different intrinsic dimensions. */
+  width: min(98vw, (100dvh - 64px) * var(--ratio));
+  aspect-ratio: var(--ratio);
   height: auto;
   max-height: calc(100dvh - 64px);
   max-width: 98vw;
@@ -421,12 +423,17 @@
 .enhanced .album:not(:has([hidden])):has(figure:target) figure:not(:target),
 .enhanced .album:not(:has([hidden], figure:target)) figure:not(:first-child),
 .enhanced .album figure[hidden] {
-  --photo-transition: none;
   display: grid !important;
   visibility: hidden;
   pointer-events: none;
 }
-.enhanced .album figure[hidden] img {
+/* Both frames share the same grid cell, including during a resize. */
+.enhanced .album figure[data-outgoing] .enlarge {
+  visibility: visible;
+  background: var(--paper);
+  z-index: 1;
+}
+.enhanced .album figure[hidden]:not([data-outgoing]) img {
   display: none;
 }
 .enhanced .album .enlarge {

@@ -127,6 +127,22 @@ const preview = image || `/og/${path.slice(1, -1) || "home"}.png`;
       Skip to content
     </a>
     <slot />
+    <script>
+      // Only late images need their own reveal. Cached images arrive with
+      // their layout, and subsequent album changes use the gallery dissolve.
+      if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        const images = document.querySelectorAll<HTMLImageElement>(
+          ".frame img, .cover-thumbnail img, .photo-index img, .sketch img, .album figure:not([hidden]) img"
+        );
+        for (const image of images) {
+          if (image.complete) continue;
+          image.dataset.developing = "";
+          const reveal = () => delete image.dataset.developing;
+          image.addEventListener("load", reveal, { once: true });
+          image.addEventListener("error", reveal, { once: true });
+        }
+      }
+    </script>
     <script is:inline>
       // Some engines restore before the new document is tall enough. Apply
       // the last offset only to a reload of this exact URL, never Back or links.

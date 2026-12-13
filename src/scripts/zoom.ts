@@ -5,20 +5,20 @@ export function attachZoom(dialog: HTMLDialogElement, selector: string) {
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   let zoom: Animation | undefined;
   function move(closing: boolean) {
-    zoom?.cancel();
-    if (reduced.matches) return;
-    const from = source.getBoundingClientRect();
-    const to = enlarged.getBoundingClientRect();
-    if (!to.width || !to.height || !from.width) return;
-    const dx = from.left + from.width / 2 - to.left - to.width / 2;
-    const dy = from.top + from.height / 2 - to.top - to.height / 2;
-    const start = { transform: `translate(${dx}px,${dy}px) scale(${from.width / to.width})` };
-    const end = { transform: "none" };
-    zoom = enlarged.animate(closing ? [end, start] : [start, end], {
-      duration: closing ? 145 : 245,
-      easing: closing ? "ease-in" : "cubic-bezier(.16,.76,.21,1)",
-      fill: "backwards",
-    });
+    if (reduced.matches || (closing && !zoom)) return;
+    // Keep the dialog anchored even if the source is scrolled or clipped.
+    // Reversing the same animation also handles Escape midway through opening.
+    if (closing && zoom) {
+      zoom.reverse();
+      return zoom;
+    }
+    zoom = dialog.animate(
+      [
+        { opacity: 0, transform: "scale(0.975)" },
+        { opacity: 1, transform: "none" },
+      ],
+      { duration: 180, easing: "cubic-bezier(.22,.7,.25,1)" }
+    );
     return zoom;
   }
   for (const a of document.querySelectorAll<HTMLAnchorElement>(selector)) {
@@ -28,6 +28,7 @@ export function attachZoom(dialog: HTMLDialogElement, selector: string) {
       source = a.querySelector("img")!;
       enlarged = source.cloneNode() as HTMLImageElement;
       enlarged.loading = "eager";
+      delete enlarged.dataset.developing;
       region.replaceChildren(enlarged);
       dialog.showModal();
       region.scrollTo(0, 0);
@@ -39,7 +40,7 @@ export function attachZoom(dialog: HTMLDialogElement, selector: string) {
         original
           .decode()
           .then(() => {
-            target.src = original.src;
+            if (target.isConnected) target.src = original.src;
           })
           .catch(() => {
             /* Keep the preview. */
@@ -52,6 +53,7 @@ export function attachZoom(dialog: HTMLDialogElement, selector: string) {
     if (dialog.hasAttribute("data-closing")) return;
     dialog.dataset.closing = "";
     const finish = () => {
+      zoom = undefined;
       dialog.close();
       delete dialog.dataset.closing;
       source.closest("a")?.focus({ preventScroll: true });
