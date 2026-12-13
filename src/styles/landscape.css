@@ -189,13 +189,12 @@
   pointer-events: none;
 }
 .land .sky {
-  mask-image: linear-gradient(transparent, black 55%);
+  height: var(--altitude, 100%);
 }
 .land .smoke {
   width: 150px;
   height: 105px;
   transform-origin: 102px 101px;
-  transform: scale(0.85);
 }
 .land[data-boot] .print,
 .land[data-boot] .smoke {
@@ -204,8 +203,23 @@
 .land[data-ready]:not([data-art="desk"]) .plate {
   cursor: pointer;
 }
+/* Let the sky and high peaks extend behind the page without exposing
+   moving artwork outside its edges. */
+.cover .land {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+}
+.cover .land:not([data-ready]) .plate {
+  top: auto;
+  height: min(30vw, 55svh);
+}
 @media (max-width: 48rem) {
-  .land .smoke {
-    transform: scale(0.58);
+  .cover .land:not([data-ready]) .plate {
+    height: min(101.86vw, 30rem);
   }
+}
+:not(.cover) > .land[data-ready] {
+  overflow: visible;
+  clip-path: inset(calc(100% - var(--altitude)) 0 0);
 }

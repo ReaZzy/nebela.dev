@@ -44,6 +44,38 @@ for (const engine of [chromium, webkit]) {
     suite.after(() => browser.close());
 
     await suite.test(
+      "The N5 sky covers the page and the ridge has room below the controls",
+      async (t) => {
+        await Promise.all(
+          [
+            [320, 568],
+            [390, 844],
+            [1280, 720],
+            [1440, 900],
+          ].map(async ([width, height]) => {
+            const page = await visit(browser, t, { width });
+            await page.setViewportSize({ width, height });
+            await page.goto(host + "/");
+            await page.locator(".land[data-ready] .sky canvas").waitFor();
+            const layout = await page.evaluate(() => {
+              const box = (selector) => document.querySelector(selector).getBoundingClientRect();
+              return {
+                sky: Math.round(box(".sky canvas").height),
+                page: document.documentElement.scrollHeight,
+                clearance: box(".actor").top - box(".place").bottom,
+                vertical: box(".frame:last-child").top > box(".frame:first-child").bottom,
+              };
+            });
+            assert.equal(layout.sky, height, "sky height at " + width);
+            assert.equal(layout.page, height, "page height at " + width);
+            assert.ok(layout.clearance > 0, "walker below controls at " + width);
+            if (width === 390) assert.ok(layout.vertical);
+          })
+        );
+      }
+    );
+
+    await suite.test(
       "N5 motion plays on arrival, scene changes and photo navigation",
       async (t) => {
         const page = await visit(browser, t, { width: 1200, reducedMotion: "no-preference" });

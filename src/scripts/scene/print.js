@@ -17,24 +17,24 @@ function inkScale(colors) {
       table[3 * i + k] = mix((values[j] >> s) & 255, (values[j + 1] >> s) & 255, p - j);
     }
   }
-  return { table };
+  return { table, glint: values.at(-1) };
 }
 const palette = {
   cottage: [
     "0e1618 1a2b2c 405653 708684 b9ccbf e8ffdf",
-    "0e1a15 203927 526437 9f965d dac48b ffeccc",
+    "0b1c16 173c25 486c34 959654 dcc785 ffeccb",
   ],
-  saxer: ["0b131e 1b3044 405e78 788e97 cbcfc5 f0f3db", "0c1917 173b2c 48723d 88a951 c8db85 eff5ba"],
-  steam: ["0b1616 1d302d 3c5143 687a61 a6ae83 def0bc", "181c20 313638 6d6c65 ab9e8e dccbb3 fff2dc"],
+  saxer: ["091620 1a304a 446387 839ca9 e0d7b9 fff4de", "081a19 15432e 4b7638 8bad40 d3dc76 fff9bd"],
+  steam: ["0a1414 142c25 334837 58724f 9da773 d5dfb2", "181e22 393e40 716e65 b09c8b ead3b7 fff7e9"],
   evening: [
     "10141e 222940 4d5372 8188a3 b3bbcd f9dda9",
-    "231e2a 514257 8e636b c18165 f8bb76 ffe4af",
+    "282238 5d475f 915d6d d08167 ffc680 fff1c5",
   ],
-  water: ["091318 12272e 305558 669191 b4c9bd e7f1dc", "0c171c 263a42 465b64 6f858e abbec0 e7f1e7"],
-  cliff: ["0c1116 1b262d 33444a 616c66 a0ad99 f6e5bb", "0b1722 153645 326071 679499 accec9 e7faf2"],
+  water: ["07151b 0b2a34 29535c 609899 bdd8cf e7f6e1", "0c171c 263a42 465b64 6f858e abbec0 e7f1e7"],
+  cliff: ["0c1116 1b262d 33444a 616c66 a0ad99 f6e5bb", "0a1626 11364a 296175 6192a0 afd5d5 ecf9ff"],
   sunlight: [
     "0e1a1b 182f26 405938 81894c b9b96a edf5af",
-    "151c1c 3c412b 8e6633 d79b4d ffd385 fff0be",
+    "141b16 384928 8a642c e19b44 ffd779 fff7c4",
   ],
   glacier: [
     "0d141e 212936 484457 897784 bca995 f7eddb",
@@ -190,7 +190,13 @@ function* inkRows(frame, cfg) {
     sunlight: 0.91,
     glacier: 0.77,
   }[id];
+  // Use the old type screen's spacing, with broken strokes of ink instead
+  // of glyphs. The pattern stays fixed while weather moves above it.
+  const pitch = clamp(W * 0.0057, 4.35, 6.12) * washScale;
+  const columns = Float32Array.from(X, (_, i) => (i + 0.5) / (pitch * 0.602));
   for (let y = 0; y < h; y++) {
+    const line = (y + 0.5) / (pitch * 1.04);
+    const dy = line % 1;
     if (!(y % 12)) yield;
     const row = (y & 3) * 4;
     for (let x = 0; x < w; x++) {
@@ -243,8 +249,24 @@ function* inkRows(frame, cfg) {
         opacity *= mix(phase(Y[y], 259, 420), 1, material);
       }
       const margin = frame.strength(((x + 0.5) * W) / w, ((y + 0.5) * H) / h);
+      const col = columns[x];
+      const seed = Math.imul((col | 0) + 173 * (line | 0), 0x9e3779b1) >>> 24;
+      const dx = col % 1;
+      const stroke =
+        dy > 0.17 &&
+        dy < 0.78 &&
+        seed > 37 &&
+        (Math.abs(dx - 0.5 + (dy - 0.5) * ((seed & 3) - 1.5)) < 0.15 ||
+          (dy > 0.54 && dy < 0.72 && dx > 0.1 && dx < 0.88 && seed & 4));
+      const strength = light ? 1 - t : t;
+      const accent = light ? 0x162e27 : (stock > 0.5 ? highlight : base).glint;
+      const alpha = stroke ? (0.08 + 0.58 * strength) * (id === "water" ? 0.66 : 1) : 0;
       for (let c = 0; c < 3; c++) {
-        const color = mix(inks[at + c], second[at + c], stock);
+        const color = mix(
+          mix(inks[at + c], second[at + c], stock),
+          (accent >> (16 - 8 * c)) & 255,
+          alpha
+        );
         a[k + c] = light ? mix(color, paper[c], 0.05 + 0.24 * value) : color;
       }
       a[k + 3] *= opacity * coverage * margin;

@@ -952,6 +952,34 @@ function press(value, tap = false) {
 function nudge(dir) {
   if (map && roaming()) destination(progress + 0.11 * dir, true);
 }
+function exposeSky(skyCtx, changed) {
+  const next = skyCtx.canvas;
+  let prev = airSpace.lastElementChild;
+  if (!prev || !changed || !motionOK()) {
+    airSpace.replaceChildren(next);
+    return;
+  }
+  // An interrupted turn starts at the light currently on screen. Flatten the
+  // two exposures once so even a long swipe never leaves a third layer behind.
+  if (prev.previousElementSibling) {
+    const { width, height } = prev;
+    const mixed = draw(width, height);
+    mixed.drawImage(prev.previousElementSibling, 0, 0, width, height);
+    mixed.globalAlpha = Number(getComputedStyle(prev).opacity);
+    mixed.drawImage(prev, 0, 0);
+    prev.getAnimations().forEach((a) => a.cancel());
+    prev = mixed.canvas;
+  }
+  airSpace.replaceChildren(prev, next);
+  const fade = next.animate([{ opacity: 0 }, { opacity: 1 }], {
+    duration: 505,
+    easing: "cubic-bezier(.36,.04,.22,1)",
+    fill: "backwards",
+  });
+  const finish = () => prev.remove();
+  fade.finished.then(finish, finish);
+}
+
 function mount(index, pic, travel, callback) {
   const first = !map;
   const changed = index !== pick;
@@ -963,11 +991,15 @@ function mount(index, pic, travel, callback) {
   onCross = callback;
   const cfg = places[pick];
   W = root.clientWidth;
-  const altitude = Math.max(root.clientHeight, Math.min(innerHeight, root.offsetHeight * 3.1));
+  const altitude = document.body.clientHeight;
+  root.style.setProperty("--altitude", altitude + "px");
+  document.body.style.setProperty("--scene-green", skyPalette[cfg.id].green);
+  document.body.style.setProperty("--scene-key", skyPalette[cfg.id].key);
   const crop = framingFor(index, W, altitude);
   H = crop.H;
   vista.style.height = H + "px";
-  fxHeight = Math.round(Math.min(altitude, H + 200));
+  u = avatar.offsetWidth / 120;
+  fxHeight = Math.round(Math.min(altitude, H + u * 194 + 47));
   ctxTop = fxHeight - H;
   const dpr = Math.min(2, devicePixelRatio || 1, Math.sqrt(1650000 / (W * fxHeight)));
   for (const c of [bg, fg]) {
@@ -977,7 +1009,6 @@ function mount(index, pic, travel, callback) {
     c.setTransform(dpr, 0, 0, dpr, 0, dpr * ctxTop);
     c.lineCap = c.lineJoin = "round";
   }
-  u = avatar.offsetWidth / 120;
   const frame = composition(cfg, pic, W, altitude, crop);
   const ink = finishPrint(inkRows(frame, cfg));
   const [tx, ty] = cfg.subject;
@@ -992,19 +1023,12 @@ function mount(index, pic, travel, callback) {
   const sky = finishPrint(skyImpression(cfg, map, altitude, skyPalette[cfg.id], nightInk()));
   const skyCtx = draw(sky.width, sky.height);
   skyCtx.putImageData(sky, 0, 0);
-  const last = airSpace.lastElementChild;
-  airSpace.replaceChildren(skyCtx.canvas);
-  if (last && motionOK()) {
-    airSpace.prepend(last);
-    const fade = skyCtx.canvas.animate([{ opacity: 0 }, { opacity: 1 }], {
-      duration: 505,
-      easing: "cubic-bezier(.36,.04,.22,1)",
-    });
-    fade.onfinish = () => last.remove();
-  }
+  exposeSky(skyCtx, changed);
   ridgeFill.replaceChildren(map.print);
   vapor.style.left = map.toX(1630) - 102 + "px";
   vapor.style.top = map.toY(456) - 101 + "px";
+  // Keep the chimney anchored while shortening the plume under low controls.
+  vapor.style.scale = clamp((map.toY(456) - H + crop.available - 6) / 101, 0.35, 1);
   vapor.hidden = index !== 0;
   lastVapor = -50;
   if (first) {

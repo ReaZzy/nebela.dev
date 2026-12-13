@@ -10,8 +10,8 @@ const skyPalette = {
     top: 0,
     horizon: 509,
     range: [146, 190],
-    graphite: ["101818", "1b2b28", "42534b"],
-    paper: ["f5f6ef", "e7eee6", "bccfc2"],
+    graphite: ["0e1818", "192e2a", "5a7461"],
+    paper: ["f8f7ef", "e5eee2", "aec7b6"],
     key: "#c7e4bf",
     green: "#99e9a1",
     wind: -0.36,
@@ -20,8 +20,8 @@ const skyPalette = {
     top: 0,
     horizon: 491,
     range: [72, 210],
-    graphite: ["0f1621", "17293d", "456789"],
-    paper: ["f6f7f3", "e2edf2", "a0bfd0"],
+    graphite: ["0e1621", "162c44", "5488af"],
+    paper: ["f7f7f1", "deebf3", "83aecb"],
     key: "#cde7fe",
     green: "#93e5c4",
     wind: 0.47,
@@ -30,8 +30,8 @@ const skyPalette = {
     top: 0,
     horizon: 367,
     range: [159, 225],
-    graphite: ["191917", "272823", "695b4a"],
-    paper: ["fbf7f1", "eee8dc", "d7bda2"],
+    graphite: ["141a18", "26302a", "97765c"],
+    paper: ["fcf7f0", "eee9db", "c0a184"],
     key: "#f6dec0",
     green: "#c0e79a",
     wind: -0.54,
@@ -40,8 +40,8 @@ const skyPalette = {
     top: 0,
     horizon: 505,
     range: [134, 247],
-    graphite: ["171621", "2a2333", "9e5447"],
-    paper: ["faf1eb", "f4e3df", "fbb486"],
+    graphite: ["171426", "302238", "d4664a"],
+    paper: ["fff4e9", "eedfe4", "ff9662"],
     key: "#ffc99f",
     green: "#cce897",
     wind: 0.22,
@@ -50,8 +50,8 @@ const skyPalette = {
     top: 0,
     horizon: 456,
     range: [137, 211],
-    graphite: ["101819", "172a2c", "375e64"],
-    paper: ["f1f7f5", "e1eeec", "accfc9"],
+    graphite: ["0c1819", "12282d", "4d8385"],
+    paper: ["f2f7f1", "dcede9", "92c1bb"],
     key: "#c3eee8",
     green: "#8ee4cf",
     wind: 0.54,
@@ -60,8 +60,8 @@ const skyPalette = {
     top: 0,
     horizon: 790,
     range: [124, 192],
-    graphite: ["10161c", "202b34", "4d6770"],
-    paper: ["f5f7f5", "e6ebeb", "b5c7ce"],
+    graphite: ["11171d", "1d2b37", "507380"],
+    paper: ["f6f7f4", "e0ebee", "91aebb"],
     key: "#c9e6ef",
     green: "#94dfc0",
     wind: -0.88,
@@ -70,8 +70,8 @@ const skyPalette = {
     top: 233,
     horizon: 602,
     range: [103, 243],
-    graphite: ["171912", "262917", "917039"],
-    paper: ["fbf8eb", "f3edcf", "eac082"],
+    graphite: ["13180f", "252916", "b97f34"],
+    paper: ["fff9ec", "f3eccc", "ecad61"],
     key: "#ffdf92",
     green: "#bde98b",
     wind: -0.3,
@@ -80,13 +80,14 @@ const skyPalette = {
     top: 0,
     horizon: 534,
     range: [56, 162],
-    graphite: ["111723", "172837", "3d6485"],
-    paper: ["f6f9fc", "e5eef7", "aac8e1"],
+    graphite: ["0b1421", "10283c", "5488a9"],
+    paper: ["f7f9fa", "e1eff8", "8cbfda"],
     key: "#c2eaff",
     green: "#9aebd8",
     wind: 0.83,
   },
 };
+
 const rgbSwatch = (hex) => [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
 // End the sky softly before any foreground subject, house wire or power line.
@@ -106,19 +107,23 @@ const openAir = {
 // A single underprint. Use the sky above the chosen shoreline and print it
 // progressively more faintly toward the title. All grain is fixed on the sheet.
 function* skyImpression(cfg, m, altitude, stock, dark) {
-  const scale = Math.min(0.63, 524 / m.W, 432 / altitude);
+  const modest = navigator.hardwareConcurrency <= 4;
+  const scale = modest
+    ? Math.min(0.47, 332 / m.W, 247 / altitude)
+    : Math.min(0.63, 524 / m.W, 432 / altitude);
   const w = Math.ceil(m.W * scale),
     h = Math.ceil(altitude * scale);
   const { pic } = m;
   const { top, horizon, range } = stock;
   const [ink, mid, glow] = (dark ? stock.graphite : stock.paper).map(rgbSwatch);
   const negative = draw(500, 333);
-  negative.imageSmoothingQuality = "high";
+  negative.imageSmoothingQuality = modest ? "medium" : "high";
   negative.drawImage(pic, 0, 0, 500, 333);
   const sky = negative.getImageData(0, 0, 500, 333).data;
   const [lo, hi] = range;
   const landTop = altitude - m.H;
   const shore = landTop + m.toY(horizon);
+  const lowLight = cfg.id === "water" || cfg.id === "cottage" || cfg.id === "cliff";
   const output = new ImageData(w, h);
   const data = output.data;
   const cols = Array.from({ length: w }, (_, i) => {
@@ -139,7 +144,7 @@ function* skyImpression(cfg, m, altitude, stock, dark) {
   const hot = cfg.id === "sunlight",
     dusk = cfg.id === "evening";
   for (let j = 0; j < h; j++) {
-    if (!(j % 16)) yield;
+    if (!(j % 6)) yield;
     const v = (j + 0.5) / h;
     const py = m.fromY(v * altitude - landTop);
     const at = clamp(py * (333 / 1333) - 0.5, 0, 331.99),
@@ -147,8 +152,12 @@ function* skyImpression(cfg, m, altitude, stock, dark) {
     const begin = phase(py, top, top + (hot ? 254 : Math.min(175, (horizon - top) * 0.68)));
     const body = phase(v, 0.19, 0.88);
     const fromPrint = shore / altitude - v;
-    const near = phase(v, 0.4, 0.806);
-    const exposure = 1 - tight * 0.28 * (1 - phase(v, 0.73, 0.855));
+    const near = phase(v, 0.43, 0.83);
+    // On a short screen the links can be much nearer the horizon.
+    // Open the exposure below the last line of type, not at a fixed vh.
+    const falloff = clamp((altitude - m.caption) * 0.44, 62, 162);
+    const clear = phase(v * altitude - m.caption, -0.2 * falloff, falloff);
+    const exposure = (1 - tight * 0.18 * (1 - clear)) * (0.36 + 0.64 * clear);
     for (let i = 0; i < w; i++) {
       const { source, upper, tex, margin, extent } = cols[i];
       const k = (j * w + i) * 4;
@@ -162,8 +171,8 @@ function* skyImpression(cfg, m, altitude, stock, dark) {
       const blend = extent * begin * phase(upper - py, 0, 114);
       const lamp = mix(0.5, clamp((l - lo) / (hi - lo)), blend);
       let detail = lamp - 0.5;
-      let air = phase(v, 0.35, 0.85) * (0.52 + 0.3 * margin) + 0.12 * margin;
-      let base = 0.17 + body * 0.73 + margin * 0.08;
+      let air = phase(v, 0.37, 0.82) * (0.63 + 0.27 * margin) + 0.12 * margin;
+      let base = 0.12 + body * 0.78 + margin * 0.085;
       let fog = phase(fromPrint, 0.38, 0.01) * 0.35 + margin * near * 0.12;
       if (dusk) {
         const fire = mix(0.71, phase(r - b, 6, 96), blend);
@@ -180,22 +189,38 @@ function* skyImpression(cfg, m, altitude, stock, dark) {
         air *= 0.68;
       } else if (cfg.id === "saxer") {
         base += 0.04;
-        fog += 0.19 * phase(v, 0.52, 0.79);
+        fog += 0.23 * phase(v, 0.51, 0.79);
         detail += 0.17 * phase(l, 150, 230) * blend;
       } else if (cfg.id === "cliff") {
-        fog += phase(source, 1350, 94) * near * 0.21;
+        fog += phase(source, 1390, 135) * near * 0.28;
       } else if (cfg.id === "steam") {
-        fog += phase(source, 1340, 220) * near * 0.18;
+        fog += phase(source, 1340, 220) * near * 0.27;
         detail *= 0.68;
       } else if (cfg.id === "glacier") {
-        air *= 1.24;
-        fog *= 0.8;
+        air *= 1.28;
+        fog *= 0.87;
+        fog += 0.14 * near * beat(source, 515, 800, 1230, 1670);
+      } else if (cfg.id === "cottage") {
+        fog += 0.16 * near * phase(source, 1620, 101);
+      } else if (cfg.id === "water") {
+        fog += 0.14 * near * beat(source, -120, 310, 1050, 1820);
       }
-      const lit = clamp((fog + detail * air) * exposure, 0, 1.19);
+      // Reserve the deepest shade for the text. Let the horizon borrow
+      // colour from the photographed sky, especially at dusk.
+      const bloom = phase(v, 0.57, 0.855);
+      const lit = clamp((fog + detail * air) * exposure * (0.66 + 0.48 * bloom), 0, 1.14);
+      const tint = blend * (dark ? 0.29 : 0.22) * near * exposure;
+      const silver = lowLight ? 10 * phase(fromPrint, 0.24, 0.02) * blend * lamp * exposure : 0;
       const cloud = detail * air * exposure * (dark ? 24 : 30);
       const dither = grain[(i & 3) + 4 * (j & 3)] * 1.6;
       for (let c = 0; c < 3; c++) {
-        data[k + c] = mix(mix(ink[c], mid[c], base), glow[c], lit) + cloud + dither;
+        const channel = c === 0 ? r : c === 1 ? gr : b;
+        data[k + c] =
+          mix(mix(ink[c], mid[c], base), glow[c], lit) +
+          (channel - l) * tint +
+          silver +
+          cloud +
+          dither;
       }
       data[k + 3] = 255;
     }

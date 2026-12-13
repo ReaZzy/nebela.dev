@@ -1,5 +1,5 @@
 import { places } from "../../content/terrain";
-import { clamp, phase, mix } from "./math.js";
+import { clamp, phase, mix, interp } from "./math.js";
 import { root, u } from "./engine.js";
 // The routes and weather are drawn in 2000 × 1333 reference coordinates.
 // Return to native pixels exactly once, including for the 1616 × 1080 glacier.
@@ -50,13 +50,14 @@ function framingFor(index, W, altitude) {
   // at the top is preferable to a stretched print or vertical side seams.
   const x = (2000 - span) * pivot;
   const scale = W / span;
-  // Mobile controls share the transparent top of the scene. Keep a full stride below them.
+  // Reserve the original N5 caption height even when the headline is short.
+  const field = document.querySelector(".field");
+  const measure = Math.min(altitude * 0.67, altitude * 0.4 + 174);
   const available = Math.max(
     90,
     Math.min(
-      root.clientHeight,
-      root.getBoundingClientRect().bottom -
-        document.querySelector(".field").getBoundingClientRect().bottom
+      root.getBoundingClientRect().bottom - field.getBoundingClientRect().bottom,
+      field.querySelector(".rail") ? altitude - measure : altitude
     )
   );
   const clearance = clamp(altitude * 0.091, 52, 100);
@@ -80,16 +81,25 @@ function composition(cfg, pic, W, altitude, crop) {
   const frame = project(pic, W, H, x, span, bottom);
   const { toY, fromX, left, right } = frame;
   const ice = cfg.id === "glacier";
-  const room = [[0, W, H - available + 109 * u]];
-  const ceiling = H - available;
-  const quiet = Math.min(W * 0.42, 510);
-  const bleed = clamp(Math.min(available * 0.395, altitude * 0.163), 63, 201);
-  // A generous penumbra follows the column instead of drawing a rectangle
-  // round it. Natural relief is visible on the sides of large displays.
-  const width = clamp(W * 0.21, 111, 510);
-  const sides = Float32Array.from({ length: W + 1 }, (_, i) =>
-    quiet ? phase(Math.abs(i - W * 0.5), quiet - 13, quiet + width) : 1
-  );
+  const field = document.querySelector(".field").getBoundingClientRect();
+  const room = [[field.left - 32 * u, field.right + 32 * u, H - available + 109 * u]];
+  // A continuous bank of mist follows the relief and dissolves towards
+  // the type. The upper ridgeline remains visible through it. Never cut
+  // holes around individual controls or resize one axis of the photograph.
+  const textFloor = H - available;
+  const feather = clamp(available * 0.65, 94, 274);
+  const reach = clamp(W * 0.19, 96, 329);
+  const edge = new Float32Array(W + 1);
+  const fog = new Float32Array(W + 1);
+  for (let i = 0; i <= W; i++) {
+    const side = phase(Math.max(field.left - i, i - field.right), -reach * 0.05, reach);
+    const sourceX = fromX(i);
+    const slope =
+      (interp(cfg.ridge, sourceX - 147) + interp(cfg.ridge, sourceX + 147)) * 0.5 - cfg.frame[2];
+    const lift = clamp(slope * 0.00062, -0.13, 0.14);
+    fog[i] = textFloor + feather * (-0.195 + lift - 0.42 * side);
+    edge[i] = 0.027 + 0.49 * side;
+  }
   // The left column of ice extends beyond the source. Scatter its light
   // back into the paper along the diagonal of the wall, never a flat cap.
   const iceFog = ice
@@ -101,25 +111,15 @@ function composition(cfg, pic, W, altitude, crop) {
   const crestY = altitude - H + toY(crop.top);
   const overhead = phase(crestY, 42, -38);
   const bank = Math.min(202, altitude * 0.27);
-  const rootHeight = root.clientHeight;
   const strength = (px, py) => {
     if (px < left || px > right || py < top) return 0;
-    const i = px | 0,
-      side = sides[i];
+    const i = px | 0;
     let a = overhead ? mix(1, phase(altitude - H + py, 0, bank), overhead) : 1;
     if (ice && fromX(px) < 573 && py < iceFog[i]) a *= phase(py, top, iceFog[i]);
-    if (py < ceiling + bleed) {
-      const softness = phase(
-        py,
-        ceiling - bleed * (0.23 + side),
-        ceiling + bleed * (1 - 0.46 * side)
-      );
-      const valley = 0.022 + 0.978 * side;
-      a *= mix(valley, 1, softness);
-    }
-    return a * phase(py, H - rootHeight, H - rootHeight + Math.min(70, available * 0.26));
+    if (py < fog[i] + feather) a *= mix(edge[i], 1, phase(py, fog[i], fog[i] + feather));
+    return a;
   };
-  return { ...frame, room, strength, altitude };
+  return { ...frame, room, strength, altitude, caption: altitude - available };
 }
 
 export { framingFor, composition };

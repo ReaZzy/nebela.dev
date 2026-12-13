@@ -18,6 +18,7 @@
   grid-template-columns: clamp(76px, 7vw, 100px) minmax(0, 1fr);
   column-gap: clamp(36px, 4vw, 70px);
   max-width: 66rem;
+  margin-bottom: clamp(120px, 24svh, 285px);
 }
 .cover .mast {
   grid-column: 2;
@@ -40,9 +41,11 @@
 }
 .read h1,
 .lost h1 {
-  font: 400 clamp(3.125rem, 5.48vw, 5.1rem)/1.045 var(--pixel);
+  font: 400 clamp(3.125rem, 5.95vw, 5.45rem)/1.045 var(--pixel);
   letter-spacing: -0.052em;
-  font-variation-settings: "ELSH" 36;
+  font-variation-settings: "ELSH" 40;
+  -webkit-text-stroke: 0.004em;
+  text-wrap: balance;
   margin: 0.21em 0 0.28em;
   max-width: 20em;
 }
@@ -163,10 +166,6 @@
   .cover .read .action {
     margin-right: 1em;
     max-width: 45%;
-  }
-
-  .cover .field {
-    margin-bottom: clamp(-86px, -5vw, -38px);
   }
 
   .cover .read:focus-visible {
@@ -292,9 +291,7 @@
   .frame:focus-visible {
     outline-offset: -2px;
   }
-  .cover .land {
-    min-height: min(83vw, 25rem);
-  }
+
   .archive main {
     display: block;
     padding: clamp(2.4rem, 6.7svh, 4.2rem) 0 1.8rem;
@@ -333,9 +330,7 @@
   .posts p {
     font-size: 1.07rem;
   }
-  .cover .field {
-    margin-bottom: max(-24vw, -6.8rem);
-  }
+
   .place .arrows {
     gap: 0 0.25rem;
   }
@@ -373,5 +368,107 @@
 @media (max-width: 48rem) and (min-height: 48rem) {
   .prints {
     margin-top: clamp(2.5rem, 6.3svh, 4rem);
+  }
+}
+
+[data-theme="dark"] :is(.cover, .archive, .profile, .lost) {
+  --local-light: color-mix(in srgb, var(--scene-key, #c7e4bf) 82%, #f7f5ec);
+  --ink: color-mix(in srgb, #faf7ef 88%, var(--local-light));
+  --dim: color-mix(in srgb, #dce6e1 78%, var(--local-light));
+  --fir: color-mix(in srgb, var(--scene-green, #99e9a1) 83%, #f6fbed);
+  color: var(--ink);
+}
+
+/* The N5 film roll sits beside the headline when all eight targets fit. */
+@media (min-width: 23rem) and (max-width: 48rem) and (min-height: 46rem) {
+  .cover .field {
+    display: grid;
+    grid-template-columns: clamp(56px, 15vw, 78px) minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+    gap: 0 clamp(16px, 4vw, 32px);
+  }
+  .cover .mast {
+    grid-column: 1 / -1;
+    margin-bottom: clamp(24px, 4svh, 42px);
+  }
+  .cover main,
+  .prints {
+    display: contents;
+  }
+  .rail {
+    grid-area: 2 / 1 / 4 / 2;
+    display: grid;
+    grid-template-columns: 100%;
+    align-self: stretch;
+    margin: 0;
+    width: 100%;
+    overflow: visible;
+  }
+  .frame {
+    padding: 0;
+    gap: 5px;
+    justify-content: space-between;
+    font-size: 0.69rem;
+  }
+  .frame span {
+    display: inline;
+  }
+  .frame img {
+    width: 69%;
+    aspect-ratio: 1.55;
+    scale: 0.8;
+  }
+  .lead {
+    margin: 0;
+    padding-top: 10px;
+  }
+  .lead .meta {
+    font-size: 0.78rem;
+  }
+  .lead .kicker {
+    margin-right: 0.84rem;
+    font-size: 0.8rem;
+  }
+  .read h1 {
+    font-size: clamp(2.1rem, 9.5vw, 3.5rem);
+    line-height: 1.025;
+    text-wrap: pretty;
+  }
+  .read p {
+    font-size: 1rem;
+    line-height: 1.43;
+  }
+  .read .action {
+    margin-top: clamp(1.25rem, 4svh, 2.5rem);
+  }
+  .place {
+    align-self: end;
+    gap: 0;
+  }
+  .place a {
+    font-size: 0.94rem;
+  }
+  .place .arrows {
+    gap: 0;
+  }
+}
+
+@media (max-width: 48rem) and (max-height: 45.99rem) {
+  .cover .lead {
+    margin-block: 0.9rem;
+  }
+  .cover .prints {
+    margin-top: 1rem;
+  }
+  .cover .rail {
+    display: flex;
+    column-gap: 0;
+  }
+  .cover .read h1 {
+    font-size: clamp(1.9rem, min(9.9vw, 6svh), 3rem);
+  }
+  .cover .read p {
+    font-size: 1rem;
+    line-height: 1.4;
   }
 }
