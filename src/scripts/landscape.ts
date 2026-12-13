@@ -79,15 +79,26 @@ function loadMotion() {
   sync();
 }
 const imageCache = new Map<string, Promise<HTMLImageElement>>();
-function load(src: string) {
+const preloadBag = (
+  window as Window & { __landPreload?: Record<string, Promise<HTMLImageElement>> }
+).__landPreload;
+function load(src: string, priority: "high" | "auto" = "high") {
   let pending = imageCache.get(src);
   if (!pending) {
-    pending = (async () => {
-      const image = new Image();
-      image.src = src;
-      await image.decode();
-      return image;
-    })();
+    const preloaded = preloadBag?.[src];
+    if (preloaded) {
+      delete preloadBag[src];
+      pending = preloaded;
+    } else {
+      pending = (async () => {
+        const image = new Image();
+        image.fetchPriority = priority;
+        image.decoding = "async";
+        image.src = src;
+        await image.decode();
+        return image;
+      })();
+    }
     pending.catch(() => imageCache.delete(src));
     imageCache.set(src, pending);
   }
@@ -106,8 +117,8 @@ function savedScene(): Scene {
 }
 function prefetchScene(id: string) {
   const place = places.find((p) => p.id === id)?.id ?? places[0].id;
-  void load("/photos/" + place + ".jpg").catch(() => {});
-  void load("/scenes/" + place + ".png").catch(() => {});
+  void load("/photos/" + place + ".jpg", "auto").catch(() => {});
+  void load("/scenes/" + place + ".png", "auto").catch(() => {});
 }
 function describe(name: string) {
   for (const button of interests) {
@@ -389,12 +400,5 @@ document.addEventListener("astro:after-swap", () => {
 
 bindPageControls();
 loadMotion();
-// Warm cottage assets on idle so navigating from Home to About or Writing
-// never waits on network decode before starting the ink morph.
-if (document.querySelector(".rail")) {
-  const warm = () => prefetchScene(savedScene());
-  if ("requestIdleCallback" in window) requestIdleCallback(warm);
-  else setTimeout(warm, 400);
-}
 // The cover chooses its initial scene from history in cover.ts.
 if (!document.querySelector(".rail")) setScene(savedScene(), { role: desk ? "code" : "walk" });

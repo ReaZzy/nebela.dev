@@ -936,8 +936,12 @@ function advance(delta) {
   drawFrame(delta);
   if (opening) {
     const t = time - began;
-    if (t > 0.48) stopOpening();
-    else opening.refresh(t);
+    if (t >= 0.2) {
+      opening.refresh(0.2);
+      stopOpening();
+    } else {
+      opening.refresh(t);
+    }
   }
 }
 function cycle() {
@@ -1055,22 +1059,23 @@ async function mount(index, pic, travel, callback, current, options = {}) {
     Math.round(scale * 100),
     nightInk(),
   ].join("|");
+  const first = !map;
   let cached = cachedLand.get(cacheKey);
   if (!cached) {
-    const budget = document.documentElement.hasAttribute("data-land-morph") ? 4 : map ? 7 : 10;
-    const ink = await finishPrint(inkRows(frame, cfg), current, budget);
+    const budget = document.documentElement.hasAttribute("data-land-morph") ? 4 : first ? 14 : 7;
+    const ink = await finishPrint(inkRows(frame, cfg), current, budget, first);
     if (!ink || !current()) return;
     const sky = await finishPrint(
       skyImpression(cfg, frame, altitude, skyPalette[cfg.id], nightInk()),
       current,
-      budget
+      budget,
+      first
     );
     if (!sky || !current()) return;
     cached = { ink, sky };
     shelve(cacheKey, cached);
   }
   const { ink, sky } = cached;
-  const first = !map;
   const targetKind = first
     ? root.dataset.art === "desk" || role === "code"
       ? "code"

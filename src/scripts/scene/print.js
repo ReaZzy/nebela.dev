@@ -1,72 +1,9 @@
 import { mix, smooth, phase, interp, draw, clamp, beat } from "./math.js";
 import { nightInk } from "./engine.js";
+import { palette, plateWeight } from "./palette.js";
 // One stationary halftone screen, also used to develop the stack and the opening.
 const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 const grain = Float32Array.from(bayer, (n) => (n - 7.5) / 15);
-
-// Each negative has two inks. The first describes relief, the second is
-// reserved for its subject.
-function inkScale(colors) {
-  const values = colors.split(" ").map((c) => parseInt(c, 16));
-  const table = new Uint8ClampedArray(256 * 3);
-  for (let i = 0; i < 256; i++) {
-    const p = (i / 255) * (values.length - 2),
-      j = Math.floor(p);
-    for (let k = 0; k < 3; k++) {
-      const s = 16 - k * 8;
-      table[3 * i + k] = mix((values[j] >> s) & 255, (values[j + 1] >> s) & 255, p - j);
-    }
-  }
-  return { table, glint: values.at(-1) };
-}
-const palette = {
-  cottage: [
-    "0e1618 1a2b2c 405653 708684 b9ccbf e8ffdf",
-    "0b1c16 173c25 486c34 959654 dcc785 ffeccb",
-  ],
-  saxer: ["091620 1a304a 446387 839ca9 e0d7b9 fff4de", "081a19 15432e 4b7638 8bad40 d3dc76 fff9bd"],
-  steam: ["0a1414 142c25 334837 58724f 9da773 d5dfb2", "181e22 393e40 716e65 b09c8b ead3b7 fff7e9"],
-  evening: [
-    "10141e 222940 4d5372 8188a3 b3bbcd f9dda9",
-    "282238 5d475f 915d6d d08167 ffc680 fff1c5",
-  ],
-  water: ["07151b 0b2a34 29535c 609899 bdd8cf e7f6e1", "0c171c 263a42 465b64 6f858e abbec0 e7f1e7"],
-  cliff: ["0c1116 1b262d 33444a 616c66 a0ad99 f6e5bb", "0a1626 11364a 296175 6192a0 afd5d5 ecf9ff"],
-  sunlight: [
-    "0e1a1b 182f26 405938 81894c b9b96a edf5af",
-    "141b16 384928 8a642c e19b44 ffd779 fff7c4",
-  ],
-  glacier: [
-    "0d141e 212936 484457 897784 bca995 f7eddb",
-    "0d1d2b 123950 336d87 78adc0 c4e0e1 eaffff",
-  ],
-};
-for (const id of Object.keys(palette)) palette[id] = palette[id].map(inkScale);
-
-function plateWeight(id, red, green, blue, l, x, y) {
-  switch (id) {
-    case "cottage":
-      return smooth((green - blue - 4) / 24);
-    case "saxer":
-      return smooth((green - blue - 9) / 29);
-    case "steam":
-      return smooth((l - 27) / 67 + (red - green - 2) * 0.018);
-    case "evening":
-      return smooth((l - 118) / 75) * smooth((red - blue + 24) / 54);
-    case "water":
-      return 1 - phase(y, 508, 565);
-    case "cliff":
-      return (
-        (0.69 + 0.31 * phase(y, 799, 871)) * (1 - phase(x, 1025, 1120)) +
-        phase(x, 1120, 1420) * phase(y, 1050, 1160)
-      );
-    case "sunlight":
-      return smooth((red - green + 4) / 34);
-    case "glacier":
-      return smooth((l - 94) / 63 + (blue - red) * 0.013);
-  }
-  return 0;
-}
 
 // The matte carries the full Select Landscape silhouette, including
 // overhangs and gaps between branches. Only the walker needs a single path.
@@ -111,17 +48,25 @@ function traceTerrain(cfg, frame, pixels, w, h) {
 function exposePaper(plate, photo, region) {
   plate.drawImage(photo, ...region, 0, 0, plate.canvas.width, plate.canvas.height);
 }
+function yieldTask() {
+  if (typeof globalThis.scheduler?.yield === "function") return globalThis.scheduler.yield();
+  return new Promise((resolve) => {
+    const channel = new MessageChannel();
+    channel.port1.onmessage = () => resolve();
+    channel.port2.postMessage(null);
+  });
+}
 // Yield between scanline batches. Never commit a partial plate or finish
 // work superseded by a resize, a theme change or a new selection.
-async function finishPrint(job, current, budget = 7) {
+async function finishPrint(job, current, budget = 7, cooperative = false) {
   let start = performance.now();
   while (current()) {
     const step = job.next();
     if (step.done) return step.value;
     if (performance.now() - start < budget) continue;
-    // Each batch resumes the same generator after the browser paints.
+    // First mount yields cooperatively between tasks instead of waiting for VSync.
     // oxlint-disable-next-line no-await-in-loop
-    await new Promise(requestAnimationFrame);
+    await (cooperative ? yieldTask() : new Promise(requestAnimationFrame));
     start = performance.now();
   }
 }
