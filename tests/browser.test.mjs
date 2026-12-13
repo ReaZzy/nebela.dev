@@ -829,6 +829,35 @@ for (const engine of [chromium, webkit]) {
       }
     );
 
+    await suite.test("Photo credits animate in place and respect motion settings", async (t) => {
+      const page = await visit(browser, t, { reducedMotion: "no-preference" });
+      async function checkCredit(path) {
+        await page.goto(host + path);
+        const button = page.locator(".credit button");
+        await button.scrollIntoViewIfNeeded();
+        const pose = () => button.locator(".nod").getAttribute("transform");
+        if (path !== "/photos/") {
+          assert.equal(await button.getAttribute("aria-label"), "Play photographer animation");
+          assert.equal(await pose(), null);
+          await button.click();
+        }
+        const position = await button.boundingBox();
+        const initial = await pose();
+        await page.waitForFunction(
+          (before) => document.querySelector(".credit .nod").getAttribute("transform") !== before,
+          initial
+        );
+        await button.click();
+        const paused = await pose();
+        await page.evaluate(() => new Promise((done) => setTimeout(done, 120)));
+        assert.equal(await pose(), paused);
+        assert.deepEqual(await button.boundingBox(), position);
+      }
+      await checkCredit("/photos/");
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      await checkCredit("/photos/on-the-ridge/");
+    });
+
     await suite.test("All four characters animate and respond to the motion control", async (t) => {
       const page = await visit(browser, t);
       await page.goto(host + "/");
