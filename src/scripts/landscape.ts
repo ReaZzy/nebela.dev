@@ -79,9 +79,8 @@ function loadMotion() {
   sync();
 }
 const imageCache = new Map<string, Promise<HTMLImageElement>>();
-const preloadBag = (
-  window as Window & { __landPreload?: Record<string, Promise<HTMLImageElement>> }
-).__landPreload;
+const preloadBag = (window as Window & { landPreload?: Record<string, Promise<HTMLImageElement>> })
+  .landPreload;
 function load(src: string, priority: "high" | "auto" = "high") {
   let pending = imageCache.get(src);
   if (!pending) {

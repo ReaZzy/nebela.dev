@@ -93,8 +93,8 @@ function paint(previews: Preview[], crop: typeof framingFor) {
   const selected =
     document.querySelector<HTMLElement>(".frame[aria-pressed=true]")?.dataset.place ?? stored;
   const item = previews.find((p) => p.id === selected) ?? previews[0];
-  const win = window as Window & { __landPreload?: Record<string, Promise<HTMLImageElement>> };
-  if (!win.__landPreload) {
+  const win = window as Window & { landPreload?: Record<string, Promise<HTMLImageElement>> };
+  if (!win.landPreload) {
     const preload = (src: string) => {
       const img = new Image();
       img.fetchPriority = "high";
@@ -104,7 +104,7 @@ function paint(previews: Preview[], crop: typeof framingFor) {
       done.catch(() => {});
       return done;
     };
-    win.__landPreload = {
+    win.landPreload = {
       ["/photos/" + item.id + ".jpg"]: preload("/photos/" + item.id + ".jpg"),
       ["/scenes/" + item.id + ".png"]: preload("/scenes/" + item.id + ".png"),
     };

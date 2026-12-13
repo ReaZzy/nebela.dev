@@ -1,4 +1,4 @@
-import { mix, smooth, phase, interp, draw, clamp, beat } from "./math.js";
+import { mix, phase, interp, draw, clamp, beat } from "./math.js";
 import { nightInk } from "./engine.js";
 import { palette, plateWeight } from "./palette.js";
 // One stationary halftone screen, also used to develop the stack and the opening.

@@ -44,6 +44,7 @@ import { composition } from "./frame.js";
 import { framingFor } from "./crop.js";
 import { finishPrint, inkRows } from "./print.js";
 import { boot } from "./boot.js";
+import { readCachedLand, writeCachedLand } from "./cache.js";
 const $ = (selector, parent = document) => parent.querySelector(selector);
 const root = $(".land"),
   vista = $(".plate", root),
@@ -936,8 +937,8 @@ function advance(delta) {
   drawFrame(delta);
   if (opening) {
     const t = time - began;
-    if (t >= 0.2) {
-      opening.refresh(0.2);
+    if (t >= 0.4) {
+      opening.refresh(0.4);
       stopOpening();
     } else {
       opening.refresh(t);
@@ -1062,18 +1063,25 @@ async function mount(index, pic, travel, callback, current, options = {}) {
   const first = !map;
   let cached = cachedLand.get(cacheKey);
   if (!cached) {
-    const budget = document.documentElement.hasAttribute("data-land-morph") ? 4 : first ? 14 : 7;
-    const ink = await finishPrint(inkRows(frame, cfg), current, budget, first);
-    if (!ink || !current()) return;
-    const sky = await finishPrint(
-      skyImpression(cfg, frame, altitude, skyPalette[cfg.id], nightInk()),
-      current,
-      budget,
-      first
-    );
-    if (!sky || !current()) return;
-    cached = { ink, sky };
-    shelve(cacheKey, cached);
+    cached = await readCachedLand(cacheKey);
+    if (!current()) return;
+    if (cached) {
+      shelve(cacheKey, cached);
+    } else {
+      const budget = document.documentElement.hasAttribute("data-land-morph") ? 4 : first ? 14 : 7;
+      const ink = await finishPrint(inkRows(frame, cfg), current, budget, first);
+      if (!ink || !current()) return;
+      const sky = await finishPrint(
+        skyImpression(cfg, frame, altitude, skyPalette[cfg.id], nightInk()),
+        current,
+        budget,
+        first
+      );
+      if (!sky || !current()) return;
+      cached = { ink, sky };
+      shelve(cacheKey, cached);
+      void writeCachedLand(cacheKey, cached);
+    }
   }
   const { ink, sky } = cached;
   const targetKind = first

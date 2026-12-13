@@ -14,6 +14,8 @@
   Cache-Control: public, max-age=604800
 /scenes/*
   Cache-Control: public, max-age=86400
+/photos/*
+  Cache-Control: public, max-age=86400
 /photos/series/*
   Cache-Control: public, max-age=86400
 /writing/*
