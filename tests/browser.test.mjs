@@ -583,12 +583,18 @@ for (const engine of [chromium, webkit]) {
                 sky: Math.round(box(".sky canvas").height),
                 page: document.documentElement.scrollHeight,
                 clearance: box(".actor").top - box(".place").bottom,
-                vertical: [...document.querySelectorAll(".frame")].every((frame, i, frames) => {
+                belowStory: box(".rail").top >= box(".read").bottom,
+                storyWidth: box(".lead").width,
+                fieldWidth: box(".field").width,
+                aligned: [...document.querySelectorAll(".frame")].every((frame, i, frames) => {
                   const rect = frame.getBoundingClientRect();
+                  const previous = frames[i - 1]?.getBoundingClientRect();
                   return (
                     rect.height >= 44 &&
-                    rect.left === box(".frame").left &&
-                    (!i || rect.top >= frames[i - 1].getBoundingClientRect().bottom)
+                    (!previous ||
+                      (innerWidth <= 768
+                        ? rect.top === previous.top && rect.left >= previous.right
+                        : rect.left === previous.left && rect.top >= previous.bottom))
                   );
                 }),
                 orientation: document.querySelector(".rail").getAttribute("aria-orientation"),
@@ -598,8 +604,12 @@ for (const engine of [chromium, webkit]) {
             assert.equal(layout.sky, height, "sky height at " + width);
             assert.equal(layout.page, height, "page height at " + width);
             assert.ok(layout.clearance > 0, "walker below controls at " + width);
-            assert.ok(layout.vertical, "single column of photo targets at " + width);
-            assert.equal(layout.orientation, "vertical");
+            assert.ok(layout.aligned, "photo targets at " + width);
+            assert.equal(layout.orientation, width <= 768 ? "horizontal" : "vertical");
+            if (width <= 768) {
+              assert.ok(layout.belowStory);
+              assert.equal(layout.storyWidth, layout.fieldWidth);
+            }
           })
         );
       }

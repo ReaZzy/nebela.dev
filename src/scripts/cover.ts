@@ -14,7 +14,7 @@ export function initCover(morph = false) {
   const view = document.querySelector<HTMLAnchorElement>("#view")!;
   const label = view.querySelector("span")!;
   const arrows = document.querySelector<HTMLElement>(".arrows")!;
-  const small = matchMedia("(max-width:48rem) and (orientation: landscape)");
+  const small = matchMedia("(max-width:48rem)");
   let selected = -1;
 
   function select(index: number, focus = false, force = false) {

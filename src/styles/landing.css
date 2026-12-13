@@ -297,13 +297,13 @@
     line-height: 1.55;
   }
   .read .action {
-    margin-top: 0.8rem;
+    margin-top: 1.15rem;
   }
   .prints {
     display: flex;
     flex-direction: column;
     gap: 0.32rem;
-    margin-top: clamp(1.8rem, 5svh, 4rem);
+    margin-top: clamp(1.8rem, 8.5svh, 4.5rem);
   }
   .rail {
     display: flex;
@@ -376,14 +376,18 @@
   .place .arrows {
     gap: 0 0.25rem;
   }
+  .place #view {
+    justify-content: flex-start;
+  }
   .place a {
     font-size: 1rem;
   }
 }
 
-@media (max-height: 32rem) {
-  .lead {
-    margin-top: 1.6rem;
+@media (370px <= width < 384px) {
+  .rail {
+    width: calc(100% + 24px);
+    margin-inline: -12px;
   }
 }
 
@@ -395,104 +399,12 @@
   color: var(--ink);
 }
 
-/* Keep the numbered film roll beside the headline on portrait phones. */
-@media (max-width: 48rem) and (orientation: portrait) {
-  .cover .field {
-    display: grid;
-    grid-template-columns: clamp(56px, 15vw, 78px) minmax(0, 1fr);
-    grid-template-rows: auto 1fr auto;
-    gap: 0 clamp(16px, 4vw, 32px);
-  }
-  .cover .mast {
-    grid-column: 1 / -1;
-    margin-bottom: clamp(24px, 4svh, 42px);
-  }
-  .cover main,
-  .prints {
-    display: contents;
-  }
-  .rail {
-    grid-area: 2 / 1 / 4 / 2;
-    display: grid;
-    grid-template-columns: 100%;
-    align-self: stretch;
-    margin: 0;
-    width: 100%;
-    overflow: visible;
-  }
-  .frame {
-    padding: 0;
-    gap: 5px;
-    justify-content: space-between;
-    font-size: 0.69rem;
-  }
-  .frame span {
-    display: inline;
-  }
-  .frame img {
-    width: 69%;
-    aspect-ratio: 1.55;
-    scale: 0.8;
-  }
-  .lead {
-    margin: 0;
-    padding-top: 10px;
-  }
-  .lead .meta {
-    font-size: 0.78rem;
-  }
-  .lead .kicker {
-    margin-right: 0.84rem;
-    font-size: 0.8rem;
-  }
-  .read h1 {
-    font-size: clamp(2.1rem, 9.5vw, 3.5rem);
-    line-height: 1.025;
-    text-wrap: pretty;
-  }
-  .read p {
-    font-size: 1rem;
-    line-height: 1.43;
-  }
-  .read .action {
-    margin-top: clamp(1.25rem, 4svh, 2.5rem);
-  }
-  .place {
-    align-self: end;
-    gap: 0;
-  }
-  .place a {
-    font-size: 0.94rem;
-  }
-  .place .arrows {
-    gap: 0;
-  }
-}
-
-@media (max-width: 22rem) and (orientation: portrait) {
-  .cover .field {
-    grid-template-columns: 52px minmax(0, 1fr);
-    column-gap: 12px;
-  }
-  .lead .meta,
-  .lead .kicker {
-    font-size: 0.75rem;
-  }
-  .lead .kicker {
-    margin-right: 0.6rem;
-  }
-  .lead .meta time + span::before {
-    padding-inline: 0.4em;
-  }
-}
-@media (max-width: 48rem) and (orientation: portrait) and (max-height: 37rem) {
-  .cover .mast {
-    margin-bottom: 1rem;
-  }
-}
-@media (max-width: 48rem) and (orientation: landscape) {
+@media (max-width: 48rem) and (max-height: 46rem) {
   .cover .lead {
     margin-block: 0.9rem;
+  }
+  .cover .read .action {
+    margin-top: 0.8rem;
   }
   .cover .prints {
     margin-top: 1rem;
