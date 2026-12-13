@@ -36,12 +36,42 @@ const preview = image || `/og/${path.slice(1, -1) || "home"}.png`;
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <!-- Opt in before external stylesheets load so the browser can start the page transition. -->
     <style is:inline>
+      html[data-theme="dark"] {
+        color-scheme: dark;
+        background: #131817;
+      }
+      html[data-theme="light"] {
+        color-scheme: light;
+        background: #fafaf4;
+      }
       @media screen and (prefers-reduced-motion: no-preference) {
         @view-transition {
           navigation: auto;
         }
       }
     </style>
+    <script is:inline>
+      // Match the saved theme before first paint, even if the storage API is blocked.
+      (() => {
+        const root = document.documentElement;
+        root.dataset.js = "";
+        if (performance.getEntriesByType("navigation")[0]?.type === "reload")
+          root.dataset.reload = "";
+        window.addEventListener("pagereveal", (event) => {
+          root.toggleAttribute("data-navigation", Boolean(event.viewTransition));
+        });
+        let theme;
+        try {
+          theme = localStorage.getItem("theme");
+        } catch {}
+        document.documentElement.dataset.theme =
+          theme === "light" || theme === "dark"
+            ? theme
+            : matchMedia("(prefers-color-scheme: dark)").matches
+              ? "dark"
+              : "light";
+      })();
+    </script>
     <script is:inline src="/fonts/type.js"></script>
     <title>{title}</title>
     <meta name="description" content={description} />
@@ -91,25 +121,6 @@ const preview = image || `/og/${path.slice(1, -1) || "home"}.png`;
         )}
       />
     )}
-    <script is:inline>
-      // Match the saved theme before first paint, even if the storage API is blocked.
-      (() => {
-        const root = document.documentElement;
-        root.dataset.js = "";
-        if (performance.getEntriesByType("navigation")[0]?.type === "reload")
-          root.dataset.reload = "";
-        let theme;
-        try {
-          theme = localStorage.getItem("theme");
-        } catch {}
-        document.documentElement.dataset.theme =
-          theme === "light" || theme === "dark"
-            ? theme
-            : matchMedia("(prefers-color-scheme: dark)").matches
-              ? "dark"
-              : "light";
-      })();
-    </script>
   </head>
   <body class={page}>
     <a href="#main" class="skip">

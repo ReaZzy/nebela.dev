@@ -1037,6 +1037,7 @@ async function mount(index, pic, travel, callback, current) {
 
   const skyCtx = draw(sky.width, sky.height);
   skyCtx.putImageData(sky, 0, 0);
+  root.dataset.exposure = document.documentElement.dataset.theme;
   exposeSky(skyCtx, changed);
   ridgeFill.replaceChildren(map.print);
   vapor.style.left = map.toX(1630) - 102 + "px";
@@ -1066,7 +1067,7 @@ async function mount(index, pic, travel, callback, current) {
   }
   if (changed) rebuildRidge(before, travel ? "walk" : "place", dir);
   root.dataset.ready = "true";
-  if (first && motionOK() && !document.documentElement.hasAttribute("data-reload")) {
+  if (first && motionOK() && !document.documentElement.hasAttribute("data-navigation")) {
     opening = boot();
     began = time;
     root.dataset.boot = "step";

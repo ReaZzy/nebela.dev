@@ -2,7 +2,7 @@
 import Icon from "./Icon.astro";
 ---
 
-<button type="button" class="tone" hidden aria-label="Switch theme">
+<button type="button" class="tone" aria-label="Switch theme">
   <Icon name="moon" />
   <Icon name="sun" />
 </button>
@@ -16,7 +16,6 @@ import Icon from "./Icon.astro";
     root.dataset.theme = dark ? "dark" : "light";
     toggle.title = dark ? "Switch to light theme" : "Switch to dark theme";
     toggle.setAttribute("aria-label", toggle.title);
-    toggle.hidden = false;
   }
   function loadTheme() {
     try {
@@ -27,8 +26,20 @@ import Icon from "./Icon.astro";
     refreshTheme();
   }
   toggle.addEventListener("click", () => {
+    if (root.hasAttribute("data-switching")) return;
     chosen = root.dataset.theme === "dark" ? "light" : "dark";
-    refreshTheme();
+    root.dataset.switching = "";
+    const finish = () => delete root.dataset.switching;
+    if (document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const box = toggle.getBoundingClientRect();
+      root.style.setProperty("--switch-x", box.left + box.width / 2 + "px");
+      root.style.setProperty("--switch-y", box.top + box.height / 2 + "px");
+      const change = document.startViewTransition(refreshTheme);
+      change.finished.then(finish, finish);
+    } else {
+      refreshTheme();
+      requestAnimationFrame(() => requestAnimationFrame(finish));
+    }
     try {
       localStorage.setItem("theme", chosen);
     } catch {

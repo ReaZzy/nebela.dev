@@ -79,7 +79,7 @@
 }
 .album p {
   margin-top: 0.26em;
-  color: var(--dim);
+  color: var(--ink);
   font-size: 1rem;
   line-height: 1.48;
 }
@@ -378,7 +378,8 @@
   background: #080c0bf2;
 }
 #lightbox button {
-  color: white;
+  color: #fff;
+  background: #080c0b;
   display: flex;
   align-items: center;
   gap: 0.45rem;

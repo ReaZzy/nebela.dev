@@ -2,7 +2,7 @@ import { attachZoom } from "./zoom";
 const lightbox = document.querySelector<HTMLDialogElement>("#lightbox")!;
 if (typeof lightbox.showModal === "function") attachZoom(lightbox, ".album .enlarge");
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-let pending: HTMLElement | undefined;
+let pending: HTMLImageElement | undefined;
 let fading = false;
 
 function crossfade(from: number, to: number) {
@@ -14,6 +14,7 @@ function crossfade(from: number, to: number) {
     const box = album.getBoundingClientRect();
     pending = old.cloneNode() as HTMLImageElement;
     pending.setAttribute("aria-hidden", "true");
+    pending.loading = "eager";
     Object.assign(pending.style, {
       position: "absolute",
       pointerEvents: "none",
@@ -31,7 +32,11 @@ function crossfade(from: number, to: number) {
     image.style.opacity = "";
     if (current !== to || pending !== ghost) return;
     pending = undefined;
-    const fade = ghost.animate([{ opacity: 1 }, { opacity: 0 }], 135);
+    const fade = ghost.animate([{ opacity: 1 }, { opacity: 0 }], {
+      duration: 210,
+      easing: "ease-in-out",
+      fill: "forwards",
+    });
     fading = true;
     fade.onfinish = () => {
       ghost.remove();
@@ -39,10 +44,10 @@ function crossfade(from: number, to: number) {
     };
     image.animate(
       [
-        { opacity: 0.5, translate: direction * 10 + "px 0" },
+        { opacity: 1, translate: direction * 12 + "px 0" },
         { opacity: 1, translate: "0 0" },
       ],
-      { duration: 160, easing: "cubic-bezier(.15,.83,.3,1)" }
+      { duration: 235, easing: "cubic-bezier(.15,.83,.3,1)" }
     );
   };
   image.decode().then(reveal, reveal);

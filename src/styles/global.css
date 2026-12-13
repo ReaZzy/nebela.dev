@@ -29,8 +29,7 @@
   --mono: Mono, "Mono fallback", ui-monospace, monospace;
   --pixel: "Geist Pixel", "Geist Pixel fallback", var(--mono);
   --sans: Geist, "Geist fallback", Arial, sans-serif;
-  --frame: min(100% - 2 * clamp(20px, 5.5vw, 80px), 69rem);
-  --narrow: min(100% - 2 * clamp(20px, 5.5vw, 80px), 56rem);
+  --frame: min(100vw - 2 * clamp(20px, 5.5vw, 80px), 66rem);
   font-family: var(--sans);
   background: var(--paper);
   color: var(--ink);
@@ -201,9 +200,8 @@ form button {
   min-height: 44px;
   min-width: 44px;
 }
-[data-js] .tone[hidden] {
-  display: inline-flex !important;
-  visibility: hidden;
+:root:not([data-js]) .tone {
+  display: none;
 }
 .tone {
   margin-inline-end: -10px;
@@ -228,8 +226,9 @@ form button {
   color: var(--fir);
 }
 .field {
+  /* Anchor to the viewport even when a long page adds a classic scrollbar. */
   width: var(--frame);
-  margin: auto;
+  margin-left: calc((100vw - var(--frame)) / 2);
 }
 .kicker,
 .meta {
@@ -330,10 +329,10 @@ details[open] > summary .chev {
   width: 0.9em;
   height: 0.9em;
 }
-.profile .field,
-.cv .field,
-.photos .field {
-  width: var(--narrow);
+/* Let the article or gallery narrow independently of the masthead. */
+:is(.profile, .cv, .photos) main {
+  max-width: 56rem;
+  margin-inline: auto;
 }
 .profile main,
 .cv main,
@@ -346,8 +345,7 @@ details[open] > summary .chev {
 }
 @media (max-width: 48rem) {
   :root {
-    --frame: min(calc(100% - 2.5rem), 36rem);
-    --narrow: var(--frame);
+    --frame: min(calc(100vw - 2.5rem), 36rem);
   }
   .mast {
     padding-top: max(1rem, env(safe-area-inset-top));
@@ -385,7 +383,7 @@ details[open] > summary .chev {
 }
 @media (max-width: 23rem) {
   :root {
-    --frame: calc(100% - 2rem);
+    --frame: calc(100vw - 2rem);
   }
   .mast nav {
     gap: 0 0.56rem;

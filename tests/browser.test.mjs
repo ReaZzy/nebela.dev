@@ -43,6 +43,55 @@ for (const engine of [chromium, webkit]) {
     const browser = await engine.launch();
     suite.after(() => browser.close());
 
+    await suite.test(
+      "Masthead stays anchored across layouts and light ink survives theme changes",
+      async (t) => {
+        await Promise.all(
+          [390, 1440].map(async (width) => {
+            const page = await visit(browser, t, { width, reducedMotion: "no-preference" });
+            await page.goto(host + "/");
+            const positions = () =>
+              page.locator(".brand, .mast nav a, .tone").evaluateAll((els) =>
+                els.map((el) => {
+                  const rect = el.getBoundingClientRect();
+                  return [rect.x, rect.y, rect.width, rect.height];
+                })
+              );
+            const home = await positions();
+            assert.equal(home[0][1], home[1][1]);
+            if (width === 390) {
+              await page.locator(".tone").click();
+              await page.waitForSelector('html[data-theme="light"]:not([data-switching])');
+              await page.locator('.land[data-exposure="light"]').waitFor();
+            }
+            assert.equal(
+              await page.locator(".read h1").evaluate((el) => getComputedStyle(el).color),
+              "rgb(7, 20, 14)"
+            );
+            async function compare(path) {
+              await page.goto(host + path);
+              assert.deepEqual(await positions(), home, path);
+            }
+            await compare("/blog/");
+            await compare("/photos/");
+            await compare("/photos/on-the-ridge/");
+            await compare("/about/");
+            await compare("/cv/");
+            await compare("/404.html");
+            await page.goto(host + post);
+            const drawing = page.locator(".sketch img").first();
+            const ink = (el) => getComputedStyle(el).filter;
+            assert.match(await drawing.evaluate(ink), /brightness\(0\.23\)/);
+            await drawing.click();
+            assert.equal(
+              await page.locator("#picture img").evaluate(ink),
+              await drawing.evaluate(ink)
+            );
+          })
+        );
+      }
+    );
+
     await suite.test("Reload keeps first-paint geometry while modules are delayed", async (t) => {
       const paths = [
         "/",

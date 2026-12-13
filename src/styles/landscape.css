@@ -197,6 +197,12 @@
   height: 100%;
   pointer-events: none;
 }
+/* A new exposure is built asynchronously. Never put the previous
+   theme's sky behind the new ink, even for one frame. */
+[data-theme="light"] .land[data-exposure="dark"] .sky,
+[data-theme="dark"] .land[data-exposure="light"] .sky {
+  visibility: hidden;
+}
 .land .sky {
   height: var(--altitude, 100%);
 }
