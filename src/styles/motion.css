@@ -60,21 +60,21 @@
     view-transition-name: reading;
   }
   ::view-transition-old(*):only-child {
-    animation: leave-column 95ms ease-out both;
+    animation: leave-column 130ms ease-in both;
   }
   ::view-transition-new(*):only-child {
-    animation: enter-column 180ms var(--settle) 25ms both;
+    animation: enter-column 260ms var(--settle) 40ms both;
   }
   @keyframes leave-column {
     to {
       opacity: 0;
-      transform: translateY(-3px);
+      transform: translateY(-6px);
     }
   }
   @keyframes enter-column {
     from {
       opacity: 0;
-      transform: translateY(5px);
+      transform: translateY(10px);
     }
   }
   .read p,
@@ -84,7 +84,7 @@
   }
   ::view-transition-group(headline),
   ::view-transition-group(introduction) {
-    animation-duration: 195ms;
+    animation-duration: 240ms;
     animation-timing-function: cubic-bezier(0.15, 0.83, 0.3, 1);
   }
   ::view-transition-old(introduction),
@@ -100,7 +100,7 @@
     view-transition-name: headline;
   }
   ::view-transition-group(*) {
-    animation-duration: 190ms;
+    animation-duration: 240ms;
     animation-timing-function: var(--settle);
   }
   /* Crossfade the whole background quickly so the new page settles without lag. */

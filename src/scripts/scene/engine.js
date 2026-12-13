@@ -1057,7 +1057,7 @@ async function mount(index, pic, travel, callback, current, options = {}) {
   ].join("|");
   let cached = cachedLand.get(cacheKey);
   if (!cached) {
-    const budget = map ? 7 : 10;
+    const budget = document.documentElement.hasAttribute("data-land-morph") ? 4 : map ? 7 : 10;
     const ink = await finishPrint(inkRows(frame, cfg), current, budget);
     if (!ink || !current()) return;
     const sky = await finishPrint(
@@ -1181,6 +1181,7 @@ async function mount(index, pic, travel, callback, current, options = {}) {
   }
   if (shouldMorph && before)
     rebuildRidge(before, travel ? "walk" : changed ? "place" : "size", dir);
+  if (!handoff) avatar.style.width = "";
   root.dataset.ready = "true";
   if (first && motionOK() && !document.documentElement.hasAttribute("data-navigation")) {
     opening = boot();

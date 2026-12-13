@@ -30,6 +30,7 @@ let changing = false;
 let lastTurn = -Infinity;
 let pendingRole: "walk" | "code" | null = desk ? "code" : "walk";
 let morphGen = 0;
+let outgoingBottom: number | null = null;
 let pendingRoute: { art: Scene; character: "walk" | "code"; isCover: boolean } | null = null;
 let currentField = document.querySelector<HTMLElement>(".field")!;
 export function turning() {
@@ -325,6 +326,14 @@ document.addEventListener("astro:before-swap", (event) => {
     nextRoot.dataset.landMorph = "";
   }
   const incomingLand = swap.newDocument.querySelector<HTMLElement>(".land");
+  if (incomingLand && land.dataset.ready) {
+    // Hold the current actor width and vertical baseline across the swap so
+    // the character never snaps to the destination size before the morph starts.
+    actor.style.width = actor.offsetWidth + "px";
+    outgoingBottom = land.getBoundingClientRect().bottom;
+  } else {
+    outgoingBottom = null;
+  }
   pendingRoute = incomingLand
     ? {
         art: (incomingLand.dataset.art as Scene) || "cottage",
@@ -351,6 +360,18 @@ document.addEventListener("astro:after-swap", () => {
     resize.observe(currentField);
   }
   land.dataset.persisted = "";
+  const prevBottom = outgoingBottom;
+  outgoingBottom = null;
+  if (prevBottom !== null && !paused && !reduce.matches) {
+    const deltaY = prevBottom - land.getBoundingClientRect().bottom;
+    if (Math.abs(deltaY) > 2) {
+      land.getAnimations().forEach((a) => a.cancel());
+      land.animate([{ transform: `translateY(${deltaY}px)` }, { transform: "translateY(0)" }], {
+        duration: 420,
+        easing: "cubic-bezier(0.18, 0.75, 0.22, 1)",
+      });
+    }
+  }
   const route = pendingRoute;
   pendingRoute = null;
   if (route) {
@@ -366,5 +387,12 @@ document.addEventListener("astro:after-swap", () => {
 
 bindPageControls();
 loadMotion();
+// Warm cottage assets on idle so navigating from Home to About or Writing
+// never waits on network decode before starting the ink morph.
+if (document.querySelector(".rail")) {
+  const warm = () => prefetchScene("cottage");
+  if ("requestIdleCallback" in window) requestIdleCallback(warm);
+  else setTimeout(warm, 400);
+}
 // The cover chooses its initial scene from history in cover.ts.
 if (!document.querySelector(".rail")) setScene(land.dataset.art as Scene);

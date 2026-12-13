@@ -184,6 +184,9 @@
 .land[data-ready] .actor {
   translate: none;
 }
+.land[data-ready] .actor[style*="width"] {
+  max-width: none;
+}
 
 .land[data-ready] .print {
   background: none;
