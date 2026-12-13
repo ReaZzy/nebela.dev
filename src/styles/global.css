@@ -238,6 +238,10 @@ form button {
   color: var(--fir);
   text-decoration: none;
 }
+.mast nav a[aria-current="page"] {
+  pointer-events: none;
+  cursor: default;
+}
 .brand:disabled {
   cursor: default;
   opacity: 1;
