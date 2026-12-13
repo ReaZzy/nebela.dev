@@ -179,11 +179,7 @@ printKey.addEventListener("click", (e) => {
   printingPhoto = !printingPhoto;
   printKey.setAttribute("aria-pressed", String(printingPhoto));
   $("span", printKey).textContent = printingPhoto ? "Photo" : "Ink";
-  printKey.title = printingPhoto
-    ? "Show the photograph"
-    : $("#revisit").hidden
-      ? "Print with words from the essay"
-      : "Print with your marked passage";
+  printKey.title = printingPhoto ? "Show the photograph" : "Print with words from the essay";
   printKey.setAttribute("aria-label", (printingPhoto ? "Photo. " : "Ink. ") + printKey.title);
   printPhoto();
 });

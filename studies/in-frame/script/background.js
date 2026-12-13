@@ -314,7 +314,6 @@ function installScene() {
   }
   respond(coast, "coast");
   respond($("#open"), "original");
-  respond($("#revisit"), "original");
   respond($(".top .author"), "ink");
   for (const n of ["work", "about", "photos"]) respond($('a[href="#' + n + '"]', nav), n);
   function depart() {

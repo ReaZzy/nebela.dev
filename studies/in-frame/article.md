@@ -8,7 +8,7 @@ Have you ever been afraid to SSH into a Linux machine to retrieve some logs, or,
 
 Many of us live in the safe, local world of our IDEs and fancy, chromium-based browsers, with no need to escape from our comfort zones. I used to think that there was no point in challenging myself with CI issues when I could just wait for someone else to fix them. The code works locally. "80% coverage" AI-written tests pass. Whatever happens next isn't my problem, right? Now, I would argue otherwise.
 
-_Hand-drawn build pipeline. A broken Node version stops the deploy. The note says “should be your responsibility”._
+![Frontend build. 620 of 623 tests pass. A broken Node version stops deployment. An arrow points to the failure with the note “should be your responsibility”.](https://nebela.dev/_astro/responsibility.O008FoOm.png)
 
 ## How & Why I switched to SDET
 
@@ -26,7 +26,7 @@ The fact is, the SDET role scared me — that's exactly why I took it.
 
 The first thing you notice after becoming an SDET is that nobody really cares about you or your tests. Your work is either invisible or gets a quick "wow, great job," which is forgotten about the next day. Compared to highly visible frontend work, that sucks.
 
-Visibility rises quickly for frontend work and more gradually for test engineering. Completely made up and subjective chart
+_Completely made up and subjective chart._ With a little effort, frontend work becomes visible quickly. Test engineering takes much more effort before people notice it.
 
 The difference is simple: a few hours spent on a new button or dialog produces something tangible you can immediately show. Testing doesn't work that way. You can spend months writing hundreds of tests, and unless you actively make them reliable and easy to use, nobody notices they exist at all.
 
@@ -57,7 +57,7 @@ Do you know the main enemy of reliable tests? Flaky environments. An SDET has to
 
 Please make sure to write your own pipelines, or at least some wrappers, to guarantee a reliable schedule!
 
-_A stick figure shields the tests and infrastructure from flaky deploys, broken UI selectors and random bugs._
+![A stick figure shields the tests and infrastructure from flaky deploys, broken UI selectors and random bugs.](https://nebela.dev/_astro/resilient-sdet.B5A7eiGV.png)
 
 ### Reduce friction
 
@@ -67,7 +67,7 @@ Be proactive when collaborating with other devs, treat them as your "customers".
 
 #### Bad
 
-```
+```text
 Error: Protocol error (Runtime.callFunctionOn): Target closed. at CDPSession.send (/node_modules/playwright-core/lib/server/cdpSession.js:72:19)
 ```
 
@@ -75,7 +75,7 @@ What failed? Why? Nobody is reading that, sorry.
 
 #### Also bad
 
-```
+```text
 AssertionError: expected true to be false
 ```
 
@@ -83,7 +83,7 @@ Generic assertion with no context.
 
 #### Good
 
-```
+```text
 Login failed: "Submit" button not found after 10s.
 ```
 
@@ -115,7 +115,7 @@ Should every frontend dev do the same? Probably not.
 
 But find the thing that scares you. The thing you've been hoping someone else will handle. That's your version of this. It has also finally given me a real answer to that stupid interview question.
 
-Hit me up on X with the links below if you want to discuss pretty much anything.\
+Hit me up on [X](https://x.com/maksymnebela) if you want to discuss pretty much anything.\
 Thank you for reading!
 
 [X](https://x.com/maksymnebela) · [Email](mailto:maxim.nebela@gmail.com)

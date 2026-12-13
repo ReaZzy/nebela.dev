@@ -18,8 +18,7 @@ const inkLayer = $("#outside"),
   vap = vapor.getContext("2d");
 const bg = inkLayer.getContext("2d"),
   fg = cueLayer.getContext("2d");
-const printButtons = $$(".printPhoto", root),
-  back = $("#returnMark");
+const printButtons = $$(".printPhoto", root);
 const fullTurn = 2 * Math.PI,
   mix = (a, b, t) => a + (b - a) * t,
   smooth = (x) => {
@@ -48,8 +47,7 @@ let kind = "travel",
   pick = 0,
   map = null,
   closeup = false,
-  isPaused = reduced.matches,
-  beforeReading = null;
+  isPaused = reduced.matches;
 let startTime = 0,
   time = 0,
   progress = 0.165,

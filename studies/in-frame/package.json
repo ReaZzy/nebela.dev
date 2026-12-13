@@ -1,0 +1,23 @@
+{
+  "name": "nebela-reading-study",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "npm run build && node --test edition/check.mjs",
+    "pdf": "node edition/print.mjs",
+    "editions": "npm run pdf && npm run build"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "marked": "18.4.1",
+    "yazl": "3.3.1"
+  },
+  "devDependencies": {
+    "pdf-lib": "1.17.1",
+    "playwright-core": "1.59.0"
+  }
+}

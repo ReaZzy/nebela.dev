@@ -548,7 +548,6 @@ function ink(force = false, drawNow = true) {
     pendingRidge = null;
     rebuildRidge(old, mode, dir);
   }
-  if (readingNow()) measurePace();
   if (rig && drawNow) drawFrame(0);
 }
 let lastVapor = -50,

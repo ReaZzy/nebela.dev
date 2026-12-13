@@ -291,21 +291,6 @@ function stackFold(folded, lag = 0) {
     );
   });
 }
-function readingTurn(opening) {
-  cancelTurns();
-  if (!motionOK() || reader.scrollTop > 1) return;
-  stackFold(opening);
-  const retired = { visibility: "visible", translate: "0 6px", opacity: 0 };
-  const shown = { visibility: "visible", translate: "0 0", opacity: 1 };
-  const reveal = [retired, shown],
-    conceal = [shown, retired];
-  for (const el of $$(".leaf>footer>a,.printLabel,#beforeShot,#afterShot", root)) {
-    if (!el.hidden) turn(el, opening ? conceal : reveal, opening ? 135 : 206, opening ? 0 : 64);
-  }
-  turn($(opening ? "#strip" : ".tries", root), reveal, 185);
-  paceTransition(opening);
-  carryArrow(opening);
-}
 function switchSize(on) {
   if (closeup === on) return;
   const before = previousRidge(),
@@ -328,7 +313,6 @@ function switchSize(on) {
     if (kind === "code") direction = progress > 0.5 ? -1 : 1;
   }
   contactPrint();
-  placeStory();
 
   rebuildRidge(before, "size");
   drawFrame(0);
@@ -474,11 +458,7 @@ root.addEventListener("click", (e) => {
     album(false);
     return;
   }
-  if (target === "essay" && readingNow() && link.classList.contains("headline")) {
-    go(returnTo);
-    return;
-  }
-  go(target, true, false, link === back);
+  go(target);
 });
 function syncPage() {
   stopReel();
@@ -486,42 +466,14 @@ function syncPage() {
   hideTip();
   if (editing) cancelTyping(false);
   vista.tabIndex = isUp() ? 0 : -1;
-  lane.hidden = !readingNow();
-  if (lane.hidden) leaveTrail();
-  sign.setAttribute(
-    "aria-label",
-    readingNow() ? "Maksym Nebela · back to writing" : "Maksym Nebela · next character"
-  );
-  sign.title = readingNow() ? "Back to writing" : "Next character";
-  if (readingNow()) {
-    placeStory();
-    const first = !beforeReading;
-    if (first) beforeReading = kind;
-    measurePace();
-    if (first && !closeup && time > 0) readingTurn(true);
-  } else if (isUp()) {
-    back.hidden = $("#revisit").hidden;
+  if (isUp()) {
     reader.scrollTop = 0;
-    placeStory();
     ink(true);
-    if (beforeReading) readingTurn(false);
-    beforeReading = null;
-  } else beforeReading = null;
+  }
   refreshUndo();
   wake();
 }
 new MutationObserver(syncPage).observe(sheet, { attributes: true, attributeFilter: ["data-page"] });
-new MutationObserver(() => {
-  placeStory();
-}).observe(root, { attributes: true, attributeFilter: ["class"] });
-$("#remember").addEventListener("click", () => {
-  customLine = "";
-  historyLines = [];
-  chunk = "";
-  paragraphAt = 0;
-  ink(true);
-  back.hidden = $("#revisit").hidden;
-});
 document.addEventListener("keydown", (e) => {
   if (
     !isUp() ||
@@ -624,12 +576,27 @@ frameResize.observe(vista);
 frameResize.observe(page);
 document.fonts.ready.then(() => {
   ink();
-  placeStory();
 });
-back.hidden = $("#revisit").hidden;
+readContext = () => ({ index: pick, light: !nightInk(), still: !motionOK() });
 choosePlace(0, false);
 changeRole("travel", { first: true });
 switchMotion(isPaused);
 if (!inline) beam();
 if (readingNow()) syncPage();
 wake();
+const landscapeMenu = $("#landOptions"),
+  landscapeOptions = $(".adjust", deskHome);
+function setLandscapeMenu() {
+  if (!landscapeMenu.matches(":popover-open")) return;
+  const b = landscapeOptions.getBoundingClientRect();
+  landscapeMenu.style.left =
+    clamp(b.right - landscapeMenu.offsetWidth, 12, innerWidth - landscapeMenu.offsetWidth - 12) +
+    "px";
+  landscapeMenu.style.top =
+    clamp(b.bottom + 4, 12, innerHeight - landscapeMenu.offsetHeight - 12) + "px";
+}
+landscapeMenu.addEventListener("toggle", setLandscapeMenu);
+window.addEventListener("resize", setLandscapeMenu);
+landscapeMenu.addEventListener("click", (e) => {
+  if (e.target.closest("button:not(#sound,#tone)")) landscapeMenu.hidePopover();
+});

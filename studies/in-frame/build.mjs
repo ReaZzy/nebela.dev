@@ -1,3 +1,4 @@
+import { emit, markup, client, css } from "./edition/view.mjs";
 import { places } from "./places.mjs";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -57,11 +58,12 @@ const cast = Object.fromEntries(
 
 // Two closures keep the reader's state and the animation clock private.
 // Everything is embedded so canvas reads also work from a local file.
-const scripts = (names) => names.map((name) => read("script/" + name + ".js")).join("\n\n");
+const scripts = (names) => names.map((name) => read("script/" + name + ".js")).join("\n;\n");
 const code = [
+  client({ combined: true }),
   "(()=>{'use strict';",
   "const places=" + JSON.stringify(places) + ";",
-  scripts(["reader", "gallery", "pages", "bookmark", "background", "navigation"]),
+  scripts(["reader", "gallery", "pages", "background", "navigation"]),
   ";(function(){",
   "const roles=" +
     JSON.stringify(characters.map((row) => row.slice(0, 4))) +
@@ -80,8 +82,6 @@ const code = [
     "foley",
     "motion",
     "photos",
-    "pace",
-    "trail",
     "story",
     "events",
     "boot",
@@ -92,6 +92,7 @@ const code = [
 ].join("\n");
 const byline = read("art/marks/L1-field-notes.svg").replace('role="img"', 'aria-hidden="true"');
 const parts = {
+  edition: markup({ combined: true }),
   byline,
   controls,
   editor: read("editor.template.html"),
@@ -111,20 +112,13 @@ const parts = {
     )
     .join("\n"),
   replay: read("replay.template.html"),
-  styles: [
-    "layout",
-    "reading",
-    "home",
-    "window",
-    "boot",
-    "replay",
-    "arrows",
-    "pace",
-    "skylight",
-    "trail",
-  ]
-    .map((name) => read("style/" + name + ".css"))
-    .join("\n"),
+  styles:
+    ["layout", "reading", "home", "window", "boot", "replay", "arrows", "skylight"]
+      .map((name) => read("style/" + name + ".css"))
+      .join("\n") +
+    css +
+    read("edition/window.css") +
+    "\n#space[hidden]{display:none!important}",
   script: code,
 };
 const types = {
@@ -147,4 +141,5 @@ const document = read("index.template.html")
   .replace(/\{\{([\w/.-]+)\}\}/g, (_, file) => asset(file));
 mkdirSync(dirname(output), { recursive: true });
 writeFileSync(output, document + "\n");
+if (!process.argv[2]) emit(dirname(output));
 console.log("Wrote " + output);

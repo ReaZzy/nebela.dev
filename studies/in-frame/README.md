@@ -1,18 +1,41 @@
 # In frame
 
-An offline sketch of nebela.dev. The essay supplies the letters that form the landscape. The character follows the terrain in each photograph.
+An offline study of nebela.dev. The essay supplies the letters that form the landscape. The character follows the terrain in each photograph.
 
-Run `node build.mjs` in this folder and open `dist/index.html`. An optional output path builds a single HTML file wherever you choose. The build uses Node.js built-ins. Astro leaves this sketch out of the site.
+## Open the study
 
-## Reading
+Open `dist/index.html` for the landing page and the full transition, or `dist/essay.html` for the standalone reader. These files work offline. The author and contact links go to the public site, X or your email client.
 
-Select the headline. The same field notes signature, title and first paragraph stay in place. The walker on the ridge follows your reading position in the left margin on wide screens and just below the text on smaller screens. Tap the trail to open **Chapters**. Choose a heading or drag the vertical bookmark to move through the essay. A second tap closes the index.
+Select the headline on the landing page. In the reader, the logotype returns to the index. Browser Back and Escape work too. The standalone reader points the logotype at the public homepage.
 
-Drag along the landscape to preview a section name and percentage while the text stays in place. Release to jump, or slide off the trail vertically to cancel. With the trail focused, the arrow keys step between chapters, Home and End go to the ends, and Enter opens the index. Escape closes the index first, then returns to Writing.
+On wide screens, chapters follow the left margin. Open the disclosure beside a chapter to see its subsections. The walker at right follows the terrain selected on the landing page. Drag horizontally to preview a section and release to jump. Moving off the trail vertically cancels the gesture. With the trail focused, the arrow keys change chapters, Home and End go to the ends, and Enter opens the table of contents.
 
-The closing signature draws once per visit to the essay. Paused and reduced-motion readers see the ink immediately.
+On a phone, use the list at the top or tap the bookmark on the right edge to open chapters. Drag the bookmark to move directly through the essay. The ellipsis opens actions. The closing signature draws once, beside the trail. Reduced motion shows the finished signature immediately.
 
-**Mark place** saves a passage in this browser. The **Markdown** link saves a copy of the essay.
+**Text** controls paper color, font, size, reading width, spacing and motion. The browser remembers those preferences locally when storage is available. The **Guide** offers a short summary, definitions and descriptions of the two drawings. Reading time uses 225 words per minute, rounded up.
+
+## Build a copy
+
+Use Node.js 22 or later. Run these commands in the directory containing this file.
+
+```sh
+npm ci --ignore-scripts
+npm test
+```
+
+The test builds the files in `dist/` and checks their contents. For a build alone, use `npm run build`. To place only the combined site at a different location, run `node build.mjs /path/to/preview.html`. No server is needed.
+
+- `article.md` is the essay source. Its image links point to the existing public drawings. The reader, EPUB and PDF carry local copies.
+- `dist/essay.html` embeds all three downloads. Clipboard failures fall back to a selectable Markdown or link field. With scripting off, Markdown is a direct file link and the chapter list stays expanded.
+- `dist/article.html` is the lighter static page. Keep it alongside `article.md`, `article.json`, `feed.xml`, `essay.epub` and `essay.pdf`. The alternate links in its head point to these files. All reading text and diagrams are available in the initial HTML.
+- `dist/article.json` includes the article as plain text with BlogPosting metadata. `dist/feed.xml` includes the full text, code examples and the two public image URLs. This is a local sample of the feed.
+- `edition/story.mjs` parses the Markdown and provides editorial metadata, the glossary, drawing dimensions and the figure explaining the visibility of engineering work. The chapter structure and exports come from the same source.
+- `edition/view.mjs`, `edition/reader.css` and `edition/reader.js` build and enhance the semantic article. `edition/trails.json` stores the eight miniature landscapes with their terrain samples. The standalone essay uses the Swiss ridge.
+- `edition/epub.mjs` builds an EPUB 3 book with nested navigation, illustrations, a chart and the reading guide. The ebook uses the device's fonts.
+- `exports/essay.pdf` is the checked print edition included with this study. After changing any article content, use `npm run editions` to refresh it and rebuild the other formats. Set `CHROME_PATH` to a Chrome or Chromium executable if the Playwright browser is unavailable. Print font instances are already included. Recreating them with `edition/print-fonts.py` requires fontTools and Brotli.
+- `edition/print.css` sets page breaks for this essay. Review them after editorial changes.
+
+The study has no publishing step. The original published article and canonical URL are unchanged.
 
 ## Photographs
 
@@ -47,6 +70,5 @@ Cycle with `j` and `k`. Use `c` for a close-up and `a` to play all four. **Intro
 - `script/terrain.js` handles swimming, shore contact, climbing, gliding, and the skiff.
 - `script/skylight.js` samples the light above each ridge and shades the index and signature.
 - `script/scenery.js` anchors the movement to each photograph. `script/photos.js` controls the print stack.
-- `script/arrows.js` follows the title into the essay. `script/pace.js` draws a separate crop for the reading position.
-- `script/trail.js` measures chapter positions, previews sections and writes the closing signature. `style/trail.css` lays out the index and its touch targets.
+- `script/navigation.js` connects the index and the essay. `script/arrows.js` handles the headline gesture.
 - `style/layout.css` includes the font notices for Geist, Geist Mono and Newsreader.

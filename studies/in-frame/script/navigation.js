@@ -1,113 +1,140 @@
 const deskHome = $("#draft"),
-  story = $("#reading"),
-  sheetPane = $("#scroll"),
-  hero = $("#draft .leaf");
-function placeStory() {
-  const base = deskHome.classList.contains("listing")
-    ? $(".indexList .headline")
-    : $(".pull", hero);
-  const y =
-    base.getBoundingClientRect().top -
-    hero.getBoundingClientRect().top +
-    (deskHome.classList.contains("listing") ? base.offsetHeight + 12 : 0);
-  story.style.top = y + "px";
-}
-$("#draft .page").append(sheetPane);
-sheetPane.append(hero);
-hero.append(story);
-deskHome.prepend($("#strip"));
-deskHome.append($("#markStatus"));
-sheetPane.tabIndex = -1;
-new ResizeObserver(placeStory).observe(hero);
-placeStory();
-
-$(".pull", hero).textContent = $("#reading > p").textContent;
-sheetPane.append($("#draft .vista"));
-const pages = $$(".view");
-const topRow = $(".top"),
-  reader = $("#scroll");
-let homeTarget = null,
-  returnTo = "writing";
-// Keep a position for each visit while this tab is open. An explicit
-// Revisit still goes to the saved passage, and a fresh title starts at the top.
+  space = $("#space"),
+  edition = $("#edition"),
+  articleAPI = window.nebelaArticle;
+const hero = $(".leaf", deskHome),
+  reader = $("#scroll"),
+  topRow = $(".top"),
+  pages = $$(".view");
+reader.append($(".vista", deskHome));
+const homeTitle = $(".lead h1", hero),
+  homeLink = $(".headline", homeTitle);
+let returnTo = "writing",
+  homeTarget = null,
+  readContext = () => ({});
+let visit = history.state?.visit || 0,
+  nextVisit = visit;
 const positions = new Map();
-let visit = 0,
-  visitCount = 0;
-const primaryTitle = $(".lead h1", hero),
-  homeLink = $(".headline", primaryTitle);
-// The title and date already sit above the page. A standalone reader still
-// has a complete article header without running the interactive sketch.
-primaryTitle.id = "essayTitle";
-story.setAttribute("aria-labelledby", primaryTitle.id);
-$("header h1", story).hidden = true;
-$("header time", story).hidden = true;
-function go(destination, write = true, start = false, jump = false) {
-  if (!inline && sheet.dataset.page === "essay") positions.set(visit, reader.scrollTop);
-  if (destination !== "essay") reader.scrollTop = 0;
-  if (!pages.some((e) => e.id === destination)) destination = "writing";
-  const here = sheet.dataset.page;
-  const reading = destination === "essay",
-    oldReading = here === "essay";
-  if (here === destination && !start) {
-    if (reading) reader.scrollTop = 0;
-    return;
-  }
-  const next = $("#" + destination);
-  const focusBack = oldReading && destination === returnTo;
-  if (reading) {
-    homeTarget = document.activeElement;
-    returnTo =
-      here === "work" || (!inline && !write && history.state?.origin === "work")
-        ? "work"
-        : "writing";
-    $$(".goBack,.out").forEach((el) => {
-      el.href = "#" + returnTo;
-      el.lastChild.textContent = returnTo === "work" ? " Work" : " Writing";
+if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+function prepareMove(into) {
+  const nodes = into
+    ? [homeTitle, $(".pull", hero), $(".mast .sign", hero), $(".lead time", hero)]
+    : [
+        $(".front h1", edition),
+        $(".prose p", edition),
+        $(".by.large", edition).offsetWidth ? $(".by.large", edition) : $(".small", edition),
+        $(".dateline time", edition),
+      ];
+  return nodes.map((el) => ({
+    el,
+    box: el.getBoundingClientRect(),
+    size: parseFloat(getComputedStyle(el).fontSize),
+  }));
+}
+// Follow the same four printed elements when the page shifts up to make room
+// for the rest of the text. No ghost copy and no effect on the reading order.
+function settle(from, into) {
+  if (!from || edition.hasAttribute("data-motion") || reduced.matches) return;
+  const easing = "cubic-bezier(.15,.83,.3,1)";
+  prepareMove(!into).forEach(({ el, box, size }, i) => {
+    const a = from[i].box;
+    if (!a.width || !box.width) return;
+    const x = a.left - box.left,
+      y = a.top - box.top,
+      scale = i === 2 ? a.width / box.width : from[i].size / size;
+    el.animate(
+      [
+        {
+          transformOrigin: "0 0",
+          transform: "translate(" + x + "px," + y + "px) scale(" + scale + ")",
+        },
+        { transformOrigin: "0 0", transform: "none" },
+      ],
+      { duration: 224, easing }
+    );
+  });
+  const rest = into
+    ? $$(
+        ".prose > :nth-child(2),.prose > :nth-child(3),.prose > h2:first-of-type,.outline,.right,.shortcuts,.edge",
+        edition
+      )
+    : $$(".mast nav,.leaf>footer,.vista", deskHome);
+  for (const el of rest)
+    el.animate([{ opacity: 0 }, { opacity: 1 }], {
+      duration: 163,
+      delay: 74,
+      fill: "backwards",
+      easing,
     });
+}
+function go(address, write = true, start = false) {
+  let [destination, sub] = address.split("/");
+  if (!pages.some((e) => e.id === destination)) destination = "writing";
+  const here = sheet.dataset.page,
+    reading = destination === "essay",
+    oldReading = here === "essay";
+  if (!start && here === destination && !reading) return;
+  const context = readContext();
+  const y = oldReading ? window.scrollY : 0;
+  if (oldReading) positions.set(visit, y);
+  const move =
+    !start &&
+    !sub &&
+    !context.still &&
+    !reduced.matches &&
+    y < 1 &&
+    ((here === "writing" && reading) || (oldReading && destination === "writing"));
+  const from = move ? prepareMove(reading) : null;
+  if (reading && !oldReading) {
+    homeTarget = document.activeElement;
+    returnTo = here === "work" || (!write && history.state?.origin === "work") ? "work" : "writing";
   }
+  if ($("#landOptions").matches(":popover-open")) $("#landOptions").hidePopover();
   scene.depart();
   if (destination === "about" && !settings.about.img.src) settings.about.img.src = linkFor("02_05");
   if (destination === "photos" && !current.hasAttribute("src")) series(rolls.length - 1, 0);
-  if (write && !inline) {
+  if (write && !inline)
     try {
       history.pushState(
-        { page: destination, visit: ++visitCount, origin: returnTo },
+        { page: destination, visit: ++nextVisit, origin: returnTo },
         "",
         destination === "writing" ? location.pathname + location.search : "#" + destination
       );
     } catch {}
-  }
   if (!inline) {
     visit = history.state?.visit || 0;
-    visitCount = Math.max(visitCount, visit);
+    nextVisit = Math.max(visit, nextVisit);
   }
+  if (oldReading && !reading) articleAPI.exit();
+  if (!reading) window.scrollTo(0, 0);
+  space.hidden = reading;
   sheet.dataset.page = destination;
-  homeLink.tabIndex = reading ? -1 : 0;
-  document.getElementById("draft").classList.toggle("open", destination === "essay");
-  if (destination === "essay") placeStory();
-  for (const el of pages) el.hidden = el !== next;
+  for (const el of pages) el.hidden = el.id !== destination;
   topRow.hidden = reading;
-  $$("#nav a").forEach((el) => {
+  for (const el of $$("#nav a")) {
     if (el.hash === "#" + (reading ? "writing" : destination))
       el.setAttribute("aria-current", "page");
     else el.removeAttribute("aria-current");
-  });
-  if (reading) {
-    reader.scrollTop = 0;
-    placeStory();
-    bookmark.open(jump);
-    if (!write && !start && !jump && positions.has(visit)) reader.scrollTop = positions.get(visit);
   }
-  if (destination === "work") jobs.replay();
-  if (!reading) pin(!start && !oldReading);
+  if (reading) {
+    articleAPI.enter({
+      ...context,
+      hash: sub,
+      y: write || start || oldReading ? 0 : positions.get(visit) || 0,
+      focus: !start,
+    });
+  } else {
+    if (destination === "work") jobs.replay();
+    pin(!start && !oldReading);
+  }
   scene.sync();
-  const area = reading ? null : $(".copy,.desk,.lightbox,#reading", next);
+  const area = reading ? null : $(".copy,.desk,.lightbox", $("#" + destination));
   if (area && !(start && destination === "writing")) {
     area.getAnimations().forEach((a) => a.cancel());
     animate(
       area,
       [
-        { opacity: 0.08, translate: "0 " + (reading ? 8 : 4) + "px" },
+        { opacity: 0.08, translate: "0 4px" },
         { opacity: 1, translate: "0 0" },
       ],
       start ? 236 : 174
@@ -120,26 +147,22 @@ function go(destination, write = true, start = false, jump = false) {
     animate(
       output,
       [
-        { opacity: 0, translate: "0 5px" },
+        { opacity: 0.06, translate: "0 5px" },
         { opacity: 1, translate: "0 0" },
       ],
       start ? 320 : 240
     );
   }
-  if (!start) {
-    if (reading) {
-      if (!jump) primaryTitle.focus({ preventScroll: true });
-    } else if (focusBack && destination === "work") $("#workEssay").focus({ preventScroll: true });
-    else if (focusBack && destination === "writing")
+  if (!start && !reading) {
+    if (oldReading && destination === "work") $("#workEssay").focus({ preventScroll: true });
+    else if (destination === "writing")
       (homeTarget?.isConnected && homeTarget !== document.body && homeTarget.getClientRects().length
         ? homeTarget
-        : document.querySelector("#draft .headline")
+        : homeLink
       ).focus({ preventScroll: true });
-    else if (destination === "writing") {
-      document.querySelector("#draft .headline").focus({ preventScroll: true });
-    } else if (document.activeElement !== $("[aria-current]", nav))
-      $("[aria-current]", nav).focus({ preventScroll: true });
+    else $("[aria-current]", nav)?.focus({ preventScroll: true });
   }
+  settle(from, reading);
   if (!inline)
     document.title = reading
       ? "I left frontend for SDET, then came back · Maksym Nebela"
@@ -149,22 +172,28 @@ function go(destination, write = true, start = false, jump = false) {
 }
 installGallery();
 const jobs = installWork();
-const bookmark = installBookmark();
 const scene = installScene();
 sheet.addEventListener("click", (e) => {
   const anchor = e.target.closest('a[href^="#"]');
   if (!anchor || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
   e.preventDefault();
-  go(anchor.hash.slice(1), true, false, anchor.id === "revisit");
+  go(anchor.hash.slice(1));
+});
+edition.addEventListener("click", (e) => {
+  if (e.target.closest(".by") && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+    e.preventDefault();
+    go("writing");
+  }
 });
 window.addEventListener("keydown", (e) => {
   if (
+    e.defaultPrevented ||
     e.ctrlKey ||
     e.metaKey ||
     e.altKey ||
     e.shiftKey ||
     e.isComposing ||
-    e.target.matches("input:not(#readPosition), textarea, select")
+    e.target.matches("input,textarea,select")
   )
     return;
   const view = sheet.dataset.page;

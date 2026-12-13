@@ -13,71 +13,12 @@
       for (const family of ["NText", "GSans", "GMono"])
         document.fonts.load("16px " + family).catch(() => {});
     </script>
-    <noscript
-      ><style>
-        #draft {
-          display: none !important;
-        }
-        #space:has(#paper[data-page="writing"]) #paper {
-          display: block !important;
-        }
-        #space #paper {
-          height: auto;
-          min-height: 450px;
-          container-type: normal;
-          overflow: visible;
-        }
-        #paper #inner,
-        #paper #deck,
-        #paper #writing,
-        #paper .copy,
-        #paper .top {
-          position: static;
-          transform: none;
-          display: block;
-          padding: 18px 0;
-        }
-        #paper #nav,
-        #paper #coast,
-        #revisit,
-        #remember,
-        #pauseMotion {
-          display: none !important;
-        }
-        #paper:has(#essay:target) .top,
-        #paper:has(#essay:target) #writing {
-          display: none !important;
-        }
-        #paper #essay[hidden]:target {
-          display: block !important;
-          position: static;
-        }
-        #paper .top .author {
-          position: static;
-          transform: none;
-          width: 222px;
-          max-width: 95%;
-        }
-        #paper #reading {
-          padding-block: 26px;
-          margin: auto;
-          width: min(94%, 640px);
-          font:
-            400 20px/1.5 NText,
-            Georgia,
-            serif;
-        }
-        #paper .readerWrap,
-        #paper .wrap {
-          width: min(94%, 640px);
-        }
-      </style></noscript
-    >
+    <noscript><style>#space{display:none!important}#edition[hidden]{display:block!important}</style></noscript>
   </head>
   <body>
     <div id="space">
       <div id="draft" data-kind="travel" data-shades="1">
-        <div class="tries" role="group" aria-label="Landscape controls">
+        <div class="tries" id="landOptions" popover="auto" role="group" aria-label="Landscape controls">
           <button id="playAll" aria-label="Play all four characters" aria-pressed="false">
             <svg viewBox="0 0 18 18" fill="currentColor"><path d="M4 2L15.5 9L4 16Z" /></svg
             ><span>Play all</span>
@@ -151,28 +92,7 @@
             <canvas id="inside" aria-hidden="true"></canvas>
           </button>
           {{editor}}
-          <div id="paceLane" hidden>
-            <canvas aria-hidden="true"></canvas>
-            <span id="paceWalker" aria-hidden="true"></span>
-            <div class="trailStops" aria-hidden="true"></div>
-            <div class="trailHint" aria-hidden="true">
-              <span></span><output>0%</output>
-            </div>
-            <button type="button" id="readPosition" aria-label="Show chapters" aria-controls="chapterMap" aria-expanded="false" aria-describedby="trailHelp"></button>
-            <span id="trailHelp" class="hiddenText">Tap for chapters. Drag along the trail to preview a section and release to jump. Use the left and right arrows to move between chapters.</span>
-            <nav id="chapterMap" aria-label="Chapters" hidden>
-              <header><span>Chapters</span><span class="where"></span><button aria-label="Close chapters" type="button"><svg aria-hidden="true" viewBox="0 0 16 16" width="14" height="14"><path d="M3 3l10 10M13 3 3 13" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button></header>
-              <div class="itinerary">
-                <ol></ol>
-                <div class="margin">
-                  <span class="thread" aria-hidden="true"><b></b></span>
-                  <input aria-label="Reading position" aria-orientation="vertical" type="range" min="0" max="1000" step="1" value="0">
-                </div>
-              </div>
-            </nav>
-          </div>
-
-          <div id="scroll" tabindex="0" role="region" aria-label="Essay text">
+          <div id="scroll" tabindex="-1">
             <div class="leaf">
               <header class="mast">
                 <button
@@ -185,6 +105,7 @@
                 <nav>
                   <a id="take" href="#photos">photos</a><a href="#work">work</a
                   ><a href="#about">about</a>
+                  <button type="button" class="adjust" popovertarget="landOptions" aria-label="Landscape settings"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2 7h3m6 0h11M2 17h11m6 0h3"/><circle cx="8" cy="7" r="3"/><circle cx="16" cy="17" r="3"/></svg></button>
                 </nav>
               </header>
 
@@ -255,7 +176,6 @@
               </div>
               <footer>
                 <a href="https://nebela.dev/blog/" target="_blank" rel="noopener">all writing →</a
-                ><a id="returnMark" href="#essay" hidden>revisit mark ↗</a
                 ><span class="pair" role="group" aria-label="Photographs by place">
                   <span class="printLabel"
                     ><button id="shot" type="button" aria-live="polite">Ireland</button></span
@@ -429,19 +349,7 @@
                   <p class="sample">
                     The fact is, the SDET role scared me — that’s exactly why I took it.
                   </p>
-                  <a id="revisit" href="#essay" hidden
-                    ><span class="byPen">Revisit</span
-                    ><span class="phrase"
-                      ><span id="words"></span
-                      ><svg
-                        class="wave"
-                        viewBox="0 0 280 10"
-                        preserveAspectRatio="none"
-                        fill="none"
-                        aria-hidden="true"
-                      >
-                        <path pathLength="1" d="M2 5Q17 8 70 6C148 6 229 2 278 5" /></svg></span
-                  ></a>
+
                 </article>
                 <div class="sub">
                   <a href="https://nebela.dev/blog/" target="_blank" rel="noopener noreferrer"
@@ -970,409 +878,12 @@
                 <span id="portrait" aria-hidden="true"></span>
               </button>
             </section>
-            <section class="view" id="essay" hidden aria-label="Read the essay">
-              <div id="strip">
-                <div class="readerWrap">
-                  <a class="goBack" href="#writing"
-                    ><svg
-                      class="icon back"
-                      viewBox="0 0 20 20"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.55"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="M17 10H3m5.7-5.7L3 10l5.7 5.7" />
-                    </svg>
-                    Writing</a
-                  >
-                  <div class="tools">
-                    <button id="remember" title="Underline the first visible line or a selection">
-                      <svg
-                        class="icon"
-                        viewBox="0 0 21 21"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="1.7"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        aria-hidden="true"
-                      >
-                        <path d="M4 13l1-4 9-8 3.5 3.5-9 8-4.5.5ZM12 3l3.5 3.5" />
-                        <path d="M2 18q3 .7 8.3 0 4.7-.5 8.6.1" class="under" /></svg
-                      ><span>Mark place</span></button
-                    ><a id="md" href="{{article.md}}" download="i-left-frontend-for-sdet.md"
-                      >Markdown
-                      <svg
-                        class="icon"
-                        aria-hidden="true"
-                        viewBox="0 0 20 20"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="1.5"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                      >
-                        <path d="M10 2v11m-5-5 5 5 5-5M3 15v2h14v-2" /></svg
-                    ></a>
-                  </div>
-                </div>
-              </div>
-              <div role="status" id="markStatus" class="hiddenText"></div>
-              <div>
-                <article class="readerWrap" id="reading">
-                  <header>
-                    <h1 tabindex="-1">
-                      I left frontend <span class="term">for SDET,</span>
-                      <span class="term">then came back</span>
-                    </h1>
-                    <div class="credit">
-                      <a rel="author" href="#about" tabindex="-1">Maksym Nebela</a
-                      ><time datetime="2026-01-16">16 Jan 2026</time>
-                    </div>
-                  </header>
-
-                  <p>
-                    Have you ever been afraid to SSH into a Linux machine to retrieve some logs, or,
-                    God forbid, restart a failed service?
-                  </p>
-
-                  <p>
-                    Many of us live in the safe, local world of our IDEs and fancy, chromium-based
-                    browsers, with no need to escape from our comfort zones. I used to think that
-                    there was no point in challenging myself with CI issues when I could just wait
-                    for someone else to fix them. The code works locally. "80% coverage" AI-written
-                    tests pass. Whatever happens next isn't my problem, right? Now, I would argue
-                    otherwise.
-                  </p>
-
-                  <figure class="drawing">
-                    <img
-                      src="{{art/pipeline.png}}"
-                      alt="Hand-drawn build pipeline. A broken Node version stops the deploy. The note says “should be your responsibility”."
-                    />
-                  </figure>
-
-                  <h2>How & Why I switched to SDET</h2>
-
-                  <p>
-                    During my React premature-optimization era, a recruiter reached out to me with a
-                    role I was skeptical about. It was an emerging test automation team, so I'd be
-                    writing deployment configs, working with CI, and building E2E tests from
-                    scratch. After a few interviews, I realized my reluctance wasn't really about
-                    the role.
-                  </p>
-
-                  <p>It was <span>fear</span>.</p>
-
-                  <p>
-                    Fear of not being able to catch up with so many things that were new to me.
-                    Things I'd spent years avoiding would suddenly become my responsibility.
-                  </p>
-
-                  <p>
-                    Then, there's that cliché interview question: "Why should we hire you?" I never
-                    had a good answer. I could talk about reusable components and cutting-edge tech,
-                    but so could everyone else.
-                  </p>
-
-                  <p>The fact is, the SDET role scared me — that's exactly why I took it.</p>
-
-                  <h2>Being a SDET</h2>
-
-                  <p>
-                    The first thing you notice after becoming an SDET is that nobody really cares
-                    about you or your tests. Your work is either invisible or gets a quick "wow,
-                    great job," which is forgotten about the next day. Compared to highly visible
-                    frontend work, that sucks.
-                  </p>
-
-                  <figure class="curve">
-                    <svg
-                      viewBox="0 0 500 309"
-                      fill="none"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="M30 8v278h455" stroke="currentColor" opacity=".37" />
-                      <path
-                        d="M30 90C56 10 119 24 470 12"
-                        stroke="currentColor"
-                        stroke-width="2.4"
-                      />
-                      <path
-                        d="M30 285C291 285 402 287 470 115"
-                        stroke="var(--accent)"
-                        stroke-width="2.4"
-                      />
-                      <g fill="currentColor" font-size="14">
-                        <text x="146" y="46">Frontend</text>
-                        <text x="365" y="239" fill="var(--accent)">SDET</text>
-                        <text x="442" y="303">Effort</text>
-                        <text transform="translate(20,178) rotate(-90)">Visibility of work</text>
-                      </g>
-                    </svg>
-                    <figcaption>
-                      <span class="hiddenText"
-                        >Visibility rises quickly for frontend work and more gradually for test
-                        engineering. </span
-                      >completely made up and subjective chart
-                    </figcaption>
-                  </figure>
-
-                  <p>
-                    The difference is simple: a few hours spent on a new button or dialog produces
-                    something tangible you can immediately show. Testing doesn't work that way. You
-                    can spend months writing hundreds of tests, and unless you actively make them
-                    reliable and easy to use, nobody notices they exist at all.
-                  </p>
-
-                  <h3>Fighting for visibility</h3>
-                  <p>
-                    First of all, why do test results need visibility? The answer is simple: it is
-                    so failures get fixed quickly instead of sitting in the backlog. Failed tests
-                    are an accumulating trap, like a snowball rolling downhill — the more of them
-                    there are, the harder it becomes to stay sane. Over time, excessive failures
-                    further reduce visibility: once everything is red, the tests become little more
-                    than a waste of CPU cycles.
-                  </p>
-
-                  <p>
-                    When a team reaches the point where the test results are reviewed on every run,
-                    testing stops being noise and becomes a representation of a system's state.
-                  </p>
-
-                  <h3>How to achieve higher visibility</h3>
-
-                  <ol>
-                    <li>
-                      <strong>Camouflage the tests</strong><br />
-                      This might sound silly, but I've found it surprisingly effective. The idea is
-                      simple: make the tests behave like a real QA would. Our system automatically
-                      creates bugs with screenshots and replication steps, then assigns them to the
-                      dev team lead. Once the developer fixes the bug, they can mark it as resolved,
-                      and our test runner will either close the bug or reopen it with an updated
-                      description if the issue persists.
-                    </li>
-                    <li>
-                      <strong>Minimize the bugs</strong><br />
-                      Camouflaging tests is effective, but they can quickly lose their impact if too
-                      many bugs flood the system. With a constantly changing UI, some test failures
-                      are inevitable, but there are ways to reduce noise and keep bug reports
-                      minimal:
-                      <ul>
-                        <li>
-                          <strong>Dependency-aware execution:</strong> Every test has a list of
-                          "parent" tests (yes, we deliberately chose what's typically considered a
-                          bad practice in testing). For example, if the login fails, there's no
-                          point in running the remaining tests because they're guaranteed to fail.
-                          This speeds up execution and generates substantially fewer bugs. The same
-                          system applies when the site is down; we simply skip everything.
-                        </li>
-                        <li>
-                          <strong>Capping repeated failures:</strong> If the same error appears
-                          multiple times, we only log a limited number of bugs for it. For instance,
-                          if a random error dialog pops up, only 8 bugs are created instead of
-                          dozens.
-                        </li>
-                      </ul>
-                    </li>
-                    <li>
-                      <strong>Keep moving</strong><br />
-                      Always find new ways to improve or replace parts of the current workflow. Do
-                      you have problems with debugging failed deploys? Maybe you could write a quick
-                      parser of the logs and attach those to your reporting system. You can even
-                      vibe-code those.
-                    </li>
-                  </ol>
-
-                  <h3>Pragmatic approach to tests</h3>
-
-                  <p>
-                    Once I started writing tests full-time, I had all the time in the world to make
-                    my scenarios as sophisticated as possible. Did it help? No. I found that simpler
-                    tests bring higher ROI. They're easier to write, break less often, and build
-                    trust in the suite over time. You might argue that simple tests miss edge cases.
-                    In practice, clever tests harm the reputation of the reliable tests and are
-                    eventually closed with "By Design."
-                  </p>
-
-                  <h3>SDET should be resilient</h3>
-                  <p>
-                    Do you know the main enemy of reliable tests? <span>F</span><span>l</span
-                    ><span>a</span><span>k</span><span>y</span> environments. An SDET has to ensure
-                    that the deployments are stable; if current deployment pipelines are
-                    consistently failing, your tests are slowly rotting.
-                  </p>
-
-                  <p>
-                    Please make sure to write your own pipelines, or at least some wrappers, to
-                    guarantee a reliable schedule!
-                  </p>
-
-                  <figure class="drawing">
-                    <img
-                      src="{{art/testing.png}}"
-                      alt="A stick figure shields the tests and infrastructure from flaky deploys, broken UI selectors and random bugs."
-                    />
-                  </figure>
-
-                  <h3>Reduce friction</h3>
-                  <p>
-                    Be proactive when collaborating with other devs, treat them as your "customers".
-                    Always try to make their lives simpler; by doing so, you are one step closer to
-                    making tests a norm in the development workflow.
-                  </p>
-
-                  <h3>Have meaningful error messages</h3>
-
-                  <div class="ex">
-                    <h4>Bad</h4>
-                    <pre><code>Error: Protocol error (Runtime.callFunctionOn): Target closed. at CDPSession.send (/node_modules/playwright-core/lib/server/cdpSession.js:72:19)</code></pre>
-                    <p>What failed? Why? Nobody is reading that, sorry.</p>
-                  </div>
-                  <div class="ex">
-                    <h4>Also bad</h4>
-                    <pre><code>AssertionError: expected true to be false</code></pre>
-                    <p>Generic assertion with no context.</p>
-                  </div>
-                  <div class="ex">
-                    <h4>Good</h4>
-                    <pre><code>Login failed: "Submit" button not found after 10s.</code></pre>
-                    <p>Clear context and action.</p>
-                  </div>
-
-                  <p>
-                    Your error messages should tell you what failed and, ideally, make it obvious.
-                  </p>
-
-                  <h2>Coming back</h2>
-                  <h3>The decision</h3>
-                  <p>
-                    I'd been working as an SDET for more than a year. Even though it gave me
-                    life-changing lessons on how to approach my work, I still decided to switch back
-                    to frontend at the same company. The main reason is that the deeper you go, the
-                    more you build project-specific knowledge that doesn't transfer. The lessons got
-                    smaller.
-                  </p>
-
-                  <p>
-                    Honestly, I just missed the frontend, and now I'm no longer afraid to do some
-                    nasty CI stuff.
-                  </p>
-
-                  <h3>The move</h3>
-                  <p>
-                    Remember when I said broken pipelines should be your responsibility? It became
-                    clear to me that the resilience part applies not only to SDETs but also to all
-                    devs.
-                  </p>
-
-                  <p>
-                    The noticeable shift is that I no longer ignore failed CI. I check why something
-                    broke instead of waiting for someone else to notice. You won't always be able to
-                    fix it without proper DevOps knowledge, but it's worth learning — be the dev who
-                    actually cares!
-                  </p>
-
-                  <p>
-                    Writing a lot of tests changed how I write code. I pay more attention to edge
-                    cases and structure things so they're easy to test. For example, when using
-                    React, I now extract as much logic into plain JS functions as possible — no
-                    hooks, no components, no worrying about shallow vs. full DOM rendering.
-                  </p>
-
-                  <p>
-                    These days, good test titles might be all that's needed. AI can usually write
-                    good enough tests. But AI isn't yet great at knowing what to test. The scenarios
-                    still have to come from you.
-                  </p>
-
-                  <h2>Conclusion</h2>
-
-                  <p>Should every frontend dev do the same? Probably not.</p>
-
-                  <p>
-                    But find the thing that scares you. The thing you've been hoping someone else
-                    will handle. That's your version of this. It has also finally given me a real
-                    answer to that stupid interview question.
-                  </p>
-
-                  <p>
-                    Hit me up on X with the links below if you want to discuss pretty much
-                    anything.<br />Thank you for reading!
-                  </p>
-
-                  <div id="signOff" aria-hidden="true">{{byline}}</div>
-                  <footer class="sub">
-                    <a
-                      href="https://nebela.dev/blog/fe-sdet-fe-here-is-why/"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      >Original
-                      <svg
-                        class="icon external"
-                        viewBox="0 0 20 20"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="1.55"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        aria-hidden="true"
-                      >
-                        <path d="M5 15 15 5M5 5h10v10" /></svg></a
-                    ><a href="https://x.com/maksymnebela" target="_blank" rel="noopener noreferrer"
-                      >X
-                      <svg
-                        class="icon external"
-                        viewBox="0 0 20 20"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="1.55"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        aria-hidden="true"
-                      >
-                        <path d="M5 15 15 5M5 5h10v10" /></svg></a
-                    ><a href="mailto:maxim.nebela@gmail.com"
-                      >Email
-                      <svg
-                        class="icon external"
-                        viewBox="0 0 20 20"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="1.55"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        aria-hidden="true"
-                      >
-                        <path d="M5 15 15 5M5 5h10v10" /></svg></a
-                    ><a class="out" href="#writing"
-                      ><svg
-                        class="icon back"
-                        viewBox="0 0 20 20"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="1.55"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        aria-hidden="true"
-                      >
-                        <path d="M17 10H3m5.7-5.7L3 10l5.7 5.7" />
-                      </svg>
-                      Writing</a
-                    >
-                  </footer>
-                </article>
-              </div>
-            </section>
+            <section class="view" id="essay" hidden aria-label="Essay"></section>
           </main>
         </div>
       </div>
     </div>
+    {{edition}}
     <div id="assets" hidden>{{plates}}</div>
     <div id="selections" hidden>{{selections}}</div>
     <template id="rolls">
