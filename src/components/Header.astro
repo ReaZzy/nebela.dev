@@ -28,8 +28,8 @@ const path = Astro.url.pathname.replace(/\/?$/, "/");
   <nav aria-label="Site">
     {sections.map(([label, url]) => (
       <a
-        href={url}
-        data-astro-reload={url === "/photos/" ? "" : undefined}
+        href={path === url ? undefined : url}
+        data-astro-reload={url === "/photos/" && path !== url ? "" : undefined}
         aria-current={path === url ? "page" : path.startsWith(url) ? "true" : undefined}
       >
         {label}
