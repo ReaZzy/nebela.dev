@@ -175,6 +175,42 @@ for (const engine of [chromium, webkit]) {
     );
 
     await suite.test(
+      "About reserves scrollbar space without scrolling past the landscape",
+      async (t) => {
+        const page = await visit(browser, t, { width: 1280 });
+        await page.goto(host + "/about/");
+        await page.locator(".land[data-ready]").waitFor();
+        const checkSize = async (width, height) => {
+          await page.setViewportSize({ width, height });
+          await page.waitForFunction(
+            () =>
+              document.querySelector(".sky canvas").getBoundingClientRect().height === innerHeight
+          );
+          await settleType(page);
+          const layout = await page.evaluate(() => {
+            const viewport = document.documentElement;
+            const before = document.querySelector(".mast").getBoundingClientRect();
+            viewport.style.overflowY = "scroll";
+            const after = document.querySelector(".mast").getBoundingClientRect();
+            viewport.style.removeProperty("overflow-y");
+            return [
+              viewport.scrollHeight - innerHeight,
+              after.x - before.x,
+              after.width - before.width,
+            ];
+          });
+          assert.deepEqual(layout, [0, 0, 0], width + "px");
+        };
+        await checkSize(1280, 720);
+        await checkSize(1366, 768);
+        await checkSize(1440, 900);
+        await page.setViewportSize({ width: 390, height: 844 });
+        await settleType(page);
+        assert.ok(await page.evaluate(() => document.documentElement.scrollHeight > innerHeight));
+      }
+    );
+
+    await suite.test(
       "Masthead stays anchored across layouts and light ink survives theme changes",
       async (t) => {
         await Promise.all(
@@ -1034,6 +1070,49 @@ for (const engine of [chromium, webkit]) {
       }
     );
 
+    await suite.test(
+      "Portrait switches prepare adjacent photos and accept rapid input",
+      async (t) => {
+        const page = await visit(browser, t, { width: 1440, reducedMotion: "no-preference" });
+        const gate = Promise.withResolvers();
+        await page.route("**/04_06.webp", async (route) => {
+          await gate.promise;
+          await route.fallback();
+        });
+        try {
+          await page.goto(host + "/photos/coast-and-city/#frame-04-04");
+          await page.waitForFunction(() =>
+            ["03", "04", "05"].every(
+              (id) => document.querySelector("#frame-04-" + id + " img").naturalWidth > 0
+            )
+          );
+          // Navigate again as soon as the portrait starts fading away.
+          await page.evaluate(() => {
+            const next = document.querySelector(".pager a:last-child");
+            const portrait = document.querySelector("#frame-04-04");
+            const observer = new MutationObserver(() => {
+              if (!portrait.hasAttribute("data-outgoing")) return;
+              observer.disconnect();
+              next.click();
+            });
+            observer.observe(portrait, { attributeFilter: ["data-outgoing"] });
+            next.click();
+          });
+          await page.waitForURL("**/#frame-04-06");
+          await page.keyboard.press("ArrowRight");
+          await page.locator("#frame-04-07:not([hidden])").waitFor();
+        } finally {
+          gate.resolve();
+        }
+        await page.locator("[data-outgoing]").waitFor({ state: "detached" });
+        assert.equal(
+          await page.locator(".album figure:not([hidden])").getAttribute("id"),
+          "frame-04-07"
+        );
+        assert.equal(await page.locator(".album [inert]").count(), 0);
+      }
+    );
+
     await suite.test("Photo labels and actions stay anchored throughout the fade", async (t) => {
       const page = await visit(browser, t, { width: 320, reducedMotion: "no-preference" });
       await page.goto(host + "/photos/on-the-ridge/");
@@ -1079,6 +1158,7 @@ for (const engine of [chromium, webkit]) {
         const landscape = (img) => img.width > img.height;
         assert.equal(await current.evaluate(landscape), true);
         await page.locator(".photo-index a").nth(4).click();
+        await page.locator("#frame-04-04:not([hidden])").waitFor();
         assert.equal(await current.evaluate(landscape), false);
         assert.equal(await links.evaluate((el) => el.offsetTop), top);
         assert.equal(await page.locator(".album figure:visible").count(), 1);

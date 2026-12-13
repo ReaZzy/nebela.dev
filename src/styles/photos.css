@@ -470,15 +470,16 @@
   display: grid !important;
   visibility: hidden;
   pointer-events: none;
+  /* Keep offscreen originals lazy before gallery.ts assigns hidden. */
+  &:not([data-outgoing]) img {
+    display: none;
+  }
 }
 /* Both frames share the same grid cell, including during a resize. */
 .enhanced .album figure[data-outgoing] .enlarge {
   visibility: visible;
   background: var(--paper);
   z-index: 1;
-}
-.enhanced .album figure[hidden]:not([data-outgoing]) img {
-  display: none;
 }
 .enhanced.collection .album .enlarge {
   height: min(100cqi / var(--stage-ratio), clamp(20rem, 56svh, 41rem));
@@ -499,7 +500,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .enhanced .album:has([data-outgoing]) figure:not([hidden]) figcaption > div:first-child {
-    animation: caption-in 160ms ease-out;
+    animation: caption-in 115ms ease-out;
   }
   @keyframes caption-in {
     from {

@@ -160,8 +160,19 @@
 .archive .land {
   height: min(88vw, 52svh);
 }
-.profile .land {
-  height: min(64vw, 30svh);
+/* Let the landscape fill the space below the bio. Only the character's
+   clearance contributes to page height on a short desktop. */
+.profile {
+  --clearance: min(64vw, 30svh);
+  padding-bottom: var(--clearance);
+}
+@media (width > 48rem) {
+  .profile {
+    --clearance: min(10.5rem, 26svh);
+  }
+}
+.profile .land:not([data-ready]) .plate {
+  height: var(--clearance);
 }
 :is(.archive, .profile) .land .actor {
   width: clamp(88px, min(20vw, 23svh), 156px);
@@ -239,7 +250,7 @@
 }
 /* Let the sky and high peaks extend behind the page without exposing
    moving artwork outside its edges. */
-.cover .land {
+:is(.cover, .profile) .land {
   position: absolute;
   inset: 0;
   height: 100%;
@@ -252,7 +263,7 @@
     height: min(101.86vw, 30rem);
   }
 }
-:not(.cover) > .land[data-ready] {
+:not(.cover, .profile) > .land[data-ready] {
   overflow: clip visible;
   clip-path: inset(calc(100% - var(--altitude)) 0 0);
 }
