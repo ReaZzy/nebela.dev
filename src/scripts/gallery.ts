@@ -1,3 +1,5 @@
+export {};
+
 // All frames and their fragment links are present before this single-frame enhancement.
 const shots = [...document.querySelectorAll<HTMLElement>(".album figure")];
 const links = [...document.querySelectorAll<HTMLAnchorElement>(".photo-index a")];
