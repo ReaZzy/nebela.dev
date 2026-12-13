@@ -70,12 +70,6 @@
   font-weight: 580;
   letter-spacing: -0.022em;
 }
-.action .icon,
-.posts h2 .icon {
-  width: 1.24em;
-  height: 1.24em;
-  stroke-width: 1.85;
-}
 [data-theme="light"] .read h1 {
   color: #07140e;
   -webkit-text-stroke-width: 0.012em;
@@ -249,12 +243,6 @@
   border-top: 1px solid var(--rule);
   padding-top: 2rem;
   margin-top: 2rem;
-}
-.posts h2 .icon {
-  color: var(--fir);
-  width: 0.71em;
-  height: 0.71em;
-  vertical-align: -0.04em;
 }
 .lost main {
   padding-block: clamp(4rem, 11svh, 7rem) 1rem;

@@ -1,7 +1,7 @@
 ---
 import Layout from "@/layouts/Layout.astro";
 import Header from "@/components/Header.astro";
-import Icon from "@/components/Icon.astro";
+import EssayArrow from "@/components/EssayArrow.astro";
 import Landscape from "@/components/Landscape.astro";
 import Formats from "@/components/blog/Formats.astro";
 import RssLink from "@/components/blog/RssLink.astro";
@@ -49,7 +49,7 @@ const schema = {
                 <a href={post.path} data-astro-reload>
                   {post.title.slice(0, lastWord)}
                   <span class="keep">
-                    {post.title.slice(lastWord)} <Icon name="forward" />
+                    {post.title.slice(lastWord)} <EssayArrow />
                   </span>
                 </a>
               </h2>
