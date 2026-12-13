@@ -1,6 +1,7 @@
 // Republish the accessible PDF from the same built article. Keep Chromium out of
 // the deployment build so a static host only has to copy the checked-in edition.
 import { readFile, mkdir, writeFile, readdir } from "node:fs/promises";
+import sharp from "sharp";
 import { JSDOM, VirtualConsole } from "jsdom";
 import { chromium } from "playwright-core";
 import { PDFDocument, PDFHexString, PDFName } from "pdf-lib";
@@ -46,7 +47,8 @@ async function print(slug) {
     [...article.querySelectorAll("figure img")].map(async (img) => {
       const src = img.getAttribute("src");
       img.closest("figure").classList.add(src.split("/").pop().split(".")[0]);
-      img.src = await dataUrl("image/png", "dist" + src);
+      const { format } = await sharp("dist" + src).metadata();
+      img.src = await dataUrl(format === "svg" ? "image/svg+xml" : "image/" + format, "dist" + src);
     })
   );
   for (const heading of article.querySelectorAll("h4")) {

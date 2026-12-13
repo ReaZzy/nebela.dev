@@ -4,6 +4,7 @@ import { fromHtml } from "hast-util-from-html";
 import { toHtml } from "hast-util-to-html";
 import { visit } from "unist-util-visit";
 import { ME, absolute } from "@/constants/me";
+import { inspectArtwork } from "./artwork";
 import { renderPost } from "./article";
 import type { BlogPost } from "@/utils/blog";
 
@@ -77,7 +78,7 @@ export async function makeEpub(post: BlogPost) {
   };
   const manifest = await Promise.all(
     [...images].map(async ([name, path], index) => {
-      const type = name.endsWith(".svg") ? "image/svg+xml" : "image/png";
+      const { type } = await inspectArtwork(path);
       files["EPUB/" + name] = await readFile("public" + path);
       return `<item id="image-${index}" href="${escape(name)}" media-type="${type}"/>`;
     })

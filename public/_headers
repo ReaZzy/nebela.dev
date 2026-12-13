@@ -10,3 +10,13 @@
   Content-Type: application/rss+xml; charset=utf-8
 /_astro/*
   Cache-Control: public, max-age=31536000, immutable
+/fonts/*
+  Cache-Control: public, max-age=604800
+/scenes/*
+  Cache-Control: public, max-age=86400
+/photos/series/*
+  Cache-Control: public, max-age=86400
+/writing/*
+  Cache-Control: public, max-age=86400
+/og/*
+  Cache-Control: public, max-age=3600

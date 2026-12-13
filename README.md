@@ -1,6 +1,6 @@
 # nebela.dev
 
-Astro generates the cover, Writing, individual posts, photo series, About and CV as separate HTML documents. The Cloudflare worker renders missing pages with HTTP 404. The primary links, article text, contents, footnotes and photographs work without JavaScript.
+Astro generates the cover, Writing, individual posts, photo series, About and CV as separate HTML documents. Cloudflare serves the generated `404.html` for missing paths with HTTP 404. The deployment uses static assets only. The primary links, article text, contents, footnotes and photographs work without JavaScript.
 
 ## Architecture
 

@@ -67,6 +67,16 @@ for (const engine of [chromium, webkit]) {
       assert.equal(await land.getAttribute("data-paused"), "true");
     });
 
+    await t.test("Light paper keeps dark outlines without JavaScript", async (t) => {
+      const page = await visit(browser, t, { width: 1280, script: false });
+      await page.goto(host + "/");
+      const stroke = await page
+        .locator('.actor .figure:first-child [stroke="#f3f0e7" i]')
+        .first()
+        .evaluate((el) => getComputedStyle(el).stroke);
+      assert.equal(stroke, "rgb(24, 41, 31)");
+    });
+
     await t.test("Writing keeps the pixel titles, and reading works with a keyboard", async (t) => {
       const page = await visit(browser, t);
       await page.goto(host + "/");

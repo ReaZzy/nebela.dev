@@ -17,14 +17,15 @@ interface Props {
     | "lost";
   schema?: Record<string, unknown>;
   image?: string;
+  imageAlt?: string;
 }
 
-const { title, description, page, schema, image } = Astro.props;
-const path = Astro.url.pathname.replace(/\/?$/, "/");
-const canonical = absolute(path);
+const { title, description, page, schema, image, imageAlt } = Astro.props;
+const error = page === "lost";
+const path = error ? "" : Astro.url.pathname.replace(/\/?$/, "/");
+const canonical = error ? undefined : absolute(path);
 const kind = page === "reader" ? "article" : page === "profile" ? "profile" : "website";
 const preview = image || `/og/${path.slice(1, -1) || "home"}.png`;
-const error = page === "lost";
 ---
 
 <!doctype html>
@@ -66,6 +67,14 @@ const error = page === "lost";
           <meta property="og:title" content={title} />
           <meta property="og:description" content={description} />
           <meta property="og:image" content={absolute(preview)} />
+          <meta property="og:image:alt" content={imageAlt ?? title} />
+          <meta property="og:locale" content="en_GB" />
+          {!image && (
+            <>
+              <meta property="og:image:width" content="1200" />
+              <meta property="og:image:height" content="630" />
+            </>
+          )}
           <meta name="twitter:card" content="summary_large_image" />
         </>
       )

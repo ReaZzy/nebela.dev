@@ -7,7 +7,7 @@ import type { Element, Root } from "hast";
 import { absolute, person } from "@/constants/me";
 import { sourceFor, type BlogPost } from "@/utils/blog";
 import { readFile } from "node:fs/promises";
-const chart = await readFile("public/writing/visibility.svg", "utf8");
+import { inspectArtwork } from "./artwork";
 
 export interface Chapter {
   id: string;
@@ -68,11 +68,6 @@ function notes(el: Element) {
   if ("dataFootnoteBackref" in props) props.role = "doc-backlink";
 }
 
-const dimensions: Record<string, [number, number]> = {
-  "/writing/pipeline.png": [1413, 332],
-  "/writing/testing.png": [844, 510],
-};
-
 function captionedImage(block: Element) {
   const [img] = block.children;
   if (
@@ -85,7 +80,6 @@ function captionedImage(block: Element) {
   const src = String(img.properties.src);
   const [caption, comment] = String(img.properties.title).split("*");
   delete img.properties.title;
-  if (dimensions[src]) [img.properties.width, img.properties.height] = dimensions[src];
   const figure = h("figure", { className: src.endsWith(".svg") ? "graph" : "sketch" }, [
     img,
     h("figcaption", h("p", comment ? [caption, h("em", comment)] : caption)),
@@ -100,13 +94,21 @@ function feedBody(root: Root, url: string) {
       const value = el.properties[key];
       if (typeof value === "string") el.properties[key] = new URL(value, url).href;
     }
+    // Feed readers do not load the site's theme styles.
+    if (el.tagName === "img" && el.properties.src) {
+      const file = new URL(String(el.properties.src)).pathname;
+      if (file === "/writing/pipeline.png" || file === "/writing/testing.png")
+        el.properties.style = "background-color:#161c19;max-width:100%;height:auto";
+      if (file === "/writing/visibility.svg")
+        el.properties.style = "background-color:#fafaf4;max-width:100%;height:auto";
+    }
     delete el.properties.tabIndex;
   });
   return toHtml(feed);
 }
 
 // Make a web edition from the same semantic body that feeds and text parsers receive.
-function enhance(root: Root) {
+function enhance(root: Root, chart: string | undefined) {
   const chapters: Chapter[] = [{ id: "opening", text: "Opening", items: [] }];
   visit(root, "element", (el) => {
     const { tagName, properties: props } = el;
@@ -128,7 +130,7 @@ function enhance(root: Root) {
       const image = el.children[0];
       if (image?.type !== "element" || image.tagName !== "img" || !image.properties.src) return;
       const src = String(image.properties.src);
-      if (src === "/writing/visibility.svg") {
+      if (chart && src === "/writing/visibility.svg") {
         const svg = fromHtml(chart.trim(), { fragment: true }).children[0] as Element;
         svg.properties = { ...svg.properties, ariaHidden: "true", focusable: "false" };
         delete svg.properties.ariaLabel;
@@ -160,10 +162,22 @@ async function compilePost(post: BlogPost) {
   const url = absolute(post.path);
   const root = fromHtml(await source.compiledContent(), { fragment: true });
   const images: string[] = [];
+  const artwork: Promise<void>[] = [];
   visit(root, "element", (el) => {
     const p = el.properties;
     if (el.tagName === "p") captionedImage(el);
-    if (el.tagName === "img") images.push(absolute(String(p.src)));
+    if (el.tagName === "img") {
+      const src = String(p.src);
+      images.push(absolute(src));
+      if (src.startsWith("/writing/") && !src.endsWith(".svg")) {
+        artwork.push(
+          inspectArtwork(src).then(({ width, height }) => {
+            p.width = width;
+            p.height = height;
+          })
+        );
+      }
+    }
     if (typeof p.id === "string") p.id = anchors[p.id] ?? p.id;
     if (typeof p.href === "string" && p.href.startsWith("#")) {
       const id = p.href.slice(1);
@@ -171,9 +185,13 @@ async function compilePost(post: BlogPost) {
     }
     notes(el);
   });
+  await Promise.all(artwork);
+  const chart = images.includes(absolute("/writing/visibility.svg"))
+    ? await readFile("public/writing/visibility.svg", "utf8")
+    : undefined;
   const text = toText(root).trim();
   const content = feedBody(root, url);
-  const chapters = enhance(root);
+  const chapters = enhance(root, chart);
   const schema = {
     "@context": "https://schema.org",
     "@type": "BlogPosting",

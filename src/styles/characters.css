@@ -36,3 +36,12 @@
   fill: #a4b1ac;
   stroke: #344842;
 }
+/* Without the theme script, keep the outline visible on light paper. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) .figure [stroke="#f3f0e7" i] {
+    stroke: #18291f;
+  }
+  :root:not([data-theme]) .figure [fill="#f3f0e7" i] {
+    fill: #193929;
+  }
+}

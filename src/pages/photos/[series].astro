@@ -49,6 +49,7 @@ const description = named
   description={description}
   schema={schema}
   image={frames[0].large}
+  imageAlt={frames[0].alt}
 >
   <div class="field">
     <Header />
@@ -62,8 +63,10 @@ const description = named
             aria-keyshortcuts="ArrowLeft"><Icon name="back" /></a
           >
           <span role="status" aria-atomic="true">01 / {numberLabel(frames.length - 1)}</span>
-          <a href={`#${frames[1].id}`} aria-label="Next photograph" aria-keyshortcuts="ArrowRight"
-            ><Icon name="forward" /></a
+          <a
+            href={`#${(frames[1] ?? frames[0]).id}`}
+            aria-label="Next photograph"
+            aria-keyshortcuts="ArrowRight"><Icon name="forward" /></a
           >
         </div>
       </div>

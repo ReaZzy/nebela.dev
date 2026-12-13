@@ -93,6 +93,9 @@ test("Reader shows publication date and reading time, with authorship only in me
     "how-why-i-switched-to-sdet",
     "have-meaningful-error-messages",
     "good",
+    "bad",
+    "also-bad",
+    "good",
     "coming-back",
     "ref-1",
     "note-1",
@@ -237,6 +240,9 @@ test("Published section links and drawing URLs survive the site migration", () =
     "sdet-should-be-resilient",
     "reduce-friction",
     "have-meaningful-error-messages",
+    "bad",
+    "also-bad",
+    "good",
     "coming-back",
     "the-decision",
     "the-move",
@@ -264,4 +270,12 @@ test("Every cover frame has wide and phone artwork in both themes", () => {
       assert.equal(read(image).toString("ascii", 8, 12), "WEBP", image);
     }
   }
+});
+
+test("Static hosting has a self-contained 404 route without canonical metadata", () => {
+  const page = parse(read("/404.html"), host + "/missing/nested/page");
+  assert.equal(page.querySelector('meta[name="robots"]').content, "noindex");
+  assert.equal(page.querySelector('link[rel="canonical"],meta[property="og:url"]'), null);
+  assert.equal(page.querySelector("main a").href, host + "/");
+  assert.ok(!existsSync("dist/_worker.js"));
 });
