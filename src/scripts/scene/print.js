@@ -204,21 +204,24 @@ function* inkRows(frame, cfg) {
       const seed = Math.imul((col | 0) + 173 * (line | 0), 0x9e3779b1) >>> 24;
       const dx = col % 1;
       const stroke =
-        dy > 0.17 &&
-        dy < 0.78 &&
-        seed > 37 &&
-        (Math.abs(dx - 0.5 + (dy - 0.5) * ((seed & 3) - 1.5)) < 0.15 ||
-          (dy > 0.54 && dy < 0.72 && dx > 0.1 && dx < 0.88 && seed & 4));
-      const strength = light ? 1 - t : t;
-      const accent = light ? 0x162e27 : (stock > 0.5 ? highlight : base).glint;
-      const alpha = stroke ? (0.08 + 0.58 * strength) * (id === "water" ? 0.66 : 1) : 0;
+        dy > 0.16 &&
+        dy < 0.8 &&
+        seed > 24 &&
+        (Math.abs(dx - 0.5 + (dy - 0.5) * ((seed & 3) - 1.5)) < 0.17 ||
+          (dy > 0.52 && dy < 0.74 && dx > 0.1 && dx < 0.88 && seed & 4));
+      const glint = (stock > 0.5 ? highlight : base).glint;
+      const darkMark = light && t >= 0.32;
+      const accent = darkMark ? 0x0d1f1a : glint;
+      const strokeStrength = light
+        ? darkMark
+          ? 0.36 + 0.44 * phase(t, 0.32, 0.9)
+          : 0.28 + 0.34 * (1 - t / 0.32)
+        : 0.22 + 0.62 * t;
+      const alpha = stroke ? strokeStrength * (id === "water" ? 0.82 : 1) : 0;
       for (let c = 0; c < 3; c++) {
-        const color = mix(
-          mix(inks[at + c], second[at + c], stock),
-          (accent >> (16 - 8 * c)) & 255,
-          alpha
-        );
-        a[k + c] = light ? mix(color, paper[c], 0.05 + 0.24 * value) : color;
+        const inkColor = mix(inks[at + c], second[at + c], stock);
+        const baseColor = light ? mix(inkColor, paper[c], 0.05 + 0.24 * value) : inkColor;
+        a[k + c] = mix(baseColor, (accent >> (16 - 8 * c)) & 255, alpha);
       }
       a[k + 3] *= opacity * coverage * margin;
     }

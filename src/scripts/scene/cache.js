@@ -2,7 +2,7 @@ import { draw } from "./math.js";
 
 const DB_NAME = "landscape-cache";
 const STORE = "prints";
-const VERSION = "v1|";
+const VERSION = "v2|";
 const MAX_ENTRIES = 12;
 
 let dbPromise = null;
