@@ -71,17 +71,11 @@ test("Footnotes and navigation use native links without reader controls", () => 
     }
   }
 });
-test("Back links frame the essay and Copy Markdown is the last action", () => {
-  for (const [page, href] of [
-    [article, "https://nebela.dev/blog"],
-    [single, "https://nebela.dev/blog"],
-    [readOutput("index.html"), "#writing"],
-  ]) {
+test("The essay omits back links and keeps Copy Markdown last", () => {
+  for (const page of [article, single, readOutput("index.html")]) {
     const reader = page.slice(page.indexOf('<div id="edition"'));
-    const back = `<a class="back-posts" href="${href}">← Back to all posts</a>`;
-    assert.equal(reader.split(back).length, 3);
-    assert.ok(reader.indexOf(back) < reader.indexOf("<article "));
-    assert.ok(reader.lastIndexOf(back) > reader.indexOf("</article>"));
-    assert.ok(reader.indexOf(">PDF</a>") < reader.indexOf(">Copy Markdown</button>"));
+    assert.ok(!reader.includes("Back to all posts"));
+    const actions = reader.match(/<div class="downloads">([\s\S]*?)<\/div>/)[1];
+    assert.match(actions, /PDF<\/a>\s*<button[^>]*>Copy Markdown<\/button>/);
   }
 });

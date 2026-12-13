@@ -6,7 +6,7 @@ An offline study of nebela.dev. The essay supplies the letters that form the lan
 
 Open `dist/index.html` for the landing page and the full transition, or `dist/essay.html` for the standalone reader. These files work offline. The author and contact links go to the public site, X or your email client.
 
-Select the headline on the landing page. In the reader, the logotype returns to the index. Browser Back and Escape work too. Both “Back to all posts” links return to Writing. In the standalone reader they open the public blog index, and the logotype opens the public homepage.
+Select the headline on the landing page. In the reader, the logotype returns to the index. Browser Back and Escape work too. In the standalone reader the logotype opens the public homepage.
 
 On desktop, the sidebar stays in place. The active chapter expands to show its subsections and collapses when you leave it. On mobile, the header scrolls away and sharing and downloads follow the footnote. Tap the miniature landscape at the top to open Chapters or drag horizontally to move through the essay. The SDET reference links to a note at the end of the essay. Follow its return arrow to resume reading.
 

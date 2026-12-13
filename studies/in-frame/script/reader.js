@@ -337,13 +337,6 @@ const settings = {
     range: [147, 26],
     copy: lettering,
   },
-  about: {
-    host: $("#self"),
-    output: $("#portrait"),
-    img: new Image(),
-    range: [156, 27],
-    copy: $("#intro").textContent.trim().replace(/\s+/g, " "),
-  },
 };
 let fontsReady = false,
   queue = 0;
@@ -355,7 +348,7 @@ function reprint() {
     w = host.clientWidth,
     h = host.clientHeight;
   if (!w || !h || !img.complete || !img.naturalWidth) return;
-  const manuscript = $("#about").hasAttribute("data-ink");
+  const manuscript = false;
   const code = [w, h, night.matches, manuscript, copy].join("-");
   if (source.last === code) return;
   source.last = code;
@@ -427,28 +420,6 @@ function startLandscape() {
     });
   night.addEventListener?.("change", () => update());
 }
-
-function switchPage() {
-  const area = $("#about"),
-    btn = $("#penSwitch"),
-    on = area.toggleAttribute("data-ink");
-  btn.setAttribute("aria-pressed", String(on));
-  btn.title = on ? "Read the typed version" : "Write the page by hand";
-  update(true);
-  const bio = $("#intro p");
-  for (const a of bio.getAnimations()) a.cancel();
-  animate(
-    bio,
-    [
-      { opacity: 0.42, translate: "0 2px" },
-      { opacity: 1, translate: "0 0" },
-    ],
-    189
-  );
-  if ($("#portrait canvas"))
-    animate($("#portrait canvas"), [{ opacity: 0.42 }, { opacity: 1 }], 220);
-}
-$("#penSwitch").onclick = switchPage;
 
 const poses = { writing: "writer", photos: "look", work: "design", about: "wave", essay: "writer" };
 const markerParts = $$("svg > g", statue),

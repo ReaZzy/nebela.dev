@@ -102,9 +102,8 @@
                 >
                   {{signature}}
                 </button>
-                <nav>
-                  <a id="take" href="#photos">photos</a><a href="#work">work</a
-                  ><a href="#about">about</a>
+                <nav aria-label="Site">
+                  <a id="take" href="#photos">photos</a><a href="#about" id="profileLink">about</a>
                   <button type="button" class="adjust" popovertarget="landOptions" aria-label="Landscape settings"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M2 7h3m6 0h11M2 17h11m6 0h3"/><circle cx="8" cy="7" r="3"/><circle cx="16" cy="17" r="3"/></svg></button>
                 </nav>
               </header>
@@ -174,7 +173,53 @@
                   God forbid, restart a failed service?
                 </p>
               </div>
+              <main id="about" class="lead" aria-labelledby="aboutTitle" hidden>
+                <div id="bio">
+                  <h1 id="aboutTitle" tabindex="-1">Hi, I’m Maksym.</h1>
+                  <p>
+                    I’m from Ukraine and live in Prague. I <button data-actor="code">write code</button>,
+                    <button data-actor="run">run</button> along the Vltava and
+                    <button data-actor="photo">take photos</button> on the way.
+                  </p>
+                </div>
+                <ul id="experience" aria-label="Work experience" role="list">
+                  <li>
+                    <h2><a href="https://www.veeam.com/">Veeam</a></h2>
+                    <div class="roles">
+                      <div>
+                        <h3>Software Engineer, Frontend <span><i aria-hidden="true">· </i><time datetime="2026-01">Jan 2026</time> – Present</span></h3>
+                        <p>Building enterprise backup and recovery interfaces. Co-leading an internal AI platform for code review and automated bug fixing.</p>
+                      </div>
+                      <div>
+                        <h3>Software Engineer, SDET <span><i aria-hidden="true">· </i><time datetime="2024-11">Nov 2024</time> – <time datetime="2025-12">Dec 2025</time></span></h3>
+                        <p>Built testing infrastructure from scratch, including a custom Playwright runner, cloud provisioning and CI/CD pipelines.</p>
+                      </div>
+                    </div>
+                  </li>
+                  <li>
+                    <h2><a href="https://www.rferl.org/" aria-label="RFE/RL, Radio Free Europe/Radio Liberty">RFE/RL</a></h2>
+                    <p>Built publishing tools for journalists.</p>
+                    <small>2023–24</small>
+                  </li>
+                  <li>
+                    <h2><a href="https://iguana.technology/case-studies/campiri/" aria-label="Prague Labs, Campiri case study">Prague Labs</a></h2>
+                    <p>Built booking calendars and chat for <a href="https://www.campiri.com/">Campiri</a>.</p>
+                    <small>2022–23</small>
+                  </li>
+                  <li>
+                    <h2><a href="https://nebela.dev/cv/#dalyoko--remote-ukraine" aria-label="Dalyoko, role on my CV">Dalyoko</a></h2>
+                    <p>Led a team of three junior developers.</p>
+                    <small>2021–22</small>
+                  </li>
+                </ul>
+              </main>
               <footer>
+                <nav id="contacts" aria-label="Contact and profiles" hidden>
+                  <a href="mailto:maxim.nebela@gmail.com" aria-label="Email Maksym">Email</a>
+                  <a href="https://github.com/ReaZzy">GitHub</a>
+                  <a href="https://www.linkedin.com/in/maksym-nebela/">LinkedIn</a>
+                  <a href="https://nebela.dev/cv/" aria-label="CV, Maksym Nebela">CV</a>
+                </nav>
                 <a href="https://nebela.dev/blog/" target="_blank" rel="noopener">all writing →</a
                 ><span class="pair" role="group" aria-label="Photographs by place">
                   <span class="printLabel"
@@ -234,7 +279,6 @@
             <nav aria-label="Main" id="nav">
               <a href="#writing" aria-current="page">Writing</a>
               <a href="#photos">Photos</a>
-              <a href="#work">Work</a>
               <a href="#about">About</a>
               <div id="cursor" aria-hidden="true">
                 <svg
@@ -480,403 +524,6 @@
                 </div>
                 <div id="spoken" aria-live="polite" class="hiddenText"></div>
               </div>
-            </section>
-            <section class="view" id="work" hidden aria-label="Work">
-              <div class="wrap desk">
-                <h1 class="hiddenText">Work</h1>
-                <div class="career">
-                  <div
-                    class="employers"
-                    role="tablist"
-                    aria-label="Employers"
-                    aria-orientation="vertical"
-                  >
-                    <button id="at0" aria-controls="job0" role="tab" aria-selected="true">
-                      <span>Veeam</span>
-                    </button>
-                    <button
-                      id="at1"
-                      aria-controls="job1"
-                      role="tab"
-                      aria-selected="false"
-                      tabindex="-1"
-                      aria-label="RFE/RL, Radio Free Europe/Radio Liberty"
-                    >
-                      <span>RFE/RL</span>
-                    </button>
-                    <button
-                      id="at2"
-                      aria-controls="job2"
-                      role="tab"
-                      aria-selected="false"
-                      tabindex="-1"
-                    >
-                      <span>Prague Labs</span>
-                    </button>
-                    <button
-                      id="at3"
-                      aria-controls="job3"
-                      role="tab"
-                      aria-selected="false"
-                      tabindex="-1"
-                    >
-                      <span>Dalyoko</span>
-                    </button>
-                  </div>
-                  <div id="folder">
-                    <article class="job" id="job0" role="tabpanel" aria-labelledby="at0">
-                      <button
-                        class="sketch"
-                        aria-label="Replay the parallel test runs"
-                        title="Replay"
-                      >
-                        <svg viewBox="0 0 310 145" aria-hidden="true">
-                          <g class="ink" stroke-linecap="round" stroke-linejoin="round" fill="none">
-                            <path
-                              class="fine"
-                              d="M37 46q-11 0-15 6l-9 10m22 9-9 13M21 57l-4 12M31 70l-3 5M91 33l-7-8m19 4-4-13M118 33l2-8"
-                            />
-                            <g class="runnable" transform="rotate(-7 83 63)">
-                              <path class="page" d="M42 43Q81 40 122 42L121 102Q81 101 43 103Z" />
-                              <path
-                                class="fine"
-                                d="M43 56Q69 53 121 55M51 49l.6 0M58 48.8h.6M65 48.6h.6"
-                              />
-                              <path class="tick" pathLength="1" d="M67 79l8 9Q85 73 97 64" />
-                            </g>
-                            <g class="runnable" transform="rotate(4 246 69)">
-                              <path class="page" d="M181 32Q223 29 261 33L260 95Q215 93 183 97Z" />
-                              <path
-                                class="fine"
-                                d="M182 46Q216 45 260 46M190 39h.7M197 39h.6M204 39h.6"
-                              />
-                              <path class="tick" pathLength="1" d="M208 68Q214 72 217 79L238 57" />
-                            </g>
-                            <g class="runnable" transform="rotate(-1 153 91)">
-                              <path
-                                class="page"
-                                d="M104 58Q142 55 201 57L199 132Q150 129 104 131Z"
-                              />
-                              <path
-                                class="fine"
-                                d="M105 74Q154 71 200 73M114 66h.7M121 65h.6M128 65h.6"
-                              />
-                              <path class="tick" pathLength="1" d="M134 102l11 12Q155 98 174 84" />
-                            </g>
-                            <path
-                              class="fine"
-                              d="M268 54q18 5 26 19M273 61l7 6M209 120l10-6m-2 14l16-3"
-                            />
-                          </g>
-                        </svg>
-                      </button>
-                      <div class="info">
-                        <span>Software engineer</span><span>Nov 2024 – now</span>
-                      </div>
-                      <p>
-                        I built a test runner that could set up environments and run tests in
-                        parallel. Now I work on frontend features and evaluate AI agents.
-                      </p>
-                    </article>
-                    <article class="job" id="job1" role="tabpanel" aria-labelledby="at1" hidden>
-                      <button
-                        class="sketch"
-                        aria-label="Replay the editor turning into a newspaper"
-                        title="Replay"
-                      >
-                        <svg viewBox="0 0 310 145" aria-hidden="true">
-                          <g class="ink" stroke-linecap="round" stroke-linejoin="round" fill="none">
-                            <g class="edit-sheet" transform="rotate(-6 88 71)">
-                              <path class="page" d="M25 29Q63 27 124 29L125 111L27 114Z" />
-                              <path class="fine" d="M26 44L123 43M35 36h.6M42 36h.9M49 36h.6" />
-                              <path d="M41 59Q63 56 96 57M41 68h50M42 81l67 .8M42 91Q78 90 89 91" />
-                              <path class="blue" d="M95 85v13M91 85h9m-9 13h8" />
-                            </g>
-                            <path
-                              class="blue linkdraw"
-                              pathLength="1"
-                              d="M134 68Q148 56 170 63M160 53l12 10-13 6"
-                            />
-                            <g class="paperout" transform="rotate(6 235 74)">
-                              <path d="M266 45l18-1-2 77q-1 6-10 6l-49-2" class="page" />
-                              <path
-                                d="M184 17Q218 15 267 18L267 117Q268 125 273 127L194 127Q183 127 184 114Z"
-                                class="page"
-                              />
-                              <path
-                                d="M193 44l65-.9M193 52Q224 50 259 51M193 73v-14L222 59L223 88L193 89Z"
-                                class="fine"
-                              />
-                              <text x="191" y="39" class="scribble">News</text>
-                              <path class="blue" d="M195 82l8-8 7 6 6-4 5 6M213 66q4-3 4 2t-4 0z" />
-                              <path
-                                class="fine"
-                                d="M231 61l26-.5M231 68l24-.3M231 75h26M231 82h17M194 98l62-1M194 105h63M194 113h49"
-                              />
-                            </g>
-                          </g>
-                        </svg>
-                      </button>
-                      <div class="info">
-                        <span>Frontend developer</span><span>Apr 2023 – Oct 2024</span>
-                      </div>
-                      <p>
-                        At Radio Free Europe/Radio Liberty, I rebuilt parts of the editor
-                        journalists used to publish their stories. I moved old screens and dialogs
-                        to React.
-                      </p>
-                    </article>
-                    <article class="job" id="job2" role="tabpanel" aria-labelledby="at2" hidden>
-                      <button
-                        class="sketch"
-                        aria-label="Replay the Campiri camper van"
-                        title="Replay"
-                      >
-                        <svg viewBox="0 0 310 145" aria-hidden="true">
-                          <g class="ink" stroke-linecap="round" stroke-linejoin="round" fill="none">
-                            <path
-                              class="fine"
-                              d="M20 121l40 1m9 0q83 2 213-2m-65 9 45-1m-232 1 32-1"
-                            />
-                            <g class="van">
-                              <g class="cab">
-                                <path
-                                  class="page"
-                                  d="M62 105L61 43Q61 30 73 30Q126 28 208 29Q222 27 228 45L241 73Q248 75 250 83L251 104Q155 108 62 105Z"
-                                />
-                                <path
-                                  d="M91 29L91 18Q118 15 142 17L145 28M163 29V17Q184 13 199 18V29M72 30L80 26Q126 25 207 25L216 29"
-                                />
-                                <path
-                                  class="fine"
-                                  d="M101 18l10 9m14-10 7 10M173 16l8 9m5-9 7 10"
-                                />
-                                <path
-                                  d="M74 44L126 43L127 69L75 70ZM139 43Q162 42 178 43L179 104M139 44V104M148 50H169L169 69L148 69ZM172 77l.1 3M190 43L215 43Q221 56 225 68H191ZM223 42L228 42 241 71 233 70Z"
-                                />
-                                <path
-                                  class="blue"
-                                  d="M62 83Q105 80 135 82M184 82L242 80M64 89L136 89M185 88L232 87M83 56l8-6m-4 11 13-11M200 59l7-7"
-                                />
-                                <path
-                                  class="fine"
-                                  d="M111 45v22M68 45l1 28m146-3v26m-16-19h-7M59 66q-8 1-3 10h6M61 94Q52 92 55 103L63 102M244 83h6M245 95l10 1 1 8-7 1M71 105a25 25 0 0 1 48 0M185 105q6-19 24-19 17 2 21 18"
-                                />
-                              </g>
-                              <g class="tires">
-                                <path
-                                  class="page"
-                                  d="M94 91C73 89 72 122 94 122C115 124 117 91 94 91ZM207 91C185 92 188 122 207 122C228 122 228 90 207 91Z"
-                                />
-                                <path class="blue" d="M95 98a8 8 0 1 1-1 0m113 0a8 8 0 1 1-1 0" />
-                                <path class="fine" d="M90 105l4 4 4-3M204 105l4 4 4-4" />
-                              </g>
-                            </g>
-                            <path class="fine drive" d="M41 63H23M47 85Q25 86 13 85M43 96H30" />
-                          </g>
-                        </svg>
-                      </button>
-                      <div class="info">
-                        <span>Frontend developer</span><span>Jun 2022 – Mar 2023</span>
-                      </div>
-                      <p>
-                        At Prague Labs I worked on Campiri, a camper van rental site. I built
-                        booking calendars, chat between guests and hosts, and a multilingual blog.
-                      </p>
-                    </article>
-                    <article class="job" id="job3" role="tabpanel" aria-labelledby="at3" hidden>
-                      <button
-                        class="sketch"
-                        aria-label="Replay the journey from Airtable to a static page"
-                        title="Replay"
-                      >
-                        <svg viewBox="0 0 310 145" aria-hidden="true">
-                          <g class="ink" stroke-linecap="round" stroke-linejoin="round" fill="none">
-                            <g class="edit-sheet" transform="rotate(-5 67 72)">
-                              <path class="page" d="M16 40Q61 38 101 40L103 109L16 110Z" />
-                              <path
-                                d="M16 55Q50 53 102 55M18 72Q55 71 101 72M17 89L101 90M47 40Q46 75 47 108M78 40L79 108"
-                              />
-                              <path class="blue" d="M54 62l15-2M55 66l8-1" />
-                              <path class="fine" d="M25 47l9 .1M56 46h13M84 46h11" />
-                            </g>
-                            <path
-                              class="linkdraw"
-                              pathLength="1"
-                              d="M113 65Q148 45 190 66M179 54l12 12-15 4"
-                            />
-                            <text x="117" y="95" class="scribble small">build</text>
-                            <g class="paperout" transform="rotate(5 242 74)">
-                              <path class="page" d="M201 33L292 32L294 111Q252 109 202 111Z" />
-                              <path
-                                class="fine"
-                                d="M201 47Q240 45 292 47M208 40h.8M215 40h.6M222 40h.8"
-                              />
-                              <path
-                                d="M212 55L247 55L247 87L212 88ZM257 57h25M257 65l24 1M256 74h18M212 97Q238 96 281 96"
-                              />
-                              <path
-                                class="blue"
-                                d="M214 82l8-12 8 7 5-6 10 11M239 61q-4 0-4 3t4 3 3-3-3-3"
-                              />
-                            </g>
-                          </g>
-                        </svg>
-                      </button>
-                      <div class="info">
-                        <span>Frontend developer</span><span>Dec 2021 – Jun 2022</span>
-                      </div>
-                      <p>
-                        I connected Airtable to GitLab CI. Editing a row triggered a Node.js script
-                        that pulled the new content into a static site.
-                      </p>
-                    </article>
-                  </div>
-                </div>
-                <div class="sub">
-                  <a href="https://nebela.dev/cv/" target="_blank" rel="noopener noreferrer"
-                    >CV
-                    <svg
-                      class="icon external"
-                      viewBox="0 0 20 20"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.55"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="M5 15 15 5M5 5h10v10" /></svg></a
-                  ><a href="https://github.com/ReaZzy" target="_blank" rel="noopener noreferrer"
-                    >GitHub
-                    <svg
-                      class="icon external"
-                      viewBox="0 0 20 20"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.55"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="M5 15 15 5M5 5h10v10" /></svg></a
-                  ><a
-                    href="https://www.linkedin.com/in/maksym-nebela/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    >LinkedIn
-                    <svg
-                      class="icon external"
-                      viewBox="0 0 20 20"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.55"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="M5 15 15 5M5 5h10v10" /></svg></a
-                  ><a href="#essay" id="workEssay"
-                    >Read essay
-                    <svg
-                      class="icon forward"
-                      viewBox="0 0 20 20"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.55"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="M3 10H17m-5.7-5.7L17 10l-5.7 5.7" /></svg
-                  ></a>
-                </div>
-              </div>
-            </section>
-            <section class="view" id="about" hidden aria-label="About Maksym">
-              <div class="wrap copy">
-                <div id="intro">
-                  <h1>Hi, I’m Maksym.</h1>
-                  <p>
-                    I’m a Ukrainian software engineer in Prague. I run, take photos, and write code
-                    in Neovim. When I want to look back or figure out what’s next, I write
-                    <button
-                      id="penSwitch"
-                      aria-label="By hand. Toggle handwritten text and portrait"
-                      aria-pressed="false"
-                      title="Write the page by hand"
-                    >
-                      by hand.<svg
-                        class="icon"
-                        aria-hidden="true"
-                        viewBox="0 0 20 20"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="1.55"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                      >
-                        <path
-                          class="pencil"
-                          d="M3 16.8l1.2-5L14.9 1.5l3.2 3.4L7.8 15.4Z M12.4 4.1l3.4 3.3"
-                        />
-                        <path
-                          class="textmode"
-                          d="M1 4h18v12H1ZM4.6 7.5h.2M8 7.5h.2M11.5 7.5h.2M15 7.5h.2M4.6 10h.2M8 10h.2M11.5 10h.2M15 10h.2M6.5 13h7"
-                        />
-                      </svg>
-                    </button>
-                  </p>
-                </div>
-                <div class="sub">
-                  <a href="mailto:maxim.nebela@gmail.com"
-                    >Email
-                    <svg
-                      class="icon external"
-                      viewBox="0 0 20 20"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.55"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="M5 15 15 5M5 5h10v10" /></svg></a
-                  ><a href="https://github.com/ReaZzy" target="_blank" rel="noopener noreferrer"
-                    >GitHub
-                    <svg
-                      class="icon external"
-                      viewBox="0 0 20 20"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.55"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="M5 15 15 5M5 5h10v10" /></svg></a
-                  ><a
-                    href="https://www.instagram.com/maksym.nebela/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    >Instagram
-                    <svg
-                      class="icon external"
-                      viewBox="0 0 20 20"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.55"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="M5 15 15 5M5 5h10v10" /></svg
-                  ></a>
-                </div>
-              </div>
-              <button id="self" aria-label="Open the portrait above Auckland">
-                <span id="portrait" aria-hidden="true"></span>
-              </button>
             </section>
             <section class="view" id="essay" hidden aria-label="Essay"></section>
           </main>

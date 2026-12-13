@@ -61,6 +61,7 @@ document.addEventListener("keydown", (e) => {
     e.ctrlKey ||
     e.metaKey ||
     e.target.matches("input,textarea,select") ||
+    (sheet.dataset.page === "about" && e.target !== vista) ||
     e.key.toLowerCase() !== "r"
   )
     return;

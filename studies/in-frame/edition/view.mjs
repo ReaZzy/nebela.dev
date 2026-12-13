@@ -74,7 +74,6 @@ export const css =
   read("edition/reader.css") + read("edition/trail.css") + read("edition/motion.css");
 export function markup({ files = standaloneFiles, combined = false } = {}) {
   const here = combined ? "#writing" : home;
-  const back = `<a class="back-posts" href="${combined ? here : home + "blog"}">← Back to all posts</a>`;
   return `<div id="edition" lang="en"${combined ? " hidden" : ""}>
     <a class="skip-read" href="#opening">Skip to essay</a>
     <div class="spread">
@@ -98,7 +97,6 @@ export function markup({ files = standaloneFiles, combined = false } = {}) {
         </div>
       </aside>
       <main class="column" id="essay-main">
-        ${back}
         <article aria-labelledby="essay-heading">
           <header class="front" id="opening" tabindex="-1">
             <div class="meta"><time datetime="${date}">${prettyDate}</time><span> · ${minutes} min read</span></div>
@@ -107,7 +105,6 @@ export function markup({ files = standaloneFiles, combined = false } = {}) {
           </header>
           <div class="prose">${body()}</div>
         </article>
-        ${back}
       </main>
     </div>
     <button class="mobile-trail" data-trail="open" data-minutes="${minutes}" type="button" hidden aria-label="Open chapters" aria-haspopup="dialog">

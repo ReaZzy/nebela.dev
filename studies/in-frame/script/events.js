@@ -64,10 +64,9 @@ for (const el of [$("#take"), pile]) {
     }
   );
 }
-for (const name of [sign, $('a[href="#about"]', leaf)])
-  watch(name, () => {
-    if (isUp() && !root.dataset.boot) beam();
-  });
+watch(sign, () => {
+  if (isUp() && !root.dataset.boot) beam();
+});
 function hideTip() {
   clearTimeout(tipTime);
   tip.hidden = true;
@@ -116,7 +115,7 @@ function cancelTurns() {
   turns.clear();
   for (const old of $$(".retract", reader)) old.remove();
 }
-function retract(source, lag, travel) {
+function snapshotLine(source) {
   const dims = source.getBoundingClientRect();
   if (!dims.width || !dims.height) return;
   const copy = source.cloneNode(true);
@@ -140,10 +139,22 @@ function retract(source, lag, travel) {
       "letterSpacing",
       "lineHeight",
       "display",
+      "visibility",
       "whiteSpace",
+      "textDecoration",
+      "textUnderlineOffset",
+      "border",
+      "verticalAlign",
+      "objectFit",
+      "objectPosition",
+      "transform",
       "margin",
       "padding",
       "gap",
+      "gridTemplateColumns",
+      "gridArea",
+      "alignItems",
+      "justifySelf",
       "textWrap",
       "textAlign",
       "width",
@@ -166,6 +177,24 @@ function retract(source, lag, travel) {
     pointerEvents: "none",
   });
   reader.append(copy);
+  return copy;
+}
+function fadeOut(source) {
+  const copy = snapshotLine(source);
+  if (!copy) return;
+  const opacity = getComputedStyle(source).opacity;
+  const animation = copy.animate([{ opacity }, { opacity: 0 }], {
+    duration: 120,
+    easing: "ease-in-out",
+  });
+  animation.finished.then(
+    () => copy.remove(),
+    () => copy.remove()
+  );
+}
+function retract(source, lag, travel) {
+  const copy = snapshotLine(source);
+  if (!copy) return;
   turn(
     copy,
     [
@@ -191,10 +220,10 @@ function modeFrom(on) {
   ].map((el) => el.getBoundingClientRect());
   cancelTurns();
   if (on) {
-    retract($(".lead", leaf), 0, -13);
+    retract($(".lead:not([hidden])", leaf), 0, -13);
     retract($(".mast nav", leaf), 0, -9);
     retract(pile, 15, 12);
-    for (const link of $$("footer > a", leaf))
+    for (const link of $$("footer > a:not([hidden]), #contacts:not([hidden])", leaf))
       if (link.closest("footer").parentNode === leaf) retract(link, 0, 8);
   } else {
     retract(voice, 0, -12);
@@ -246,13 +275,15 @@ function modeTo(old, on) {
   });
   const enter = on
     ? [voice, invitation]
-    : [
-        $(".mast nav", leaf),
-        $(".lead time", leaf),
-        $(".lead h1", leaf),
-        $(".pull", leaf),
-        $(".leaf > footer > a", root),
-      ];
+    : sheet.dataset.page === "about"
+      ? [$(".mast nav", leaf), $("#about"), $("#contacts")]
+      : [
+          $(".mast nav", leaf),
+          $(".lead time", leaf),
+          $(".lead h1", leaf),
+          $(".pull", leaf),
+          $(".leaf > footer > a", root),
+        ];
   enter.forEach((el, i) => {
     turn(
       el,
@@ -291,15 +322,20 @@ function stackFold(folded, lag = 0) {
     );
   });
 }
-function switchSize(on) {
+function switchSize(on, profileChange = false) {
+  if (!profileChange && root.classList.contains("profile")) {
+    go("writing");
+    return;
+  }
   if (closeup === on) return;
   const before = previousRidge(),
-    shared = modeFrom(on);
+    shared = profileChange ? null : modeFrom(on);
   closeup = on;
   hideTip();
   root.classList.toggle("closeup", on);
   near.setAttribute("aria-pressed", String(on));
   near.title = on ? "Back to the homepage" : "See the character up close";
+  near.setAttribute("aria-label", on ? "Homepage" : "Close-up");
   $("span", near).textContent = on ? "Homepage" : "Close-up";
   $("path", near).setAttribute(
     "d",
@@ -325,7 +361,8 @@ function flipPerson() {
 }
 ctrlKeys.forEach((b, i) => (b.onclick = () => selectRole(fact[i])));
 near.onclick = () => switchSize(!closeup);
-sign.onclick = () => (readingNow() ? go("writing") : flipPerson());
+sign.onclick = () =>
+  readingNow() || sheet.dataset.page === "about" ? go("writing") : flipPerson();
 $("#tone").onclick = (e) => {
   const b = e.currentTarget,
     light = root.classList.toggle("light");
@@ -394,7 +431,14 @@ function tapRidge() {
   endAct(true);
 }
 root.addEventListener("pointermove", (e) => {
-  if (isUp() && !reel && e.pointerType !== "touch" && e.target.closest(".page")) look(e);
+  if (
+    isUp() &&
+    !reel &&
+    e.pointerType !== "touch" &&
+    e.target.closest(".page") &&
+    !(sheet.dataset.page === "about" && e.target.closest(".leaf"))
+  )
+    look(e);
 });
 vista.onpointermove = (e) => {
   if (!isUp() || reel) return;
@@ -460,21 +504,25 @@ root.addEventListener("click", (e) => {
   }
   go(target);
 });
+let profileZoom = false;
 function syncPage() {
   stopReel();
   hush();
   hideTip();
   if (editing) cancelTyping(false);
   vista.tabIndex = isUp() ? 0 : -1;
-  if (isUp()) {
-    reader.scrollTop = 0;
-    ink(true);
-  }
+  const profileOpen = root.classList.contains("profile");
+  if (profileOpen !== profileZoom) {
+    profileZoom = profileOpen;
+    switchSize(profileOpen, true);
+  } else if (isUp()) ink(true);
+  if (isUp()) reader.scrollTop = 0;
   refreshUndo();
   wake();
 }
 new MutationObserver(syncPage).observe(sheet, { attributes: true, attributeFilter: ["data-page"] });
 document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && landscapeMenu.matches(":popover-open")) return;
   if (
     !isUp() ||
     e.defaultPrevented ||
@@ -488,10 +536,13 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     if (reel) stopReel();
     else if (editing) cancelTyping();
+    else if (sheet.dataset.page === "about") go("writing");
     else if (closeup) switchSize(false);
     e.preventDefault();
     return;
   }
+  // Single-key scene shortcuts belong to the focused landscape on About.
+  if (sheet.dataset.page === "about" && e.target !== vista) return;
   const n = Number(e.key) - 1;
   if (fact[n]) {
     if (!e.repeat) selectRole(fact[n]);
@@ -577,12 +628,12 @@ frameResize.observe(page);
 document.fonts.ready.then(() => {
   ink();
 });
-readContext = () => ({ index: pick, light: !nightInk(), still: !motionOK() });
+readContext = () => ({ index: pick, light: !nightInk(), still: !motionOK(), fadeOut });
 choosePlace(0, false);
 changeRole("travel", { first: true });
 switchMotion(isPaused);
 if (!inline) beam();
-if (readingNow()) syncPage();
+if (readingNow() || sheet.dataset.page === "about") syncPage();
 wake();
 const landscapeMenu = $("#landOptions"),
   landscapeOptions = $(".adjust", deskHome);

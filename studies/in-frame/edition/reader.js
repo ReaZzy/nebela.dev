@@ -132,7 +132,7 @@ function layout() {
   closeChapters();
   outline.open = desktop.matches;
   if (desktop.matches) sidebar.append(downloads);
-  else q(".column > .back-posts:last-child").before(downloads);
+  else spread.append(downloads);
   trail.hidden = desktop.matches;
   scrollBox = !desktop.matches && trail.dataset.trail === "open" ? spread : pageScroll;
   if (desktop.matches) sidebar.insertBefore(cut, q(".readout"));

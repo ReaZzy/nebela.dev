@@ -113,7 +113,7 @@ function installGallery() {
     film(index + d, d);
   });
   coast.addEventListener("click", () => showPhoto(rolls.length - 1, 0));
-  $("#self").addEventListener("click", () => showPhoto(3, 5));
+
 }
 
 const printKey = $("#inkPrint"),
@@ -143,9 +143,8 @@ function printPhoto() {
     return;
   }
   const src = rolls[roll].pics[index],
-    copy = settings.writing.copy,
-    pen = $("#about").hasAttribute("data-ink");
-  const signature = [src.src, w, h, night.matches, pen, copy].join("|");
+    copy = settings.writing.copy;
+  const signature = [src.src, w, h, night.matches, copy].join("|");
   if (lastPrint === signature) {
     frame.setAttribute("data-proof", "");
     return;
@@ -165,8 +164,8 @@ function printPhoto() {
     const end = levels[99],
       start = Math.max(levels[3500], end + 23);
     const range = [Math.min(255, start + 5), end];
-    const size = pen ? clamp(w * 0.022, 9, 14) : clamp(w * 0.011, 4.4, 6.6);
-    const image = (pen ? scriptPortrait : typeset)(current, copy, w, h, { rect, range, size, ink });
+    const size = clamp(w * 0.011, 4.4, 6.6);
+    const image = typeset(current, copy, w, h, { rect, range, size, ink });
     image.style.width = w + "px";
     image.style.height = h + "px";
     photoOutput.replaceChildren(image);

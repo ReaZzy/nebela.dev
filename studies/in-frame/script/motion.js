@@ -265,6 +265,11 @@ function travelStep(delta) {
     return;
   }
   if (arrive > 0) {
+    // Let the reader settle. A tap still sets a destination or starts a run.
+    if (sheet.dataset.page === "about" && !reel && !travelOut && !pressed) {
+      drive = spring(drive, 0, 17, delta);
+      return;
+    }
     const route = waypoints();
     const lastStop = run ? trailNo >= 2 : trailNo >= route.length - 1;
     // Leave on a footfall, after looking around. A manual destination or
@@ -403,7 +408,10 @@ function drawFrame(delta) {
   let y = trailY(x) + (afloat ? 1.8 * wave(time, 0.49) * u : 0);
   // Carry the actor's position across changing viewport heights. The swim
   // line need not coincide with either photograph's skyline.
-  if (handoff && trek.previous) {
+  if (handoff?.zoom !== undefined) {
+    // The new route may have different clearance beneath the text.
+    y = mix(H + handoff.ground, y, phase(handoff.zoom, 0, 0.65));
+  } else if (handoff && trek.previous) {
     const { bottom } = trek.previous;
     y = mix(H - bottom, y, phase(handoff.elapsed, 0, 0.95));
   } else if (!handoff) trek.previous = null;

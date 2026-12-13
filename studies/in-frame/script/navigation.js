@@ -68,6 +68,7 @@ function settle(from, into) {
     });
 }
 function go(address, write = true, start = false) {
+  if (address === "work") address = "about";
   let [destination, sub] = address.split("/");
   // Native chapter and footnote fragments also work when opened directly.
   const target = document.getElementById(destination);
@@ -80,7 +81,7 @@ function go(address, write = true, start = false) {
     sub = destination;
     destination = "essay";
   }
-  if (!pages.some((e) => e.id === destination)) destination = "writing";
+  if (destination !== "about" && !pages.some((e) => e.id === destination)) destination = "writing";
   const here = sheet.dataset.page,
     reading = destination === "essay",
     oldReading = here === "essay";
@@ -98,11 +99,12 @@ function go(address, write = true, start = false) {
   const from = move ? prepareMove(reading) : null;
   if (reading && !oldReading) {
     homeTarget = document.activeElement;
-    returnTo = here === "work" || (!write && history.state?.origin === "work") ? "work" : "writing";
+    returnTo =
+      here === "about" || (!write && history.state?.origin === "about") ? "about" : "writing";
   }
   if ($("#landOptions").matches(":popover-open")) $("#landOptions").hidePopover();
   scene.depart();
-  if (destination === "about" && !settings.about.img.src) settings.about.img.src = linkFor("02_05");
+
   if (destination === "photos" && !current.hasAttribute("src")) series(rolls.length - 1, 0);
   if (write && !inline)
     try {
@@ -119,6 +121,12 @@ function go(address, write = true, start = false) {
   if (oldReading && !reading) articleAPI.exit();
   if (!reading) window.scrollTo(0, 0);
   space.hidden = reading;
+  profile.show(
+    destination === "about",
+    !start &&
+      !context.still &&
+      [here, destination].every((id) => id === "writing" || id === "about")
+  );
   sheet.dataset.page = destination;
   for (const el of pages) el.hidden = el.id !== destination;
   topRow.hidden = reading;
@@ -135,7 +143,6 @@ function go(address, write = true, start = false) {
       focus: !start,
     });
   } else {
-    if (destination === "work") jobs.replay();
     pin(!start && !oldReading);
   }
   scene.sync();
@@ -152,7 +159,7 @@ function go(address, write = true, start = false) {
     );
   }
   update(true);
-  if ((destination === "writing" && !start) || destination === "about") {
+  if (destination === "writing" && !start) {
     const output = settings[destination].output;
     output.getAnimations().forEach((a) => a.cancel());
     animate(
@@ -165,7 +172,7 @@ function go(address, write = true, start = false) {
     );
   }
   if (!start && !reading) {
-    if (oldReading && destination === "work") $("#workEssay").focus({ preventScroll: true });
+    if (destination === "about") $("#aboutTitle").focus({ preventScroll: true });
     else if (destination === "writing")
       (homeTarget?.isConnected && homeTarget !== document.body && homeTarget.getClientRects().length
         ? homeTarget
@@ -182,7 +189,7 @@ function go(address, write = true, start = false) {
         : destination[0].toUpperCase() + destination.slice(1) + " · Maksym Nebela";
 }
 installGallery();
-const jobs = installWork();
+const profile = installProfile();
 const scene = installScene();
 sheet.addEventListener("click", (e) => {
   const anchor = e.target.closest('a[href^="#"]');
@@ -191,12 +198,19 @@ sheet.addEventListener("click", (e) => {
   go(anchor.hash.slice(1));
 });
 edition.addEventListener("click", (e) => {
-  if (e.target.closest(".by, .back-posts") && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+  if (
+    e.target.closest(".by") &&
+    !e.ctrlKey &&
+    !e.metaKey &&
+    !e.altKey &&
+    !e.shiftKey
+  ) {
     e.preventDefault();
     go("writing");
   }
 });
 window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && $("#landOptions").matches(":popover-open")) return;
   if (
     e.defaultPrevented ||
     e.ctrlKey ||

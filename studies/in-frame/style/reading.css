@@ -1,8 +1,8 @@
-#space:has(#paper[data-page="writing"]) #paper,
-#space:has(#paper:not([data-page="writing"])) #draft {
+#space:has(#paper:is([data-page="writing"],[data-page="about"])) #paper,
+#space:has(#paper:not([data-page="writing"],[data-page="about"])) #draft {
   display: none !important;
 }
-#space:has(#paper:not([data-page="writing"])) {
+#space:has(#paper:not([data-page="writing"],[data-page="about"])) {
   --bar: 0px;
 }
 #draft {

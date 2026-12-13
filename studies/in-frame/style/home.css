@@ -146,7 +146,7 @@
   max-width: 890px;
   margin: auto;
 }
-#draft.closeup:not(.open) .leaf :is(.lead, footer, .mast nav) {
+#draft.closeup:not(.open, .profile) .leaf :is(.lead, footer) {
   display: none;
 }
 #draft.closeup:not(.open) .mast {
@@ -157,7 +157,7 @@
   margin: 0;
 }
 #draft.closeup:not(.open) .page {
-  --avatar: clamp(150px, min(31cqw, 39cqh), 308px);
+  --avatar: clamp(109px, min(22.5cqw, 28cqh), 223px);
 }
 #draft.closeup:not(.open) #scroll .vista {
   height: 32%;
@@ -166,7 +166,7 @@
 #draft.closeup:not(.open) #passer {
   filter: drop-shadow(0 1px 0.8px var(--sheet));
 }
-#draft.closeup:not(.open) .studioHead {
+#draft.closeup:not(.open, .profile) .studioHead {
   display: block;
   pointer-events: none;
 }
@@ -295,7 +295,7 @@
     display: none;
   }
   #draft.closeup:not(.open) .page {
-    --avatar: clamp(150px, min(49cqw, 35cqh), 205px);
+    --avatar: clamp(109px, min(35cqw, 25.5cqh), 148px);
   }
   #draft #invitation {
     max-width: 77cqw;
@@ -353,7 +353,7 @@
     width: 86px;
   }
   #draft.closeup:not(.open) .page .vista {
-    --avatar: 35cqh;
+    --avatar: 25.5cqh;
     height: 24%;
   }
   #draft #sceneName {

@@ -222,23 +222,6 @@ function installScene() {
       ink,
     });
   }
-  function portrait() {
-    const img = settings.about.img,
-      { w, h, ink } = home;
-    if (!img.naturalWidth) return;
-    const px = Math.min(w, 1400),
-      py = (px * h) / w;
-    const wid = clamp((w / h) * 368, 449, 1080),
-      ht = clamp((h * wid) / w, 286, 579),
-      s = img.naturalWidth / 1080;
-    const rect = [(1080 - wid) * 0.99 * s, (110 - ht * 0.114) * s, wid * s, ht * s];
-    return scriptPortrait(img, settings.about.copy, px, py, {
-      rect,
-      range: [156, 27],
-      size: clamp(px * 0.0124, 9, 13),
-      ink,
-    });
-  }
   function lastFrame() {
     if (!current.naturalWidth) return;
     const { w, h } = home;
@@ -280,11 +263,11 @@ function installScene() {
             (roll !== 0 || index !== 10)
           ? "frame"
           : next;
-    if (id === "about" || id === "ink" || id === "frame") {
+    if (id === "ink" || id === "frame") {
       const k = id === "frame" ? id + roll + "-" + index : id;
       const img =
         cached[k] ||
-        (cached[k] = id === "about" ? portrait() : id === "frame" ? lastFrame() : handwriting());
+        (cached[k] = id === "frame" ? lastFrame() : handwriting());
       if (img) peek.replaceChildren(img);
     }
     if (next) sheet.dataset.preview = id;
@@ -315,7 +298,7 @@ function installScene() {
   respond(coast, "coast");
   respond($("#open"), "original");
   respond($(".top .author"), "ink");
-  for (const n of ["work", "about", "photos"]) respond($('a[href="#' + n + '"]', nav), n);
+  for (const n of ["about", "photos"]) respond($('a[href="#' + n + '"]', nav), n);
   function depart() {
     clearTimeout(hoverTimer);
     preview = "";

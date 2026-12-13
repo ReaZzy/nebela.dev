@@ -37,7 +37,7 @@ const spring = (a, b, k, dt) => mix(a, b, 1 - Math.exp(-k * dt)),
 const fract = (x) => x - Math.floor(x),
   rand = (k) => fract(Math.sin(k * 614.717 + 1.492) * 15473.75),
   round = (n) => Math.round(n * 100) / 100;
-const isUp = () => sheet.dataset.page === "writing",
+const isUp = () => ["writing", "about"].includes(sheet.dataset.page),
   readingNow = () => sheet.dataset.page === "essay";
 const nightInk = () => !root.classList.contains("light");
 const active = () => !isPaused && !document.hidden;

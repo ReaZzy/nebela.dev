@@ -89,6 +89,17 @@ function walkingRoom(H) {
   if (!isUp()) return [];
   const base = page.getBoundingClientRect();
   if (closeup) {
+    if (root.classList.contains("profile")) {
+      const bio = $("#about").getBoundingClientRect();
+      const contacts = $("#contacts").getBoundingClientRect();
+      return [
+        [
+          bio.left - base.left - 20,
+          bio.right - base.left + 20,
+          contacts.bottom - vista.getBoundingClientRect().bottom + H + 110 * u,
+        ],
+      ];
+    }
     const intro = $(".studioHead", root).getBoundingClientRect();
     const logo = sign.getBoundingClientRect();
     const prompt = invitation.getBoundingClientRect();
@@ -236,6 +247,8 @@ function previousRidge() {
   }
   return {
     air: air.canvas,
+    origin: handoff?.origin ?? map.toY(0) - H,
+    ground: groundY - H,
     print: handoff?.ctx.canvas || map.print,
     W,
     H: handoff?.height || H,
@@ -310,29 +323,50 @@ function rebuildRidge(old, mode, dir = 1) {
   const w = Math.ceil(W * density),
     h = Math.ceil(height * density);
   const ctx = draw(w, h);
-  const plane = (print, size) => {
+  // A size change keeps the same photograph and horizontal crop. Move the
+  // two prints in registration instead of dissolving individual letters.
+  const sizing = mode === "size";
+  const origin = map.toY(0) - H;
+  function pan(t) {
+    const shift = ((origin - old.origin) * h) / height;
+    const paint = (print, size, offset, opacity) => {
+      const ph = (size * h) / height;
+      ctx.globalAlpha = opacity;
+      ctx.drawImage(print, 0, h - ph + offset, w, ph);
+    };
+    ctx.clearRect(0, 0, w, h);
+    // Lay the print with the most foreground underneath throughout the move.
+    if (shift < 0) {
+      paint(map.print, H, -shift * (1 - t), 1);
+      paint(old.print, old.H, shift * t, 1 - t);
+    } else {
+      paint(old.print, old.H, shift * t, 1);
+      paint(map.print, H, -shift * (1 - t), t);
+    }
+  }
+  function plane(print, size) {
+    if (sizing) return;
     ctx.clearRect(0, 0, w, h);
     ctx.drawImage(print, 0, h - (size * h) / height, w, (size * h) / height);
     return new Uint32Array(ctx.getImageData(0, 0, w, h).data.buffer);
-  };
+  }
   const b = plane(map.print, H),
     a = plane(old.print, old.H);
-  const pixels = ctx.createImageData(w, h);
-  const img = new Uint32Array(pixels.data.buffer);
+  const pixels = sizing ? null : ctx.createImageData(w, h);
+  const img = sizing ? null : new Uint32Array(pixels.data.buffer);
   const target = Float32Array.from(map.edge, (y) => H - y);
   const distance = Math.max(old.actor, 1 - old.actor);
   const from = old.actor;
-  const write = mode === "line",
-    sizing = mode === "size";
-  const across = write ? 0.39 : sizing ? 0.17 : 0.32;
+  const write = mode === "line";
+  const across = write ? 0.39 : sizing ? 0 : 0.32;
   const sheetDelay = Float32Array.from(
     { length: W },
     (_, x) =>
       across * (write || sizing ? Math.abs(x / W - from) / distance : dir > 0 ? 1 - x / W : x / W)
   );
-  const onset = exchangeTimes(old, target, w, h, height, sheetDelay, across, a, b);
+  const onset = sizing ? null : exchangeTimes(old, target, w, h, height, sheetDelay, across, a, b);
   const fade = Float32Array.from({ length: 41 }, (_, i) => smooth(i / 40));
-  const duration = mode === "walk" ? 0.685 : mode === "size" ? 0.395 : write ? 0.56 : 0.505;
+  const duration = mode === "walk" ? 0.685 : sizing ? 0.64 : write ? 0.56 : 0.505;
   if (mode === "walk" || mode === "place") timeEntry(onset, w, h, height, duration);
   const delay = time;
   const drift = old.actor - progress;
@@ -355,16 +389,21 @@ function rebuildRidge(old, mode, dir = 1) {
         finishRidge();
         return;
       }
-      const lift = phase(elapsed, 0.012, 0.98);
+      const lift = sizing ? soft(elapsed) : phase(elapsed, 0.012, 0.98);
+      if (sizing) {
+        this.origin = mix(old.origin, origin, lift);
+        this.ground = old.ground;
+        this.zoom = lift;
+      }
       this.scale = mix(old.scale, u, lift);
       this.offset = kind === old.kind ? drift * (1 - lift) : 0;
       if (pick === 0) vapor.style.opacity = String(phase(elapsed, 0.45, 0.96));
       for (let x = 0; x < W; x++) {
-        const f = smooth((elapsed - sheetDelay[x]) / (1 - across));
+        const f = sizing ? lift : smooth((elapsed - sheetDelay[x]) / (1 - across));
         pathHeights[x] = mix(H - old.feet[x], map.feet[x], f);
         rim[x] = H - mix(old.edge[x], target[x], f);
       }
-      if (elapsed === 0) return;
+      if (sizing) return pan(lift);
       // Only a narrow range of marks is wet at once. Preserve the colour
       // of partially covered edge pixels against transparent paper.
       const now = Math.round(elapsed * 255);
@@ -415,6 +454,7 @@ const printKeyFor = (index, w, h) =>
     page.clientHeight,
     index,
     closeup,
+    root.classList.contains("profile"),
     document.fonts.check("16px GMono"),
     customLine || settings.writing.copy,
   ].join("|");
