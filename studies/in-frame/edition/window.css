@@ -1,7 +1,0 @@
-html:has(#edition:not([hidden])),
-html:has(#edition:not([hidden])) body {
-  margin: 0;
-  background: var(--reader-paper);
-  color-scheme: var(--reader-scheme);
-  scroll-padding-block-end: 1.5rem;
-}

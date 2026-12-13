@@ -1,15 +1,18 @@
 import type { MarkdownInstance } from "astro";
 import { absolute } from "@/constants/me";
+import { z } from "astro/zod";
 
-interface Frontmatter {
-  title: string;
-  published: string;
-  description: string;
-  downloads?: ("epub" | "pdf")[];
-  anchors?: Record<string, string>;
-}
+const frontmatter = z.object({
+  title: z.string().trim().min(1),
+  published: z.string().date(),
+  description: z.string().trim().min(1),
+  downloads: z.array(z.enum(["epub", "pdf"])).default([]),
+  anchors: z.record(z.string().min(1)).default({}),
+});
 
-const files = import.meta.glob<MarkdownInstance<Frontmatter>>("/src/posts/*.md", { eager: true });
+const files = import.meta.glob<MarkdownInstance<Record<string, unknown>>>("/src/posts/*.md", {
+  eager: true,
+});
 const format = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
   month: "short",
@@ -19,7 +22,10 @@ const format = new Intl.DateTimeFormat("en-GB", {
 const posts = Object.entries(files)
   .map(([file, source]) => {
     const slug = file.split("/").pop()!.slice(0, -3);
-    const { title, description, published, downloads = [] } = source.frontmatter;
+    const { title, description, published, downloads, anchors } = frontmatter.parse(
+      source.frontmatter,
+      { path: [file] }
+    );
     const date = new Date(published);
     const path = `/blog/${slug}/`;
     const words = source.rawContent().trim().split(/\s+/).length;
@@ -32,6 +38,7 @@ const posts = Object.entries(files)
       date,
       published,
       downloads,
+      anchors,
       dateLabel: format.format(date),
       minutes: Math.max(1, Math.ceil(words / 220)),
     };

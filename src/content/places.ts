@@ -1,4 +1,15 @@
-export const places = [
+import type { Scene } from "./terrain";
+
+interface Place {
+  id: Exclude<Scene, "desk">;
+  name: string;
+  alt: string;
+  source?: string;
+  width: number;
+  height: number;
+}
+
+export const places: Place[] = [
   {
     id: "cottage",
     name: "Ireland",

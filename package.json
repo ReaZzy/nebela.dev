@@ -16,11 +16,8 @@
   },
   "dependencies": {
     "@astrojs/cloudflare": "12.6.12",
-    "@astrojs/react": "4.4.2",
     "@astrojs/rss": "4.0.15",
-    "@tailwindcss/vite": "4.1.18",
     "@types/react": "19.2.7",
-    "@types/react-dom": "19.2.3",
     "astro": "5.16.6",
     "fflate": "0.8.2",
     "hast-util-from-html": "2.0.3",
@@ -28,10 +25,8 @@
     "hast-util-to-text": "4.0.2",
     "hastscript": "9.0.1",
     "react": "19.2.3",
-    "react-dom": "19.2.3",
     "satori": "0.19.1",
     "sharp": "0.34.5",
-    "tailwindcss": "4.1.18",
     "unist-util-visit": "5.0.0"
   },
   "devDependencies": {

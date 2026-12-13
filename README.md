@@ -2,6 +2,12 @@
 
 Astro generates the cover, Writing, individual posts, photo series, About and CV as separate HTML documents. The Cloudflare worker renders missing pages with HTTP 404. The primary links, article text, contents, footnotes and photographs work without JavaScript.
 
+## Architecture
+
+- `src/pages/` owns public routes. Astro components render the HTML and `src/scripts/` adds optional interactions in TypeScript. React is used only to describe social images for Satori at build time.
+- `src/utils/blog.ts` validates Markdown frontmatter with Astro’s Zod export. `src/lib/article.ts` compiles the shared article body before adding web-only controls. Keep the public section IDs stable for existing links.
+- `src/components/Landscape.astro` renders the initial scene. It shares responsive artwork paths with the scene controller through `src/utils/scene.ts`. Terrain samples live in `src/content/terrain.ts` and SVG animation lives in `src/scripts/figure.ts`.
+
 ## Local development
 
 Install the locked packages with `bun install --frozen-lockfile`. Use `bun run dev` while editing. Run `bun run build` to generate `dist/`.

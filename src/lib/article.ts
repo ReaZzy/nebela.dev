@@ -142,9 +142,21 @@ function enhance(root: Root) {
   return chapters;
 }
 
-export async function renderPost(post: BlogPost) {
+// Routes share the compiled editions during static generation. A fresh Markdown
+// module gets its own entry when Astro reloads the post in development.
+const editions = new WeakMap<BlogPost, ReturnType<typeof compilePost>>();
+export function renderPost(post: BlogPost) {
+  let edition = editions.get(post);
+  if (!edition) {
+    edition = compilePost(post);
+    editions.set(post, edition);
+  }
+  return edition;
+}
+
+async function compilePost(post: BlogPost) {
   const source = sourceFor(post);
-  const { anchors = {} } = source.frontmatter;
+  const { anchors } = post;
   const url = absolute(post.path);
   const root = fromHtml(await source.compiledContent(), { fragment: true });
   const images: string[] = [];

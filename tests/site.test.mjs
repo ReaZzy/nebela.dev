@@ -226,3 +226,42 @@ test("The website and the CV download use the same LinkedIn profile", async () =
   assert.ok(profiles.every((url) => url === profile));
   assert.ok(!urls.some((url) => url.startsWith("tel:")));
 });
+
+test("Published section links and drawing URLs survive the site migration", () => {
+  for (const id of [
+    "how-why-i-switched-to-sdet",
+    "being-a-sdet",
+    "fighting-for-visibility",
+    "how-to-achieve-higher-visibility",
+    "pragmatic-approach-to-tests",
+    "sdet-should-be-resilient",
+    "reduce-friction",
+    "have-meaningful-error-messages",
+    "coming-back",
+    "the-decision",
+    "the-move",
+    "conclusion",
+  ]) {
+    assert.ok(reader.getElementById(id), post + "#" + id);
+  }
+  const redirects = read("/_redirects").toString().trim().split(/\r?\n/);
+  for (const [original, target] of [
+    ["/_astro/responsibility.O008FoOm.png", "/writing/pipeline.png"],
+    ["/_astro/resilient-sdet.B5A7eiGV.png", "/writing/testing.png"],
+  ]) {
+    assert.ok(redirects.includes(original + " " + target + " 301"), original);
+    assert.ok(existsSync("dist" + target), target);
+  }
+});
+
+test("Every cover frame has wide and phone artwork in both themes", () => {
+  const home = pages.get("/");
+  const frames = find(home, ".rail [data-place]").map((frame) => frame.dataset.place);
+  assert.equal(home.querySelector(".land").dataset.art, frames[0]);
+  for (const id of [...frames, "desk"]) {
+    for (const variant of ["wide", "wide-dark", "phone", "phone-dark"]) {
+      const image = "/scenes/" + id + "-" + variant + ".webp";
+      assert.equal(read(image).toString("ascii", 8, 12), "WEBP", image);
+    }
+  }
+});

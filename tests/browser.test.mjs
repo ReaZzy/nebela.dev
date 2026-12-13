@@ -43,6 +43,30 @@ for (const engine of [chromium, webkit]) {
     const browser = await engine.launch();
     t.after(() => browser.close());
 
+    await t.test("All four characters animate and respond to the motion control", async (t) => {
+      const page = await visit(browser, t);
+      await page.goto(host + "/");
+      const land = page.locator(".land");
+      const motion = land.locator(".motion");
+      await motion.click();
+      async function checkPose(character, part) {
+        assert.equal(await land.getAttribute("data-character"), character);
+        const element = await land.locator(".actor .figure:visible " + part).elementHandle();
+        const initial = await element.getAttribute("transform");
+        await page.waitForFunction(
+          ({ element, initial }) => element.getAttribute("transform") !== initial,
+          { element, initial }
+        );
+        await land.locator(".actor").click();
+      }
+      await checkPose("walk", ".nod");
+      await checkPose("photo", ".scope");
+      await checkPose("run", ".nod");
+      await checkPose("code", ".typeleft");
+      await motion.click();
+      assert.equal(await land.getAttribute("data-paused"), "true");
+    });
+
     await t.test("Writing keeps the pixel titles, and reading works with a keyboard", async (t) => {
       const page = await visit(browser, t);
       await page.goto(host + "/");

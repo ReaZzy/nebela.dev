@@ -1,4 +1,5 @@
 ---
+import { sceneStyle } from "@/utils/scene";
 import Icon from "@/components/Icon.astro";
 import Walker from "@/assets/characters/daypack.svg";
 import Camera from "@/assets/characters/camera.svg";
@@ -21,7 +22,7 @@ const scene = desk ? "desk" : "cottage";
   data-art={scene}
   data-character={character}
   data-paused="true"
-  style={`--wide:url(/scenes/${scene}-wide.webp);--night:url(/scenes/${scene}-wide-dark.webp);--phone:url(/scenes/${scene}-phone.webp);--dim-phone:url(/scenes/${scene}-phone-dark.webp)`}
+  style={sceneStyle(scene)}
 >
   <div class="plate">
     <div class="smoke" aria-hidden="true"></div>
@@ -30,11 +31,9 @@ const scene = desk ? "desk" : "cottage";
         {
           !desk && (
             <>
-              <>
-                <Walker />
-                <Camera />
-                <Runner />
-              </>
+              <Walker />
+              <Camera />
+              <Runner />
             </>
           )
         }
