@@ -269,9 +269,10 @@ for (const engine of [chromium, webkit]) {
         await page.evaluate(() => ({
           sameNode: document.querySelector(".land") === window.initialLand,
           boot: document.querySelector(".land").hasAttribute("data-boot"),
+          art: document.querySelector(".land").dataset.art,
           character: document.querySelector(".land").dataset.character,
         })),
-        { sameNode: true, boot: false, character: "walk" }
+        { sameNode: true, boot: false, art: "saxer", character: "walk" }
       );
 
       await page.click('.mast a[href="/blog/"]');
@@ -290,7 +291,7 @@ for (const engine of [chromium, webkit]) {
           art: document.querySelector(".land").dataset.art,
           character: document.querySelector(".land").dataset.character,
         })),
-        { sameNode: true, art: "desk", character: "code" }
+        { sameNode: true, art: "saxer", character: "code" }
       );
 
       await page.click(".mast a.brand");
@@ -307,9 +308,11 @@ for (const engine of [chromium, webkit]) {
         await page.evaluate(() => ({
           sameNode: document.querySelector(".land") === window.initialLand,
           hasRail: Boolean(document.querySelector(".rail")),
+          art: document.querySelector(".land").dataset.art,
+          pressed: document.querySelector(".frame[aria-pressed=true]")?.dataset.place,
           character: document.querySelector(".land").dataset.character,
         })),
-        { sameNode: true, hasRail: true, character: "walk" }
+        { sameNode: true, hasRail: true, art: "saxer", pressed: "saxer", character: "walk" }
       );
     });
 

@@ -36,7 +36,12 @@ type Preview = Awaited<ReturnType<typeof preview>>;
 // self-contained so Astro can inline it along with the exact scene crop.
 function paint(previews: Preview[], crop: typeof framingFor) {
   const land = document.querySelector<HTMLElement>(".land")!;
-  const selected = document.querySelector<HTMLElement>(".frame[aria-pressed=true]")?.dataset.place;
+  let stored: string | null = null;
+  try {
+    stored = sessionStorage.getItem("reading-scene");
+  } catch {}
+  const selected =
+    document.querySelector<HTMLElement>(".frame[aria-pressed=true]")?.dataset.place ?? stored;
   const item = previews.find((p) => p.id === selected) ?? previews[0];
   const W = land.clientWidth;
   if (!W || land.dataset.ready) return;
@@ -72,7 +77,7 @@ function paint(previews: Preview[], crop: typeof framingFor) {
 }
 
 const previews = places.map(preview);
-export async function landscapePreview(selectable: boolean) {
-  const data = await Promise.all(selectable ? previews : previews.slice(0, 1));
+export async function landscapePreview(_selectable?: boolean) {
+  const data = await Promise.all(previews);
   return `(${paint})(${JSON.stringify(data)}, ${framingFor});`;
 }

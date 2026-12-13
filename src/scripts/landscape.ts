@@ -95,6 +95,15 @@ function load(src: string) {
 }
 let interests = document.querySelectorAll<HTMLButtonElement>(".intro [data-interest]");
 let pageControls: AbortController | undefined;
+function savedScene(): Scene {
+  try {
+    const stored = sessionStorage.getItem("reading-scene");
+    if (stored && places.some((p) => p.id === stored)) return stored as Scene;
+  } catch {
+    /* Optional storage */
+  }
+  return places[0].id;
+}
 function prefetchScene(id: string) {
   const place = places.find((p) => p.id === id)?.id ?? places[0].id;
   void load("/photos/" + place + ".jpg").catch(() => {});
@@ -297,17 +306,7 @@ document.addEventListener("astro:before-preparation", (event) => {
   if (!targetPath || !landscapeRoutes.has(targetPath)) return;
   morphGen++;
   document.documentElement.dataset.landMorph = "";
-  let nextScene = "cottage";
-  if (targetPath === "/") {
-    try {
-      nextScene =
-        new URLSearchParams(nav.to?.search).get("scene") ||
-        sessionStorage.getItem("reading-scene") ||
-        "cottage";
-    } catch {
-      /* Optional storage */
-    }
-  }
+  const nextScene = new URLSearchParams(nav.to?.search).get("scene") || savedScene();
   prefetchScene(nextScene);
 });
 
@@ -381,7 +380,7 @@ document.addEventListener("astro:after-swap", () => {
     desk = route.art === "desk" || route.character === "code";
     bindPageControls();
     if (!route.isCover) {
-      setScene(route.art, { morph: true, role: route.character });
+      setScene(savedScene(), { morph: true, role: route.character });
     }
   } else {
     bindPageControls();
@@ -393,9 +392,9 @@ loadMotion();
 // Warm cottage assets on idle so navigating from Home to About or Writing
 // never waits on network decode before starting the ink morph.
 if (document.querySelector(".rail")) {
-  const warm = () => prefetchScene("cottage");
+  const warm = () => prefetchScene(savedScene());
   if ("requestIdleCallback" in window) requestIdleCallback(warm);
   else setTimeout(warm, 400);
 }
 // The cover chooses its initial scene from history in cover.ts.
-if (!document.querySelector(".rail")) setScene(land.dataset.art as Scene);
+if (!document.querySelector(".rail")) setScene(savedScene(), { role: desk ? "code" : "walk" });

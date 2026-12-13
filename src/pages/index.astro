@@ -87,7 +87,12 @@ const schema = { "@type": "WebSite", url: absolute("/"), name: ME.name, author: 
     <script is:inline>
       // Match the restored thumbnail and caption before the animation module loads.
       (() => {
-        const previous = history.state?.scene ?? new URLSearchParams(location.search).get("scene");
+        let stored = null;
+        try {
+          stored = sessionStorage.getItem("reading-scene");
+        } catch {}
+        const previous =
+          new URLSearchParams(location.search).get("scene") ?? history.state?.scene ?? stored;
         const frames = [...document.querySelectorAll(".frame")];
         const frame = frames.find((el) => el.dataset.place === previous) ?? frames[0];
         frame.setAttribute("role", "button");

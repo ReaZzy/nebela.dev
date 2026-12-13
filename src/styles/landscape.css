@@ -234,7 +234,7 @@
 .land[data-boot] .smoke {
   visibility: hidden;
 }
-.land[data-ready]:not([data-art="desk"]) .plate {
+.land[data-ready]:not([data-art="desk"], [data-character="code"]) .plate {
   cursor: pointer;
 }
 /* Let the sky and high peaks extend behind the page without exposing

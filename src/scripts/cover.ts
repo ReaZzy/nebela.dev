@@ -104,7 +104,13 @@ export function initCover(morph = false) {
       { signal }
     );
 
-  const saved = history.state?.scene ?? new URLSearchParams(location.search).get("scene");
+  let stored: string | null = null;
+  try {
+    stored = sessionStorage.getItem("reading-scene");
+  } catch {
+    /* Optional storage */
+  }
+  const saved = new URLSearchParams(location.search).get("scene") ?? history.state?.scene ?? stored;
   const initialIndex = saved
     ? frames.findIndex((el) => el.dataset.place === saved)
     : frames.findIndex((el) => el.hasAttribute("aria-pressed"));
