@@ -35,15 +35,15 @@
   }
   @media (prefers-reduced-motion: no-preference) {
     :global(a:is(:hover, :focus-visible, :active)) rect {
-      animation: ripple 340ms ease-in-out calc(var(--step) * 24ms);
+      animation: ripple 190ms ease-in-out calc(var(--step) * 13ms);
     }
     :global(a:is(:hover, :focus-visible, :active)) .point {
       transform-origin: 29px 10px;
-      animation: spring 360ms ease-out 190ms;
+      animation: spring 200ms ease-out 105ms;
     }
     :global(a:is(:hover, :focus-visible, :active)) .sparks {
       transform-origin: 29px 10px;
-      animation: glint 370ms ease-out 290ms;
+      animation: glint 200ms ease-out 160ms;
     }
   }
   @keyframes ripple {
