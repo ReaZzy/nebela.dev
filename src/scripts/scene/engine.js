@@ -59,7 +59,6 @@ const root = $(".land"),
 const expanded = root.matches(".archive > .land, .profile > .land");
 const cast = [...flip.children].map((node) => node.cloneNode(true));
 const roles = ["travel", "photo", "run", "code"];
-const portrait = $(".intro .portrait");
 const book = $("#reading-prop")?.content.querySelector(".book");
 let reading = false;
 const nightInk = () => document.documentElement.dataset.theme === "dark";
@@ -270,13 +269,10 @@ function rebuildRidge(old, mode, dir = 1) {
   handoff.advance();
 }
 
-function characterFigure() {
+function prepare() {
   const figure = cast[roles.indexOf(kind)].cloneNode(true);
   if (reading) $(".laptop", figure).replaceWith(book.cloneNode(true));
-  return figure;
-}
-function prepare() {
-  flip.replaceChildren(characterFigure());
+  flip.replaceChildren(figure);
   const get = (sel) => $(sel, flip);
   const part = {
     body: get(".body"),
@@ -959,7 +955,6 @@ export function selectCharacter(name) {
   }
   reading = name === "read";
   kind = next;
-  if (portrait) portrait.replaceChildren(characterFigure());
   if (!map) return name;
   pressed = false;
   lift = speedUp = hopHeight = 0;

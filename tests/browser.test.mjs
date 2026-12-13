@@ -633,7 +633,7 @@ for (const engine of [chromium, webkit]) {
     });
 
     await suite.test(
-      "About interests select matching portraits and landscape characters",
+      "About interests change the landscape character without adding a figure to the heading",
       async (t) => {
         const page = await visit(browser, t);
         await page.goto(host + "/about/");
@@ -644,7 +644,7 @@ for (const engine of [chromium, webkit]) {
           assert.equal(await button.getAttribute("aria-pressed"), "true");
           assert.equal(await page.locator('[data-interest][aria-pressed="true"]').count(), 1);
           assert.equal(await land.getAttribute("data-character"), name);
-          assert.equal(await page.locator(".portrait " + part).count(), 1);
+          assert.equal(await page.locator(".intro .figure").count(), 0);
           assert.equal(await land.locator(".pose " + part).count(), 1);
         };
         await page.locator(".land[data-ready]").waitFor();
