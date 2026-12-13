@@ -648,7 +648,37 @@ for (const engine of [chromium, webkit]) {
           assert.equal(await land.locator(".pose " + part).count(), 1);
         };
         await page.locator(".land[data-ready]").waitFor();
+        const intro = page.locator(".intro > p");
+        assert.match(await intro.innerText(), /applied AI\.\s+I\s+use nvim btw,\s+run marathons/);
+        assert.deepEqual(
+          await intro
+            .locator("button")
+            .evaluateAll((buttons) =>
+              buttons.map((button) => [
+                button.innerText.trim(),
+                getComputedStyle(button).textDecorationLine,
+              ])
+            ),
+          [
+            ["use nvim btw,", "underline line-through"],
+            ["run marathons", "underline"],
+            ["enjoy photography", "underline"],
+            ["love traveling", "none"],
+            ["read technical books", "none"],
+          ]
+        );
+        const code = intro.locator('[data-interest="code"]');
+        const color = (el) => getComputedStyle(el).color;
+        const ink = await intro.evaluate(color);
+        assert.equal(await code.evaluate(color), ink);
+        await code.hover();
+        await page.waitForFunction(() => {
+          const link = document.querySelector('[data-interest="code"]');
+          return getComputedStyle(link).color !== getComputedStyle(link.parentElement).color;
+        });
         await choose("code", ".laptop");
+        await page.mouse.move(0, 0);
+        assert.notEqual(await code.evaluate(color), ink);
         await choose("run", ".front");
         await choose("photo", ".scope");
         await choose("walk", ".pack");

@@ -6,14 +6,6 @@ import WorkExperience from "@/components/WorkExperience.astro";
 import Icon from "@/components/Icon.astro";
 import { ME, person } from "@/constants/me";
 import "@/styles/profile.css";
-
-const interests = [
-  ["code", "I use nvim btw"],
-  ["run", "run marathons"],
-  ["photo", "enjoy photography"],
-  ["walk", "love traveling"],
-  ["read", "read technical books"],
-];
 ---
 
 <Layout
@@ -31,16 +23,38 @@ const interests = [
           <span class="portrait" aria-hidden="true"></span>
         </div>
         <p>
-          I’m interested in software architecture, distributed systems, and applied AI.
-          {interests.map(([character, label], index) => (
-            <>
-              {index === 0 ? " " : index === interests.length - 1 ? ", and " : ", "}
-              <button type="button" disabled data-interest={character}>
-                {label}
-              </button>
-            </>
-          ))}
-          .
+          I’m interested in software architecture, distributed systems, and applied AI.{" "}
+          <span class="keep">
+            I{" "}
+            <button type="button" disabled class="interest-link" data-interest="code">
+              use nvim btw,
+            </button>
+          </span>{" "}
+          <span class="keep">
+            <button type="button" disabled class="interest-link" data-interest="run">
+              run marathons
+            </button>
+            ,
+          </span>{" "}
+          <span class="keep">
+            <button type="button" disabled class="interest-link" data-interest="photo">
+              enjoy photography
+            </button>
+            ,
+          </span>{" "}
+          <span class="keep">
+            <button type="button" disabled data-interest="walk">
+              love traveling
+            </button>
+            ,
+          </span>{" "}
+          and{" "}
+          <span class="keep">
+            <button type="button" disabled data-interest="read">
+              read technical books
+            </button>
+            .
+          </span>
         </p>
         <div class="contact">
           <a href={ME.email}>

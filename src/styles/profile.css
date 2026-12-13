@@ -21,19 +21,23 @@
 }
 .intro [data-interest] {
   display: inline;
-  max-width: 100%;
-  color: var(--fir);
+  max-width: calc(100% - 1em);
+  white-space: normal;
+  color: inherit;
+}
+.intro [data-interest]:disabled {
+  cursor: text;
+}
+.intro .interest-link {
   text-decoration: underline;
   text-underline-offset: 0.18em;
   text-decoration-thickness: 1px;
 }
-.intro [data-interest]:disabled {
-  cursor: text;
-  text-decoration: none;
+.intro [data-interest="code"] {
+  text-decoration-line: underline line-through;
 }
-.intro [data-interest]:is(:enabled:hover, :focus-visible, [aria-pressed="true"]) {
-  color: var(--ink);
-  text-decoration-thickness: 0.1em;
+.intro .interest-link:enabled:is(:hover, :focus-visible, [aria-pressed="true"]) {
+  color: var(--fir);
 }
 @media (prefers-reduced-motion: no-preference) {
   .portrait svg {
