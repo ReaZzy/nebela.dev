@@ -31,5 +31,5 @@ const { name } = Astro.props;
   stroke-linecap="round"
   stroke-linejoin="round"
 >
-  <path d={paths[name]}></path>
+  <path d={paths[name]} pathLength={name === "forward" ? 1 : undefined}></path>
 </svg>

@@ -331,10 +331,61 @@
   overflow: visible;
 }
 @media (prefers-reduced-motion: no-preference) {
+  /* Re-ink the Read arrow from tail to tip on hover without shifting its box. */
+  .read:is(:hover, :focus-visible) .pen-arrow path,
+  .posts h2 a:is(:hover, :focus-visible) .forward path {
+    stroke-dasharray: 1;
+    animation: draw-arrow 420ms cubic-bezier(0.22, 0.85, 0.3, 1);
+  }
+  /* Carry the Read arrow across into the reader's back arrow and turn it 180deg. */
+  .read .pen-arrow,
+  .posts li:first-child h2 .forward,
+  .way .topline .return .back {
+    view-transition-name: read-arrow;
+  }
+  ::view-transition-group(read-arrow) {
+    z-index: 5;
+    animation-duration: 300ms;
+    animation-timing-function: cubic-bezier(0.18, 0.82, 0.25, 1);
+  }
+  ::view-transition-old(read-arrow),
+  ::view-transition-new(read-arrow) {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  :root:has(.reader)::view-transition-old(read-arrow) {
+    animation: turn-arrow-out 260ms cubic-bezier(0.22, 0.8, 0.25, 1) both;
+  }
+  :root:has(.reader)::view-transition-new(read-arrow) {
+    animation: turn-arrow-in 260ms cubic-bezier(0.22, 0.8, 0.25, 1) both;
+  }
   .toc summary .icon {
     transition: rotate 155ms var(--settle);
   }
   .toc[open] > summary .icon {
+    rotate: 180deg;
+  }
+}
+@keyframes draw-arrow {
+  from {
+    stroke-dashoffset: 1;
+    opacity: 0.45;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+@keyframes turn-arrow-out {
+  to {
+    opacity: 0;
+    rotate: -180deg;
+  }
+}
+@keyframes turn-arrow-in {
+  from {
+    opacity: 0;
     rotate: 180deg;
   }
 }
