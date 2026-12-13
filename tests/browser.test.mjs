@@ -301,6 +301,36 @@ for (const engine of [chromium, webkit]) {
       }
     );
 
+    await suite.test("Article footer aligns one row or two mobile columns", async (t) => {
+      const page = await visit(browser, t, { width: 851 });
+      await page.goto(host + post);
+      await page.evaluate(() => document.fonts.ready);
+      const positions = (selector) =>
+        page.locator(".after " + selector).evaluateAll((items) =>
+          items.map((item) => {
+            const { x, y } = item.getBoundingClientRect();
+            return { x, y };
+          })
+        );
+      const row = await positions(".article-links :is(a, button)");
+      assert.ok(row.length >= 6 && row.every(({ y }) => y === row[0].y));
+      async function checkColumns(width) {
+        await page.setViewportSize({ width, height: 720 });
+        const formats = await positions(".formats :is(a, button)");
+        const links = await positions("nav a");
+        assert.equal(formats[0].y, links[0].y);
+        assert.ok(formats[0].x < links[0].x);
+        for (const column of [formats, links]) {
+          assert.ok(
+            column.every(({ x, y }, i) => x === column[0].x && (!i || y > column[i - 1].y))
+          );
+        }
+        assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+      }
+      await checkColumns(390);
+      await checkColumns(320);
+    });
+
     await suite.test("Light paper keeps dark outlines without JavaScript", async (t) => {
       const page = await visit(browser, t, { width: 1280, script: false });
       await page.goto(host + "/");
