@@ -3,28 +3,12 @@ html:has(#edition:not([hidden])) body {
   margin: 0;
   background: #141717;
   color-scheme: dark;
-  scroll-padding-block: 16px;
+  scroll-padding-block: 1.5rem;
 }
-html:has(#edition[data-tone="paper"]:not([hidden])) {
-  background: #fbfaf4;
-  color-scheme: light;
-}
-html:has(#edition[data-tone="sepia"]:not([hidden])) {
-  background: #f4ead3;
-  color-scheme: light;
-}
-html:has(#edition[data-tone="contrast"]:not([hidden])) {
-  background: #000;
-}
-html:has(#edition[data-tone]:not([hidden])) body {
-  background: inherit;
-}
-html:has(#reader-dialog[open]) {
-  overflow: hidden;
-}
-#edition {
-  --screen: 100dvh;
-}
-#edition #reader-dialog {
-  max-height: calc(100dvh - 2rem);
+@media (prefers-color-scheme: light) {
+  html:has(#edition:not([hidden])),
+  html:has(#edition:not([hidden])) body {
+    background: #fbfaf4;
+    color-scheme: light;
+  }
 }

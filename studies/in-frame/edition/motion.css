@@ -1,0 +1,117 @@
+/* Native disclosures retain their keyboard and no-script behavior. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  #edition:not([data-still]) {
+    --ease: cubic-bezier(0.2, 0.7, 0.25, 1);
+    --quick: 115ms var(--ease);
+  }
+  #edition:not([data-still]) :is(a, button, summary) {
+    transition:
+      color var(--quick),
+      background-color var(--quick),
+      text-decoration-color var(--quick),
+      opacity var(--quick),
+      scale var(--quick);
+  }
+  #edition:not([data-still]) :is(.outline a, .downloads > a, .copy-md):not(:hover) {
+    text-decoration: underline transparent;
+  }
+  #edition:not([data-still]) :is(.by, button, summary):active {
+    opacity: 0.78;
+  }
+  #edition:not([data-still]) :is(.mobile-trail, .by):active {
+    scale: 0.98;
+  }
+  #edition:not([data-still]) .by:hover {
+    opacity: 0.85;
+  }
+  #edition:not([data-still]) .outline summary::after {
+    transition:
+      transform 135ms var(--ease),
+      opacity var(--quick);
+  }
+  #edition:not([data-still]) :is(.outline, .outline details)::details-content {
+    display: grid;
+    content-visibility: visible;
+    visibility: hidden;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition:
+      grid-template-rows 145ms var(--ease),
+      opacity 105ms ease-out,
+      visibility 0s linear 145ms;
+  }
+  #edition:not([data-still]) :is(.outline, .outline details)[open]::details-content {
+    visibility: visible;
+    transition-delay: 0s;
+    grid-template-rows: 1fr;
+    opacity: 1;
+  }
+  #edition .outline[data-jump]::details-content {
+    transition: none !important;
+  }
+  @supports selector(details::details-content) {
+    #edition:not([data-still]) :is(.outline > nav, .outline details > ol) {
+      min-height: 0;
+      overflow: clip;
+      overflow-clip-margin: 0;
+    }
+    #edition:not([data-still]) .outline ol ol {
+      margin-block: 0;
+    }
+    #edition:not([data-still]) .outline ol ol li:first-child {
+      padding-top: 0.25rem;
+    }
+    #edition:not([data-still]) .outline ol ol li:last-child {
+      padding-bottom: 0.65rem;
+    }
+    #edition:not([data-still]) .outline :focus-visible {
+      outline-offset: -2px;
+    }
+  }
+  #edition:not([data-still]) .footnotes li {
+    transition: background-color 150ms ease-out;
+  }
+  #edition:not([data-still]) .prose :is(h2, h3):target {
+    animation: chapter-arrival 150ms ease-out;
+  }
+  #edition:not([data-still]) .chapter-sheet[open] {
+    animation: sheet-in 140ms var(--ease);
+  }
+  #edition:not([data-still]) .chapter-sheet[open]::backdrop {
+    animation: shade-in 125ms ease-out;
+  }
+  #edition:not([data-still]) .chapter-sheet[open][data-closing] {
+    animation: sheet-out 100ms ease-in forwards;
+  }
+  #edition:not([data-still]) .chapter-sheet[open][data-closing]::backdrop {
+    animation: shade-out 100ms ease-in forwards;
+  }
+}
+@keyframes chapter-arrival {
+  from {
+    opacity: 0.75;
+    translate: 0 2px;
+  }
+}
+@keyframes sheet-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.993);
+  }
+}
+@keyframes sheet-out {
+  to {
+    opacity: 0;
+    transform: translateY(4px) scale(0.995);
+  }
+}
+@keyframes shade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes shade-out {
+  to {
+    opacity: 0;
+  }
+}

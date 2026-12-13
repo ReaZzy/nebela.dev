@@ -22,8 +22,8 @@ function prepareMove(into) {
     : [
         $(".front h1", edition),
         $(".prose p", edition),
-        $(".by.large", edition).offsetWidth ? $(".by.large", edition) : $(".small", edition),
-        $(".dateline time", edition),
+        $(".by.large", edition),
+        $(".meta time", edition),
       ];
   return nodes.map((el) => ({
     el,
@@ -34,7 +34,7 @@ function prepareMove(into) {
 // Follow the same four printed elements when the page shifts up to make room
 // for the rest of the text. No ghost copy and no effect on the reading order.
 function settle(from, into) {
-  if (!from || edition.hasAttribute("data-motion") || reduced.matches) return;
+  if (!from || reduced.matches) return;
   const easing = "cubic-bezier(.15,.83,.3,1)";
   prepareMove(!into).forEach(({ el, box, size }, i) => {
     const a = from[i].box;
@@ -55,7 +55,7 @@ function settle(from, into) {
   });
   const rest = into
     ? $$(
-        ".prose > :nth-child(2),.prose > :nth-child(3),.prose > h2:first-of-type,.outline,.right,.shortcuts,.edge",
+        ".prose > :nth-child(2),.prose > :nth-child(3),.prose > h2:first-of-type,.outline,.downloads,.cut",
         edition
       )
     : $$(".mast nav,.leaf>footer,.vista", deskHome);
@@ -69,13 +69,24 @@ function settle(from, into) {
 }
 function go(address, write = true, start = false) {
   let [destination, sub] = address.split("/");
+  // Native chapter and footnote fragments also work when opened directly.
+  const target = document.getElementById(destination);
+  if (target && edition.contains(target)) {
+    if (!edition.hidden) {
+      // The landing page uses manual history restoration.
+      target.scrollIntoView();
+      return;
+    }
+    sub = destination;
+    destination = "essay";
+  }
   if (!pages.some((e) => e.id === destination)) destination = "writing";
   const here = sheet.dataset.page,
     reading = destination === "essay",
     oldReading = here === "essay";
   if (!start && here === destination && !reading) return;
   const context = readContext();
-  const y = oldReading ? window.scrollY : 0;
+  const y = oldReading ? articleAPI.scrollTop() : 0;
   if (oldReading) positions.set(visit, y);
   const move =
     !start &&
@@ -180,7 +191,7 @@ sheet.addEventListener("click", (e) => {
   go(anchor.hash.slice(1));
 });
 edition.addEventListener("click", (e) => {
-  if (e.target.closest(".by") && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
+  if (e.target.closest(".by, .back-posts") && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
     e.preventDefault();
     go("writing");
   }

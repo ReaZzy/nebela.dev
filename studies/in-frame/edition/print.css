@@ -162,26 +162,22 @@ pre {
 code {
   font: inherit;
 }
-footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
+.footnotes {
   font:
-    9pt GMono,
-    monospace;
-  margin-top: 12pt;
+    10pt/1.35 GSans,
+    sans-serif;
   break-inside: avoid;
 }
-footer svg {
-  width: 60pt;
-  height: auto;
+.footnotes h2 {
+  font-size: 13pt;
+  margin: 12pt 0 4pt;
 }
-.signature > g:first-child {
-  stroke: #141a16;
+.footnotes ol {
+  margin: 0;
+  padding-left: 1.3em;
 }
-.signature > g:last-child {
-  stroke: #09522e;
-  fill: #09522e;
+sup {
+  line-height: 0;
 }
 #being-a-sdet,
 #how-to-achieve-higher-visibility,

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { read, bytes, md, title, body, chapters, canonical, words, author } from "./story.mjs";
+import { esc, read, bytes, md, title, body, chapters, canonical, words, author } from "./story.mjs";
 import { standaloneFiles } from "./view.mjs";
 
 const readOutput = (name) => read("dist/" + name);
@@ -27,7 +27,6 @@ test("The two standalone pages carry identical downloads", () => {
   for (const [k, target] of [
     ["pdf", pdf],
     ["epub", book],
-    ["md", Buffer.from(md)],
   ]) {
     const url = standaloneFiles[k];
     assert.ok(single.includes('href="' + url + '"'));
@@ -51,4 +50,38 @@ test("The plain sources match the article", () => {
   assert.ok(!feed.includes("<script"));
   for (const name of ["article.md", "feed.xml", "article.json", "essay.epub", "essay.pdf"])
     assert.ok(article.includes('href="' + name + '"'));
+});
+test("Footnotes and navigation use native links without reader controls", () => {
+  for (const page of [single, article, readOutput("index.html")]) {
+    const start = page.indexOf('<div id="edition"');
+    assert.ok(start >= 0);
+    const reader = page.slice(start, page.indexOf("</article>", start));
+    assert.ok(reader.includes("<summary>Chapters</summary>"));
+    assert.ok(!/Reading guide|Copy link|Text settings|<dialog|signatureRow/.test(reader));
+    const refs = [...reader.matchAll(/id="ref-(\d+)" href="#note-\1"/g)];
+    assert.equal(refs.length, 1);
+    assert.ok(reader.includes('SDET<sup><a id="ref-1"'));
+    assert.ok(reader.includes(">Copy Markdown</button>"));
+    assert.ok(reader.includes(esc(md)));
+    assert.ok(!reader.includes('.md" download'));
+    assert.ok(!reader.split("<article ")[1].includes("x.com/"));
+    for (const [, id] of refs) {
+      assert.ok(reader.includes(`id="note-${id}"`));
+      assert.ok(reader.includes(`href="#ref-${id}"`));
+    }
+  }
+});
+test("Back links frame the essay and Copy Markdown is the last action", () => {
+  for (const [page, href] of [
+    [article, "https://nebela.dev/blog"],
+    [single, "https://nebela.dev/blog"],
+    [readOutput("index.html"), "#writing"],
+  ]) {
+    const reader = page.slice(page.indexOf('<div id="edition"'));
+    const back = `<a class="back-posts" href="${href}">← Back to all posts</a>`;
+    assert.equal(reader.split(back).length, 3);
+    assert.ok(reader.indexOf(back) < reader.indexOf("<article "));
+    assert.ok(reader.lastIndexOf(back) > reader.indexOf("</article>"));
+    assert.ok(reader.indexOf(">PDF</a>") < reader.indexOf(">Copy Markdown</button>"));
+  }
 });

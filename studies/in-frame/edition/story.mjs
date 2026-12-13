@@ -35,52 +35,17 @@ export const date = "2026-01-16",
 export const desc = "The invisible work that made me a better frontend engineer.";
 export const email = "mailto:maxim.nebela@gmail.com",
   social = "https://x.com/maksymnebela";
-export const summary =
-  "Maksym was afraid to fix the tools that build and test software. He took a job doing just that. He learned to spot errors, tell people what went wrong, and fix the most important failures first. When he went back to building websites, he kept those habits.";
-export const terms = [
-  [
-    "SDET",
-    "Software development engineer in test. A developer who builds tools and writes code to check how software works.",
-  ],
-  ["Frontend", "The part of a website or app that people see and use."],
-  ["SSH", "Secure Shell. A way to sign in to a remote computer and run commands."],
-  ["IDE", "Integrated development environment. An app for writing, running and checking code."],
-  ["CI", "Continuous integration. A system that builds and tests code when people make changes."],
-  [
-    "Pipeline",
-    "A series of automated steps, such as building a website, testing it and sending it to a server.",
-  ],
-  ["Deploy", "Make a new version of an app or website available to use."],
-  ["Node", "Node.js, a program that runs JavaScript outside the browser."],
-  ["React", "A JavaScript library for building user interfaces."],
-  [
-    "E2E",
-    "End to end. A test that follows a task from start to finish, like signing in and placing an order.",
-  ],
-  ["QA", "Quality assurance. The work of finding and preventing problems in a product."],
-  ["CPU", "Central processing unit. The part of a computer that runs instructions."],
-  ["UI", "User interface. The buttons, text and other parts of a product that people use."],
-  ["ROI", "Return on investment. How much benefit you get for the time or money spent."],
-  ["Flaky test", "A test that sometimes fails even though the code it checks has not changed."],
-  ["CDP", "Chrome DevTools Protocol. A way for tools to control a browser."],
-  [
-    "DevOps",
-    "Development and operations. The work of building, releasing and running software together.",
-  ],
-  ["JS", "JavaScript. A programming language used on the web."],
-  ["Hook", "In React, a function that lets a component remember things or respond to changes."],
-  [
-    "DOM",
-    "Document Object Model. A representation of a web page that a program can read and change.",
-  ],
-];
-export const glossary =
-  "<p>" +
-  summary +
-  "</p><dl>" +
-  terms.map(([n, d]) => "<dt>" + esc(n) + "</dt><dd>" + esc(d) + "</dd>").join("") +
-  "</dl>";
-const source = paragraphs[0].slice(0, paragraphs[0].lastIndexOf("\n\n[X]("));
+function withFootnotes(html, epub) {
+  const ref = epub ? 'epub:type="noteref"' : 'role="doc-noteref"';
+  const note = epub ? ' epub:type="footnote"' : "";
+  const marker = `<sup><a id="ref-1" href="#note-1" ${ref} aria-label="Footnote 1">1</a></sup>`;
+  if (!html.includes("SDET role")) throw Error("Missing SDET footnote reference");
+  return (
+    html.replace("SDET role", `SDET${marker} role`) +
+    `<section class="footnotes" aria-labelledby="footnotes"><h2 id="footnotes">Footnotes</h2><ol><li id="note-1"${note}>Software development engineer in test (SDET). <a href="#ref-1" role="doc-backlink" aria-label="Back to SDET">↩</a></li></ol></section>`
+  );
+}
+const source = paragraphs[0];
 export const headings = [];
 export const pictures = [];
 const raw = marked
@@ -160,14 +125,14 @@ export function chart(print = false) {
   );
 }
 export function body(format = "html") {
-  const out = raw
+  const content = format !== "rss" ? withFootnotes(raw, format === "epub") : raw;
+  return content
     .replace(/@@(pipeline|testing)@@/g, (_, id) => {
       if (format === "epub") return id + ".png";
       if (format === "rss") return pictures.find((p) => p.name === id).src;
       return uri("image/png", bytes("art/" + id + ".png"));
     })
     .replace("@@chart@@", format === "rss" ? "" : chart(format !== "html"));
-  return out;
 }
 export const jsonld = {
   "@context": "https://schema.org",

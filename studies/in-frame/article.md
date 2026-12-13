@@ -115,7 +115,4 @@ Should every frontend dev do the same? Probably not.
 
 But find the thing that scares you. The thing you've been hoping someone else will handle. That's your version of this. It has also finally given me a real answer to that stupid interview question.
 
-Hit me up on [X](https://x.com/maksymnebela) if you want to discuss pretty much anything.\
 Thank you for reading!
-
-[X](https://x.com/maksymnebela) · [Email](mailto:maxim.nebela@gmail.com)

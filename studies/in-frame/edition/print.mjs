@@ -6,9 +6,7 @@ import {
   author,
   body,
   bytes,
-  canonical,
   desc,
-  email,
   esc,
   uri,
   home,
@@ -16,7 +14,6 @@ import {
   prettyDate,
   read,
   root,
-  signature,
   title,
 } from "./story.mjs";
 // Print the same semantic article with its real fonts. The PDF has a text layer,
@@ -64,13 +61,7 @@ const html =
   esc(title).replace(", then", ", <br>then") +
   "</h1></header>" +
   body("print") +
-  "<footer>" +
-  signature +
-  '<span><a href="' +
-  canonical +
-  '">Original essay</a> · <a href="' +
-  email +
-  '">Email Maksym</a></span></footer></article></main></body></html>';
+  "</article></main></body></html>";
 const browser = await chromium.launch({
   headless: true,
   chromiumSandbox: true,
