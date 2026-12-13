@@ -50,56 +50,59 @@
 #experience {
   list-style: none;
   padding: 0;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.55rem 1.8rem;
 }
 #experience li {
-  border-top: 1px solid var(--rule);
-  padding: 0.55rem 0 0.1rem;
-}
-#experience li:first-child {
-  grid-column: 1 / -1;
-}
-#experience li:first-child .roles {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 1.8rem;
-  margin-top: 0.3rem;
-}
-#experience li:first-child .roles > div + div {
-  margin-top: 0;
+  grid-template-columns: minmax(11.5rem, 13.5rem) minmax(0, 1fr);
+  column-gap: 1.75rem;
+  align-items: baseline;
+  border-top: 1px solid var(--rule);
+  padding: 0.62rem 0 0.68rem;
 }
 #experience :is(h3, h4) {
   letter-spacing: -0.02em;
-  line-height: 1.35;
-  font-size: 0.95rem;
+  line-height: 1.4;
+  font-size: 0.98rem;
+}
+#experience h4 {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.15rem 1rem;
 }
 #experience a {
   color: var(--fir);
 }
 #experience p {
   color: var(--dim);
-  line-height: 1.44;
-  font-size: 0.9rem;
-  margin-top: 0.2rem;
+  line-height: 1.48;
+  font-size: 0.95rem;
+  margin-top: 0.16rem;
+}
+#experience li > .roles > div:only-child > p {
+  margin-top: 0;
 }
 #experience h4 span,
 #experience small,
 .cv .dates {
   text-wrap: balance;
 }
-#experience h4 span,
 #experience small {
   display: block;
   color: var(--dim);
-  font: 440 0.76rem/1.4 var(--mono);
+  font: 440 0.78rem/1.45 var(--mono);
   letter-spacing: -0.035em;
-  margin-top: 0.08rem;
+  margin-top: 0.1rem;
+}
+#experience h4 span {
+  color: var(--dim);
+  font: 440 0.78rem/1.45 var(--mono);
+  letter-spacing: -0.035em;
 }
 
 .roles > div + div {
-  margin-top: 0.75rem;
+  margin-top: 0.55rem;
 }
 .profile .land {
   margin-top: auto;
@@ -151,19 +154,16 @@
     font-size: 1.5rem;
     margin: 1.35em 0 0.7em;
   }
-  #experience {
-    display: block;
-  }
   #experience li {
     display: block;
     padding: 0.95rem 0 1.05rem;
   }
-  #experience li:first-child .roles {
+  #experience h4 {
     display: block;
-    margin-top: 0.5rem;
   }
-  #experience li:first-child .roles > div + div {
-    margin-top: 0.75rem;
+  #experience h4 span {
+    display: block;
+    margin-top: 0.1rem;
   }
   #experience li > * + * {
     margin-top: 0.5rem;
