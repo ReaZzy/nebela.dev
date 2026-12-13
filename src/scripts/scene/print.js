@@ -113,12 +113,12 @@ function exposePaper(plate, photo, region) {
 }
 // Yield between scanline batches. Never commit a partial plate or finish
 // work superseded by a resize, a theme change or a new selection.
-async function finishPrint(job, current) {
+async function finishPrint(job, current, budget = 7) {
   let start = performance.now();
   while (current()) {
     const step = job.next();
     if (step.done) return step.value;
-    if (performance.now() - start < 7) continue;
+    if (performance.now() - start < budget) continue;
     // Each batch resumes the same generator after the browser paints.
     // oxlint-disable-next-line no-await-in-loop
     await new Promise(requestAnimationFrame);

@@ -45,7 +45,7 @@
   top: 0;
   transform: translate(10.8cqw, 60.5cqh);
   translate: -50% -88.8%;
-  max-width: 156px;
+  max-width: 108px;
   filter: drop-shadow(0 1px 1.6px var(--paper));
 }
 .actor:disabled {
@@ -156,14 +156,15 @@
   }
 }
 .profile .actor {
-  width: 10.8%;
+  width: 8.5%;
+  max-width: 116px;
 }
 .archive .field {
   margin-bottom: max(-3.5vw, -3rem);
 }
 @media (max-width: 48rem) {
   .profile .actor {
-    width: 21%;
+    width: 16%;
   }
 }
 
@@ -262,10 +263,10 @@
   .land[data-ready] .impression {
     display: block;
     visibility: hidden;
-    animation: retire-preview 240ms ease-in-out 80ms backwards;
+    animation: retire-preview 140ms ease-out 40ms backwards;
   }
   .land[data-ready] :is(.sky, .plate, .motion) {
-    animation: develop-scene 320ms ease-in-out backwards;
+    animation: develop-scene 180ms cubic-bezier(0.2, 0.8, 0.25, 1) backwards;
   }
   @keyframes retire-preview {
     from {

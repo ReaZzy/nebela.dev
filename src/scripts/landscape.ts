@@ -66,11 +66,20 @@ function loadMotion() {
   setPaused(paused);
   sync();
 }
-async function load(src: string) {
-  const image = new Image();
-  image.src = src;
-  await image.decode();
-  return image;
+const imageCache = new Map<string, Promise<HTMLImageElement>>();
+function load(src: string) {
+  let pending = imageCache.get(src);
+  if (!pending) {
+    pending = (async () => {
+      const image = new Image();
+      image.src = src;
+      await image.decode();
+      return image;
+    })();
+    pending.catch(() => imageCache.delete(src));
+    imageCache.set(src, pending);
+  }
+  return pending;
 }
 function describe(name: string) {
   land.dataset.character = name;

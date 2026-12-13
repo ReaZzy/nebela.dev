@@ -984,6 +984,22 @@ function exposeSky(skyCtx, changed) {
   fade.finished.then(finish, finish);
 }
 
+const cachedLand = new Map();
+const printBudget = 10_400_000;
+let cachedArea = 0;
+function shelve(token, entry) {
+  if (cachedLand.has(token)) return;
+  const area = entry.ink.print.width * entry.ink.print.height;
+  if (area > printBudget) return;
+  while (cachedLand.size && (cachedLand.size >= places.length || cachedArea + area > printBudget)) {
+    const [key, old] = cachedLand.entries().next().value;
+    cachedArea -= old.ink.print.width * old.ink.print.height;
+    cachedLand.delete(key);
+  }
+  cachedLand.set(token, entry);
+  cachedArea += area;
+}
+
 async function mount(index, pic, travel, callback, current) {
   // Leave the live scene running until both new layers are complete.
   const cfg = places[index];
@@ -992,13 +1008,24 @@ async function mount(index, pic, travel, callback, current) {
   const scale = avatar.offsetWidth / 120;
   const crop = framingFor(root, cfg, width, altitude);
   const frame = composition(cfg, pic, width, altitude, crop, scale);
-  const ink = await finishPrint(inkRows(frame, cfg), current);
-  if (!ink || !current()) return;
-  const sky = await finishPrint(
-    skyImpression(cfg, frame, altitude, skyPalette[cfg.id], nightInk()),
-    current
+  const cacheKey = [index, width, crop.H, altitude, Math.round(crop.available), nightInk()].join(
+    "|"
   );
-  if (!sky || !current()) return;
+  let cached = cachedLand.get(cacheKey);
+  if (!cached) {
+    const budget = map ? 7 : 10;
+    const ink = await finishPrint(inkRows(frame, cfg), current, budget);
+    if (!ink || !current()) return;
+    const sky = await finishPrint(
+      skyImpression(cfg, frame, altitude, skyPalette[cfg.id], nightInk()),
+      current,
+      budget
+    );
+    if (!sky || !current()) return;
+    cached = { ink, sky };
+    shelve(cacheKey, cached);
+  }
+  const { ink, sky } = cached;
   const first = !map;
   const changed = index !== pick;
   const before = changed ? previousRidge() : null;

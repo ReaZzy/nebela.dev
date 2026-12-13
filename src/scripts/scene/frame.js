@@ -37,8 +37,20 @@ function composition(cfg, pic, W, altitude, crop, u) {
   const frame = project(pic, W, H, x, span, bottom);
   const { toY, fromX, left, right } = frame;
   const ice = cfg.id === "glacier";
-  const field = document.querySelector(".field").getBoundingClientRect();
-  const room = [[field.left - 32 * u, field.right + 32 * u, H - available + 109 * u]];
+  const land = document.querySelector(".land").getBoundingClientRect();
+  const fieldEl = document.querySelector(".field");
+  const field = fieldEl.getBoundingClientRect();
+  const obstacles = document.body.classList.contains("cover")
+    ? [...fieldEl.querySelectorAll(".read, .place, .rail")]
+    : [fieldEl.querySelector(".profile-footer") || fieldEl.querySelector("main")].filter(Boolean);
+  const room = obstacles
+    .map((el) => el.getBoundingClientRect())
+    .filter((r) => r.width > 0 && r.height > 0)
+    .map((r) => [
+      Math.floor(r.left - land.left - 24 * u),
+      Math.ceil(r.right - land.left + 24 * u),
+      Math.ceil(r.bottom - land.bottom + H + 103 * u),
+    ]);
   // A continuous bank of mist follows the relief and dissolves towards
   // the type. The upper ridgeline remains visible through it. Never cut
   // holes around individual controls or resize one axis of the photograph.
