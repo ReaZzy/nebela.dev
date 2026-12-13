@@ -241,6 +241,51 @@ for (const engine of [chromium, webkit]) {
       assert.ok(await page.evaluate(() => window.gaps.every((gap) => Math.abs(gap) < 1)));
     });
 
+    await suite.test("The footer blends a delayed landscape into the page", async (t) => {
+      const page = await visit(browser, t, { reducedMotion: "no-preference" });
+      await page.goto(host + "/photos/");
+      const gate = Promise.withResolvers();
+      await page.route("**/scenes/cottage.png", async (route) => {
+        await gate.promise;
+        await route.fallback();
+      });
+      await page.addInitScript(() => {
+        window.blend = [];
+        document.addEventListener("animationstart", (event) => {
+          if (event.animationName !== "develop-scene" || !event.target.matches(".plate")) return;
+          const sample = () => {
+            const opacity = (selector) =>
+              Number(getComputedStyle(document.querySelector(selector)).opacity);
+            const live = opacity(".plate");
+            window.blend.push([
+              live,
+              opacity(".impression"),
+              document.documentElement.scrollHeight,
+            ]);
+            if (live < 1) requestAnimationFrame(sample);
+          };
+          sample();
+        });
+      });
+      try {
+        await page.locator('.mast a[href="/blog/"]').click();
+        await page.locator(".impression").waitFor();
+        assert.equal(await page.locator(".land[data-ready]").count(), 0);
+      } finally {
+        gate.resolve();
+      }
+      await page.locator(".land[data-ready]").waitFor();
+      await page.locator(".impression").waitFor({ state: "hidden" });
+      const frames = await page.evaluate(() => window.blend);
+      assert.ok(frames.some(([live, preview]) => live > 0 && live < 1 && preview > 0));
+      assert.ok(
+        frames.every(([live, preview]) => live + preview >= 0.99),
+        JSON.stringify(frames)
+      );
+      const height = await page.evaluate(() => document.body.clientHeight);
+      assert.ok(frames.every(([, , scrollHeight]) => scrollHeight <= height + 1));
+    });
+
     await suite.test("Reload replays the grounded ridge and keeps the footer alive", async (t) => {
       const page = await visit(browser, t, { reducedMotion: "no-preference" });
       await page.goto(host + "/");
@@ -302,8 +347,8 @@ for (const engine of [chromium, webkit]) {
         "/photos/coast-and-city/",
         "/404.html",
       ];
-      const measure = () =>
-        [
+      const measure = () => {
+        const boxes = [
           ...document.querySelectorAll(
             ".mast, .mast nav, .brand, main, h1, h2, .place, .frame, .topline, .return, .outline, .photo-head, .album, .series-links, .credit, .land"
           ),
@@ -311,6 +356,23 @@ for (const engine of [chromium, webkit]) {
           const { x, y, width, height } = el.getBoundingClientRect();
           return [el.classList[0] || el.tagName, ...[x, y, width, height].map(Math.round)];
         });
+        // A word can jump to another line without changing the box height.
+        const words = [];
+        const range = new Range();
+        for (const el of document.querySelectorAll(".read h1, .read p")) {
+          const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+          let node;
+          while ((node = walker.nextNode())) {
+            for (const match of node.data.matchAll(/\S+/gu)) {
+              range.setStart(node, match.index);
+              range.setEnd(node, match.index + match[0].length);
+              const rect = range.getBoundingClientRect();
+              words.push([match[0], Math.round(rect.x), Math.round(rect.y)]);
+            }
+          }
+        }
+        return { boxes, words };
+      };
       await Promise.all(
         [390, 1440].map(async (width) => {
           const page = await visit(browser, t, { width, reducedMotion: "no-preference" });
@@ -360,7 +422,7 @@ for (const engine of [chromium, webkit]) {
             await page.unroute("**/_astro/*.js", hold);
             if (await page.locator(".land").count()) {
               await page.locator(".land[data-ready]").waitFor();
-              assert.equal(await page.locator(".impression").isVisible(), false);
+              await page.locator(".impression").waitFor({ state: "hidden" });
             }
             await page.evaluate(
               () =>

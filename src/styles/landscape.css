@@ -203,6 +203,14 @@
 [data-theme="dark"] .land[data-exposure="light"] .sky {
   visibility: hidden;
 }
+/* The sky can extend above the footer, but the oversized preview must
+   never extend the scrollable page below the ridge. */
+.preview-crop {
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  pointer-events: none;
+}
 .land:is([data-ready], [data-fallback]) .impression,
 :root:not([data-js]) .impression {
   display: none;
@@ -246,4 +254,31 @@
   top: 0;
   bottom: auto;
   translate: 0 calc(var(--plate-height, 100%) - 100%);
+}
+
+/* Image decoding can finish well after the document transition. Keep the
+   first impression underneath until the live layers have settled. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  .land[data-ready] .impression {
+    display: block;
+    visibility: hidden;
+    animation: retire-preview 240ms ease-in-out 80ms backwards;
+  }
+  .land[data-ready] :is(.sky, .plate, .motion) {
+    animation: develop-scene 320ms ease-in-out backwards;
+  }
+  @keyframes retire-preview {
+    from {
+      visibility: visible;
+    }
+    to {
+      visibility: hidden;
+      opacity: 0;
+    }
+  }
+  @keyframes develop-scene {
+    from {
+      opacity: 0;
+    }
+  }
 }

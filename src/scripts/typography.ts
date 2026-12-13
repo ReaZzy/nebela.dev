@@ -72,6 +72,27 @@ function measure(
   return prepared;
 }
 
+function lineBounds({ starts, words }: Prepared, line: Line) {
+  return {
+    start: starts![line.start] + (line.startOffset ?? 0),
+    end: starts![line.end - 1] + (line.endOffset ?? words[line.end - 1].length),
+  };
+}
+
+// A different break in a large headline moves whole words even if the box
+// stays the same height. Check each proposed line against the painted text.
+function fitsCover(nodes: ChildNode[], prepared: Prepared, lines: Line[]) {
+  const [text] = nodes;
+  if (nodes.length !== 1 || !(text instanceof Text)) return false;
+  const range = new Range();
+  return lines.every((line) => {
+    const { start, end } = lineBounds(prepared, line);
+    range.setStart(text, start);
+    range.setEnd(text, end);
+    return range.getClientRects().length === 1;
+  });
+}
+
 // Use the original nodes for links and emphasis, including their IDs and event
 // handlers. Preserve spaces between lines and author-supplied hyphens exactly.
 function render(
@@ -81,13 +102,12 @@ function render(
   tracking: number,
   display: boolean
 ) {
-  const { starts, words, space } = prepared;
+  const { space } = prepared;
   const text = nodes.map((node) => node.textContent).join("");
   const fragment = document.createDocumentFragment();
   let offset = 0;
   for (const line of lines) {
-    const start = starts![line.start] + (line.startOffset ?? 0);
-    const end = starts![line.end - 1] + (line.endOffset ?? words[line.end - 1].length);
+    const { start, end } = lineBounds(prepared, line);
     if (start > offset) fragment.append(text.slice(offset, start));
 
     const span = document.createElement("span");
@@ -151,7 +171,10 @@ function layout(element: HTMLElement, width: number, context: CanvasRenderingCon
   });
   const last = lines.at(-1);
   if (!last || lines.length !== count || lines.some((line) => line.residual < -0.01)) return;
-  const short = last.naturalWidth < width * (display ? 0.46 : 0.32);
+  const cover = element.matches(".read h1, .read p");
+  if (cover && (lines.some((line) => line.letterSpacing < 0) || !fitsCover(nodes, prepared, lines)))
+    return;
+  const short = !cover && last.naturalWidth < width * (display ? 0.46 : 0.32);
 
   return {
     element,

@@ -68,12 +68,9 @@
       transform: translateY(12px);
     }
   }
-  /* Lift the walker off the old terrain before the next character arrives. */
-  .land[data-ready] .actor {
-    view-transition-name: walker;
-  }
-  ::view-transition-group(walker) {
-    z-index: 1;
+  /* Keep the character attached to its ridge throughout the page dissolve. */
+  .profile-footer {
+    view-transition-name: contacts;
   }
   .read p,
   .posts li:first-child > p,
@@ -101,26 +98,18 @@
     animation-duration: 232ms;
     animation-timing-function: var(--settle);
   }
-  /* Keep the previous scene opaque until the new print reaches it.
-     The soft edge passes over the terrain last, after the canvas mounts. */
+  /* Crossfade the whole background. A top-to-bottom wipe gives the
+     landscape at the bottom only a few frames to appear. */
   ::view-transition-old(root) {
     animation: none;
   }
   ::view-transition-new(root) {
-    mask-image: linear-gradient(black 42%, transparent 58%);
-    mask-size: 100% 260%;
-    animation: arrive 285ms ease-in-out both;
-  }
-  /* Clear the outgoing landscape before the gallery comes into focus. */
-  :root:has(.photos)::view-transition-new(root) {
-    animation-duration: 115ms;
+    mix-blend-mode: normal;
+    animation: arrive 380ms ease-in-out both;
   }
   @keyframes arrive {
     from {
-      mask-position: 0 100%;
-    }
-    to {
-      mask-position: 0 0;
+      opacity: 0;
     }
   }
   /* The same title wraps differently in each column. Exchange the type
@@ -143,6 +132,7 @@
   ::view-transition-new(headline) {
     object-position: left center;
   }
+  .profile-footer,
   .lead .meta,
   .read p,
   .archive-title,
