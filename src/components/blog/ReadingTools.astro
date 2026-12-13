@@ -19,7 +19,14 @@ const line = "M" + trail.ground.map((y, i) => `${i + 0.5} ${y}`).join("L");
     </a>
     <span class="meter" aria-hidden="true" hidden>
       <span class="cut">
-        <img alt="" src="/writing/trail-cottage.png" width={trail.w} height={trail.h} />
+        <img
+          alt=""
+          src="/writing/trail-cottage.webp"
+          loading="lazy"
+          decoding="async"
+          width={trail.w}
+          height={trail.h}
+        />
         <svg
           class="line"
           aria-hidden="true"

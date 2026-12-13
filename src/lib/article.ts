@@ -137,6 +137,8 @@ function enhance(root: Root, chart: string | undefined) {
         delete svg.properties.role;
         el.children[0] = svg;
       } else {
+        image.properties.loading = "lazy";
+        image.properties.decoding = "async";
         el.children[0] = h("a.enlarge", { href: src, title: "Enlarge drawing" }, image);
       }
     }

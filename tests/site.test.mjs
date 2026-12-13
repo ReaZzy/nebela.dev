@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
@@ -278,4 +279,25 @@ test("Static hosting has a self-contained 404 route without canonical metadata",
   assert.equal(page.querySelector('link[rel="canonical"],meta[property="og:url"]'), null);
   assert.equal(page.querySelector("main a").href, host + "/");
   assert.ok(!existsSync("dist/_worker.js"));
+});
+
+test("Catalogue previews preserve the tile ratio and reduce image bytes", async () => {
+  const covers = find(pages.get("/photos/"), ".series-grid img");
+  await Promise.all(
+    covers.map(async (image) => {
+      const album = pages.get(image.closest("a").pathname);
+      const original = read(new URL(album.querySelector(".album figure img").src).pathname);
+      const preview = read(new URL(image.src).pathname);
+      assert.ok(preview.length < original.length, image.src);
+      await Promise.all(
+        image.srcset.split(", ").map(async (candidate) => {
+          const [path, descriptor] = candidate.split(" ");
+          const { width, height, format } = await sharp(read(path)).metadata();
+          assert.equal(format, "webp");
+          assert.equal(width + "w", descriptor);
+          assert.equal(width * 2, height * 3);
+        })
+      );
+    })
+  );
 });

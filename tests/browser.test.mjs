@@ -67,6 +67,25 @@ for (const engine of [chromium, webkit]) {
       assert.equal(await land.getAttribute("data-paused"), "true");
     });
 
+    await suite.test(
+      "The chapter marker follows reflow and scrolling in both directions",
+      async (t) => {
+        const page = await visit(browser, t, { width: 1440 });
+        await page.goto(host + post);
+        await page.evaluate(() => document.fonts.ready);
+        async function checkSection(id) {
+          await page.locator("#" + id).evaluate((heading) => heading.scrollIntoView());
+          await page
+            .locator(`.outline a[aria-current="location"][href="#${id}"]`)
+            .waitFor({ state: "attached" });
+        }
+        await checkSection("reduce-friction");
+        await page.setViewportSize({ width: 1080, height: 720 });
+        await checkSection("being-a-sdet");
+        await checkSection("have-meaningful-error-messages");
+      }
+    );
+
     await suite.test("Light paper keeps dark outlines without JavaScript", async (t) => {
       const page = await visit(browser, t, { width: 1280, script: false });
       await page.goto(host + "/");

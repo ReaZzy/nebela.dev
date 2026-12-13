@@ -1,11 +1,11 @@
 import type { APIRoute } from "astro";
 import { ME } from "@/constants/me";
 import { getBlogPosts } from "@/utils/blog";
-import { generateOgImage, type ShareCard } from "@/lib/og";
+import { cardDigest, generateOgImage, type ShareCard } from "@/lib/og";
 
 export const prerender = true;
 
-export function getStaticPaths() {
+export async function getStaticPaths() {
   const pages: (ShareCard & { slug: string })[] = [
     {
       slug: "home",
@@ -50,7 +50,12 @@ export function getStaticPaths() {
       character: "code" as const,
     })),
   ];
-  return pages.map(({ slug, ...props }) => ({ params: { slug }, props }));
+  const digest = await cardDigest(pages);
+  return pages.map(({ slug, ...props }) => ({
+    params: { slug },
+    props,
+    cacheKey: digest + JSON.stringify(props),
+  }));
 }
 
 export const GET: APIRoute = async ({ props }) => {

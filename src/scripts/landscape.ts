@@ -59,6 +59,8 @@ function measure() {
   );
   clearance = height - land.offsetHeight + size * 0.86 + overlap;
   actor.style.width = size + "px";
+  // Retain the CSS position without JS. Once measured, motion only changes a transform.
+  actor.style.left = actor.style.top = "0";
   if (path.smoke) {
     smoke.hidden = false;
     smoke.style.left = path.smoke[0] / 10 + "%";
@@ -109,8 +111,8 @@ function draw(delta: number) {
   const wet = standing && x < path.wet;
   const y = ground(x);
   const figure = figures[desk ? 0 : character];
-  actor.style.left = clamp(x / 10, (50 * size) / width + 1, 99 - (50 * size) / width) + "%";
-  actor.style.top = `${y + (wet ? size * 0.51 : 0)}px`;
+  const left = clamp((x * width) / 1000, size / 2 + width * 0.01, width * 0.99 - size / 2);
+  actor.style.transform = `translate(${left}px, ${y + (wet ? size * 0.51 : 0)}px)`;
   actor.style.setProperty("--facing", String(facing));
   actor.classList.toggle("swimming", wet);
   if (standing)

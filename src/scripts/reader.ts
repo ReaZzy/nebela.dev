@@ -16,11 +16,13 @@ const legs = walker.querySelectorAll(".back, .front");
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const sections = [...menu.querySelectorAll("a")].map((link) => ({
   link,
+  top: 0,
   heading: document.getElementById(link.hash.slice(1))!,
 }));
 let active: (typeof sections)[number] | undefined;
 let compact: boolean | undefined;
 let request = 0;
+let measureSections = true;
 let inset = 0;
 
 // The trail is a position indicator only. Scrolling the document is always native.
@@ -47,13 +49,18 @@ function drawProgress(fraction: number) {
 
 function refresh() {
   request = 0;
+  // Measure document offsets after reflow, never for every heading on every scroll.
+  const position = scrollY;
+  if (measureSections) {
+    for (const section of sections)
+      section.top = section.heading.getBoundingClientRect().top + position;
+    measureSections = false;
+  }
   const distance = document.documentElement.scrollHeight - innerHeight;
-  const done = distance - scrollY < 2;
+  const done = distance - position < 2;
   const threshold = Math.max(inset + 36, innerHeight * 0.19);
   const current =
-    (done
-      ? sections.at(-1)
-      : sections.findLast(({ heading }) => heading.getBoundingClientRect().top <= threshold)) ??
+    (done ? sections.at(-1) : sections.findLast(({ top }) => top <= position + threshold)) ??
     sections[0];
   if (current !== active) {
     active?.link.removeAttribute("aria-current");
@@ -66,11 +73,15 @@ function refresh() {
       else if (link.bottom > rect.bottom) pane.scrollTop += link.bottom - rect.bottom;
     }
   }
-  drawProgress(done ? 1 : Math.max(0, scrollY / Math.max(1, distance)));
+  drawProgress(done ? 1 : Math.max(0, position / Math.max(1, distance)));
 }
 
 function queue() {
   if (!request) request = requestAnimationFrame(refresh);
+}
+function remeasure() {
+  measureSections = true;
+  queue();
 }
 function restore() {
   details.append(menu);
@@ -91,7 +102,7 @@ function resize() {
   bar.classList.toggle("tall", small && bar.offsetHeight > Math.max(74, innerHeight * 0.22));
   inset = small && getComputedStyle(bar).position === "sticky" ? bar.offsetHeight : 0;
   document.documentElement.style.setProperty("--bar", inset + "px");
-  queue();
+  remeasure();
 }
 function enhance() {
   document.body.classList.add("ready");
@@ -131,7 +142,9 @@ function enhance() {
     a.addEventListener("click", (event) => {
       if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return;
       event.preventDefault();
-      region.replaceChildren(a.querySelector("img")!.cloneNode());
+      const drawing = a.querySelector("img")!.cloneNode() as HTMLImageElement;
+      drawing.loading = "eager";
+      region.replaceChildren(drawing);
       picture.showModal();
       region.scrollTo(0, 0);
     });
@@ -152,11 +165,12 @@ function enhance() {
   resize();
   if (compact && location.hash === "#contents") trigger.click();
   new ResizeObserver(resize).observe(bar);
+  new ResizeObserver(remeasure).observe(document.querySelector("article")!);
   window.addEventListener("resize", resize);
   window.addEventListener("scroll", queue, { passive: true });
-  window.addEventListener("pageshow", queue);
+  window.addEventListener("pageshow", remeasure);
   reduced.addEventListener("change", queue);
-  document.fonts.ready.then(queue);
+  document.fonts.ready.then(remeasure);
 }
 
 if (typeof dialog.showModal === "function") enhance();

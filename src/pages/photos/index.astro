@@ -2,6 +2,7 @@
 import Layout from "@/layouts/Layout.astro";
 import Header from "@/components/Header.astro";
 import Credit from "@/components/photos/Credit.astro";
+import { covers } from "@/lib/covers";
 import { galleries, pathFor } from "@/utils/photos";
 import { ME, person, absolute } from "@/constants/me";
 import "@/styles/photos.css";
@@ -32,18 +33,19 @@ const schema = {
         <span class="album-total">{galleries.length} series</span>
       </div>
       <ul class="series-grid" role="list">
-        {galleries.map((album, index) => {
-          const cover = album.frames[0];
+        {(await covers).map(({ album, frame, variants }, index) => {
           return (
             <li>
               <a href={pathFor(album)}>
                 <span class="cover-thumbnail">
                   <img
-                    class:list={{ matted: cover.ratio }}
-                    src={cover.src}
-                    width={cover.width}
-                    height={cover.height}
-                    alt={cover.alt}
+                    src={variants[0].src}
+                    srcset={variants.map(({ src, width }) => `${src} ${width}w`).join(", ")}
+                    sizes={`${index < 3 ? "" : "auto, "}(max-width: 20rem) calc(100vw - 40px), (max-width: 32rem) calc(50vw - 28px), (max-width: 48rem) 12rem, 18rem`}
+                    width="360"
+                    height="240"
+                    alt={frame.alt}
+                    decoding="async"
                     loading={index < 3 ? "eager" : "lazy"}
                   />
                 </span>

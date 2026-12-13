@@ -8,6 +8,10 @@ Astro generates the cover, Writing, individual posts, photo series, About and CV
 - `src/utils/blog.ts` validates Markdown frontmatter with Astro’s Zod export. `src/lib/article.ts` compiles the shared article body before adding web-only controls. Keep the public section IDs stable for existing links.
 - `src/components/Landscape.astro` renders the initial scene. It shares responsive artwork paths with the scene controller through `src/utils/scene.ts`. Terrain samples live in `src/content/terrain.ts` and SVG animation lives in `src/scripts/figure.ts`.
 
+## Image builds
+
+The photo index uses responsive WebP covers. Album images and downloads keep their original URLs. Astro’s experimental incremental builds reuse generated covers and social cards when the build cache is available. The keys include hashes of files read outside Astro’s module graph. Include any new inputs in those hashes. HTML, articles and feeds regenerate on every build.
+
 ## Local development
 
 Use Node.js 24.15 or newer and Bun. TypeScript is pinned to 6.0.3 because Astro’s checker does not yet support TypeScript 7. Install the locked packages with `bun install --frozen-lockfile`. Use `bun run dev` while editing. Run `bun run build` to generate `dist/`.

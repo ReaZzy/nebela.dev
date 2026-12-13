@@ -45,6 +45,7 @@ async function print(slug) {
   article.querySelectorAll("[tabindex]").forEach((el) => el.removeAttribute("tabindex"));
   await Promise.all(
     [...article.querySelectorAll("figure img")].map(async (img) => {
+      img.removeAttribute("loading");
       const src = img.getAttribute("src");
       img.closest("figure").classList.add(src.split("/").pop().split(".")[0]);
       const { format } = await sharp("dist" + src).metadata();
