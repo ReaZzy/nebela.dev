@@ -195,19 +195,16 @@ test("All photos are discoverable before running scripts and every series retain
   assert.ok(frames >= 79);
 });
 
-test("About keeps the footer, CV and About agree on employment dates and the download", () => {
+test("About and CV agree on employment dates and contact links", () => {
   const about = pages.get("/about/");
   const cv = pages.get("/cv/");
-  assert.deepEqual(find(about, "footer #contacts a").map(text), [
-    "Email",
+  assert.deepEqual(find(about, ".intro .contact a").map(text), [
+    "Email me",
+    "View CV",
     "GitHub",
     "LinkedIn",
-    "CV",
   ]);
-  assert.equal(
-    about.querySelector("footer a[download]").href,
-    cv.querySelector("a[download]").href
-  );
+  assert.equal(about.querySelector("footer"), null);
   const dates = (doc) => find(doc, "main time").map((el) => el.dateTime);
   assert.ok(dates(about).length > 0);
   assert.deepEqual(dates(cv), dates(about));
@@ -215,7 +212,7 @@ test("About keeps the footer, CV and About agree on employment dates and the dow
 
 test("The website and the CV download use the same LinkedIn profile", async () => {
   const about = pages.get("/about/");
-  const profile = about.querySelector('footer a[href*="linkedin.com/in/"]').href;
+  const profile = about.querySelector('a[href*="linkedin.com/in/"]').href;
   assert.equal(profile, "https://www.linkedin.com/in/maksym-nebela/");
   for (const doc of pages.values()) {
     for (const link of find(doc, 'a[href*="linkedin.com/in/"]')) assert.equal(link.href, profile);
