@@ -43,6 +43,17 @@ function permalink({ id, text }: Pick<Chapter, "id" | "text">) {
   );
 }
 
+// Keep a trailing icon with the word it belongs to, without putting invisible
+// joiners in the text readers copy or in the accessible name of the heading.
+function attachIcon(parent: Element, link: Element) {
+  const end = parent.children.at(-1);
+  const word = end?.type === "text" && end.value.match(/\S+\s*$/u)?.[0];
+  if (end?.type === "text" && word) {
+    end.value = end.value.slice(0, -word.length);
+    parent.children.push(h("span.keep", [word, link]));
+  } else parent.children.push(link);
+}
+
 // Preserve the public fragment IDs, including the original notes and backlinks.
 function noteId(id: string) {
   return id.replace(/^user-content-fnref-/, "ref-").replace(/^user-content-fn-/, "note-");
@@ -113,7 +124,14 @@ function enhance(root: Root, chart: string | undefined) {
       props.tabIndex = -1;
       if (tagName === "h2") chapters.push({ ...heading, items: [] });
       if (tagName === "h3") chapters.at(-1)!.items.push(heading);
-      if (heading.id !== "footnotes") el.children.push(permalink(heading));
+      if (heading.id !== "footnotes") attachIcon(el, permalink(heading));
+    }
+    if (tagName === "p") {
+      const last = el.children.at(-1);
+      if (last?.type === "element" && last.properties.role === "doc-backlink") {
+        el.children.pop();
+        attachIcon(el, last);
+      }
     }
     if (props.role === "doc-backlink") {
       // Text-only readers can discard a whole note if its last link has no text.

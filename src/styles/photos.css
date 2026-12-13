@@ -14,6 +14,8 @@
 }
 .photo-head h1 {
   font-size: clamp(2.2rem, 3.7vw, 3.5rem);
+  max-inline-size: 100%;
+  hyphens: auto;
 }
 .pager {
   gap: 0.42rem;
@@ -22,11 +24,13 @@
 }
 .pager span {
   font: 450 0.9rem var(--mono);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   color: var(--dim);
 }
 .photo-main {
   display: grid;
-  grid-template-columns: 23% minmax(0, 1fr);
+  grid-template-columns: minmax(11.5rem, 23%) minmax(0, 1fr);
   gap: 4%;
   align-items: start;
   margin-top: 1.6rem;
@@ -45,8 +49,10 @@
   border-top: 1px solid var(--rule);
 }
 .photo-index a span {
+  flex: none;
   color: var(--dim);
   font: 440 0.83rem/1.5 var(--mono);
+  font-variant-numeric: tabular-nums;
 }
 .photo-index a[aria-current] {
   color: var(--fir);
@@ -69,12 +75,18 @@
   aspect-ratio: var(--ratio);
   margin-inline: auto;
 }
+.album img,
+.series-grid .cover-thumbnail,
+.collection .photo-index a {
+  background-color: var(--code);
+}
 .album figcaption {
   align-items: flex-start;
   padding-top: 1rem;
 }
 .album figcaption > div {
   max-width: 33rem;
+  min-width: 0;
   flex: 1;
 }
 .album p {
@@ -84,8 +96,14 @@
   line-height: 1.48;
 }
 .album strong {
+  display: block;
   font-size: 1.14rem;
   font-weight: 550;
+}
+:is(.album, .series-grid) strong,
+.album p,
+.series-links a {
+  text-wrap: balance;
 }
 .save {
   color: var(--fir);
@@ -118,7 +136,8 @@
   .photo-index {
     position: static;
     width: 100%;
-    grid-template-columns: 1fr 1fr;
+    /* One or two columns, with enough room for both the number and country. */
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, max(7.5rem, 40%)), 1fr));
     gap: 0 1.1rem;
   }
   .photo-index a {
@@ -133,7 +152,7 @@
     margin-bottom: 0;
   }
   .photo-head h1 {
-    font-size: clamp(1.85rem, 7.25vw, 2.55rem);
+    font-size: min(15vw, clamp(1.85rem, 7.25vw, 2.55rem));
   }
   .pager {
     gap: 0.15rem;
@@ -218,6 +237,11 @@
 }
 .collection .photo-index a:is([aria-current], :hover, :focus-visible) img {
   opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .collection .photo-index img {
+    transition: opacity 150ms ease-out;
+  }
 }
 .collection .photo-index a[aria-current] {
   outline: 2px solid currentColor;
@@ -341,7 +365,7 @@
     font-size: 0.94rem;
   }
   .album img {
-    width: 100%;
+    --limit: min(72svh, 38rem);
   }
   .credit {
     font-size: 0.93rem;

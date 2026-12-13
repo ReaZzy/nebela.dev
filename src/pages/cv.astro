@@ -21,7 +21,9 @@ const title = `${ME.name} · CV`;
     <main id="main" tabindex="-1">
       <header>
         <h1>{ME.name}</h1>
-        <p>Software engineer · {ME.location}</p>
+        <p>
+          Software engineer · <span class="keep">{ME.location}</span>
+        </p>
         <div class="contact">
           <a href={ME.email}>
             Email me <Icon name="external" />
@@ -35,7 +37,7 @@ const title = `${ME.name} · CV`;
       {experience.map(({ company, location, roles }) => (
         <>
           <h3>
-            {company} — {location}
+            {company} — <span class="keep">{location}</span>
           </h3>
           {roles.map((role) => (
             <>

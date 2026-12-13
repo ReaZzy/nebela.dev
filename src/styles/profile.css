@@ -20,7 +20,7 @@
 }
 #experience li {
   display: grid;
-  grid-template-columns: minmax(10rem, 1fr) 3.2fr;
+  grid-template-columns: minmax(10.5rem, 1fr) minmax(0, 3.2fr);
   column-gap: 1.6rem;
   border-top: 1px solid var(--rule);
   padding: 1rem 0 1.24rem;
@@ -42,6 +42,11 @@
   margin-top: 0.32rem;
 }
 #experience h4 span,
+#experience small,
+.cv .dates {
+  text-wrap: balance;
+}
+#experience h4 span,
 #experience small {
   display: block;
   color: var(--dim);
@@ -60,23 +65,37 @@
   margin: 0 auto 6rem;
   max-width: 43rem;
 }
+.cv header p,
+.cv main > p {
+  text-wrap: balance;
+}
+.cv header p,
+.cv h3 {
+  container-type: inline-size;
+}
+/* Let locations wrap when the reader enlarges the type. */
+@container (width < 11em) {
+  .cv .keep {
+    white-space: normal;
+  }
+}
+.cv main > p + p {
+  margin-top: 0.45rem;
+}
 .cv h3 {
   margin: 1.8rem 0 0.32em;
   font-size: 1.2rem;
   border-top: 1px solid var(--rule);
   padding-top: 1.35rem;
 }
-.cv h3 + p {
-  margin: 0 0 0.75rem;
-  font-weight: 510;
-  color: var(--fir);
-}
 
 .cv li::marker {
   color: var(--fir);
 }
 @media (max-width: 48rem) {
-  .intro h1,
+  .intro h1 {
+    font-size: clamp(1.875rem, 9.1vw, 3.2rem);
+  }
   .cv h1 {
     font-size: clamp(2.35rem, 9.3vw, 3.2rem);
   }
@@ -115,11 +134,6 @@
   }
 }
 
-.cv main ul + p {
-  margin: 1rem 0 0.75rem;
-  font-weight: 510;
-  color: var(--fir);
-}
 .cv main li {
   margin-top: 0.32rem;
   color: var(--ink);
@@ -147,7 +161,34 @@
   font: 440 0.91rem/1.5 var(--mono);
   letter-spacing: -0.02em;
   margin: 0.32rem 0 0.58rem;
+  break-after: avoid;
 }
 .cv h3 + .role {
   margin-top: 1rem;
+}
+
+@media print {
+  .cv .field {
+    width: 100%;
+  }
+  .cv main ul {
+    max-width: none;
+  }
+  .cv main li {
+    font-size: 11.5pt;
+    line-height: 1.48;
+  }
+  .cv main li + li {
+    margin-top: 0.42rem;
+  }
+  .cv h3 {
+    margin-top: 1.3rem;
+    padding-top: 1rem;
+  }
+  .cv .role {
+    margin-top: 0.75rem;
+  }
+  .cv .role + .dates {
+    margin: 0.22rem 0 0.4rem;
+  }
 }

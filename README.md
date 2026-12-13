@@ -12,6 +12,8 @@ Astro generates the cover, Writing, individual posts, photo series, About and CV
 
 The photo index uses responsive WebP covers. Album images and downloads keep their original URLs. Astro’s experimental incremental builds reuse generated covers and social cards when the build cache is available. The keys include hashes of files read outside Astro’s module graph. Include any new inputs in those hashes. HTML, articles and feeds regenerate on every build.
 
+After the fonts load, `src/scripts/typography.ts` uses `fast-justify` to fit multiline text without changing its line count. Keep the source text and links in normal HTML. The browser handles controls, code, explicit line breaks, print and any text that cannot fit comfortably.
+
 ## Local development
 
 Use Node.js 24.15 or newer and Bun. TypeScript is pinned to 6.0.3 because Astro’s checker does not yet support TypeScript 7. Install the locked packages with `bun install --frozen-lockfile`. Use `bun run dev` while editing. Run `bun run build` to generate `dist/`.

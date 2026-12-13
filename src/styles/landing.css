@@ -37,6 +37,7 @@
 .read {
   display: block;
   width: fit-content;
+  max-width: 100%;
 }
 .read h1,
 .lost h1 {
@@ -56,7 +57,10 @@
   line-height: 1.52;
   letter-spacing: -0.012em;
   max-width: 50ch;
-  text-wrap: pretty;
+}
+.read p,
+.lost p {
+  text-wrap: balance;
 }
 .read .action {
   margin-top: 1.15rem;
@@ -100,6 +104,7 @@
   gap: 8px;
   min-height: 44px;
   font: 400 0.84rem/1 var(--mono);
+  font-variant-numeric: tabular-nums;
   text-decoration: none;
   color: var(--dim);
 }
@@ -110,6 +115,14 @@
   opacity: 0.62;
   scale: 0.77;
   filter: saturate(0.6);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .frame img {
+    transition:
+      opacity 150ms ease-out,
+      scale 170ms ease-out,
+      filter 150ms ease-out;
+  }
 }
 .frame:hover img,
 .frame[aria-pressed="true"] img,
@@ -137,6 +150,7 @@
 .place a {
   color: var(--fir);
   font-weight: 480;
+  text-wrap: balance;
 }
 .arrows {
   display: flex;
@@ -148,6 +162,9 @@
   font-size: 1.32rem;
 }
 @media (min-width: 48.001rem) {
+  .cover .field {
+    container: cover / inline-size;
+  }
   @supports (grid-template-columns: subgrid) {
     .cover main {
       display: grid;
@@ -162,7 +179,8 @@
   }
   .cover .place {
     position: relative;
-    max-width: 48%;
+    /* Leave the Read link its own space as the place name changes. */
+    max-width: calc(100% - 9rem);
     min-width: 0;
     justify-content: flex-end;
     justify-self: end;
@@ -174,6 +192,24 @@
   .cover .read .action {
     margin-right: 1em;
     max-width: 45%;
+  }
+
+  /* At enlarged text sizes give the gallery controls a row of their own. */
+  @container cover (width < 32em) {
+    .cover main,
+    .cover .rail {
+      grid-row: 1 / 4;
+    }
+    .cover .lead {
+      margin-bottom: 0.5rem;
+    }
+    .cover .place {
+      grid-row: 3;
+      max-width: 100%;
+      justify-self: stretch;
+      justify-content: space-between;
+      row-gap: 0;
+    }
   }
 
   .cover .read:focus-visible {
@@ -242,15 +278,19 @@
   }
   .read h1,
   .lost h1 {
-    font-size: clamp(2.34rem, 10.65vw, 3.5rem);
     margin: 0.34em 0 0.39em;
     line-height: 1.065;
-    letter-spacing: -0.052em;
+  }
+  .read h1 {
+    font-size: clamp(2.22rem, 10vw, 3.5rem);
+  }
+  .lost h1 {
+    font-size: clamp(2.34rem, 10.65vw, 3.5rem);
   }
   .read p,
   .posts p,
   .lost p {
-    font-size: 1.075rem;
+    font-size: 1.07rem;
     font-weight: 430;
     line-height: 1.55;
   }
@@ -331,14 +371,6 @@
   .lead {
     margin-top: clamp(2rem, 6.1svh, 3.8rem);
   }
-  .read h1 {
-    font-size: clamp(2.22rem, 10vw, 3.5rem);
-  }
-  .read p,
-  .posts p {
-    font-size: 1.07rem;
-  }
-
   .place .arrows {
     gap: 0 0.25rem;
   }
@@ -353,13 +385,13 @@
   }
 }
 
-@media (min-width: 370px) and (max-width: 388px) {
+@media (370px <= width <= 388px) {
   .rail {
     width: calc(100% + 24px);
     margin-inline: -12px;
   }
 }
-@media (max-width: 369px) {
+@media (width < 370px) {
   .rail {
     display: grid;
     grid-template-columns: repeat(4, 1fr);

@@ -80,7 +80,7 @@ body {
   letter-spacing: -0.012em;
   font-weight: 420;
   min-height: 100svh;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 :where(button, a, summary) {
   touch-action: manipulation;
@@ -99,6 +99,16 @@ button {
 :where(button, a, summary):hover {
   color: var(--fir);
 }
+@media (prefers-reduced-motion: no-preference) {
+  :where(a, button, summary) {
+    transition:
+      color 150ms ease-out,
+      text-decoration-color 150ms ease-out;
+  }
+  summary .chev {
+    transition: transform 160ms ease-out;
+  }
+}
 :where(a, button, summary, [tabindex]):focus-visible {
   outline: 2.5px solid var(--fir);
   outline-offset: 3px;
@@ -109,8 +119,31 @@ button {
   font-weight: 580;
   text-wrap: balance;
 }
-:where(p, li) {
-  text-wrap: wrap;
+:where(p, li, figcaption) {
+  text-wrap: pretty;
+}
+.keep {
+  white-space: nowrap;
+}
+/* Inline text remains searchable across line boundaries. Screen measurements
+   are discarded for print and while a selection defers a resize. */
+@media screen {
+  :where(main p, main li, main h1, .album strong, .series-grid strong) {
+    font-variant-ligatures: none;
+  }
+  /* The solver has chosen the breaks. Don't ask the browser to optimize the
+     same paragraph again while it contains unbreakable line fragments. */
+  main [data-typeset="lines"] {
+    text-wrap: wrap;
+  }
+  [data-typeset="lines"] > .type-line {
+    word-spacing: var(--space, inherit);
+    letter-spacing: var(--tracking, inherit);
+    text-wrap: nowrap;
+  }
+  [data-typeset="balance"] {
+    text-wrap: balance;
+  }
 }
 :where(ul, ol) {
   padding-left: 1.15em;
@@ -188,6 +221,10 @@ form button {
 }
 .mast nav {
   font-weight: 480;
+  min-width: 0;
+}
+.brand span {
+  white-space: pre;
 }
 .mast nav a,
 .tone,
@@ -253,6 +290,7 @@ form button {
 .meta > *,
 .stamp > * {
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 .meta time + span::before,
 .stamp time + span::before {
@@ -318,6 +356,7 @@ details[open] > summary .chev {
 }
 .formats [role="status"] {
   font-size: 0.88rem;
+  text-wrap: pretty;
 }
 .contact {
   margin: 0.85rem 0 0;
@@ -359,9 +398,6 @@ details[open] > summary .chev {
   .brand {
     font-size: 1.52rem;
   }
-  .brand span {
-    display: none;
-  }
   .meta {
     font-size: 0.83rem;
   }
@@ -379,6 +415,22 @@ details[open] > summary .chev {
   .contact {
     font-size: 1rem;
     gap: 0 1.15rem;
+  }
+}
+@media (width >= 23.75rem) and (width <= 48rem) {
+  .brand {
+    font-size: clamp(1.13rem, 4.76vw, 1.52rem);
+  }
+  .mast nav {
+    gap: 0 0.73rem;
+  }
+  .mast {
+    column-gap: 0.68rem;
+  }
+}
+@media (width < 23.75rem) {
+  .brand span {
+    display: none;
   }
 }
 @media (max-width: 23rem) {
@@ -403,6 +455,14 @@ details[open] > summary .chev {
   }
   .kicker {
     font-size: 0.71rem;
+  }
+}
+@media (width < 17rem) {
+  .meta time + span {
+    flex-basis: 100%;
+  }
+  .meta time + span::before {
+    display: none;
   }
 }
 @media (max-height: 32rem) {
@@ -473,14 +533,6 @@ details[open] > summary .chev {
 .spread > * {
   min-width: 0;
 }
-.mast nav {
-  min-width: 0;
-}
-
-.mast .brand span {
-  white-space: pre;
-}
-
 @media (max-width: 55rem) {
   .field main,
   .intro,
@@ -489,9 +541,6 @@ details[open] > summary .chev {
   .archive-title,
   .posts {
     min-width: 0;
-  }
-  .photo-main {
-    overflow-wrap: anywhere;
   }
 }
 @media (prefers-contrast: more) {
@@ -505,25 +554,6 @@ details[open] > summary .chev {
 
 details:not([open]) > :not(summary) {
   display: none !important;
-}
-@media (min-width: 380px) and (max-width: 48rem) {
-  .mast .brand span {
-    display: inline;
-  }
-  .mast .brand {
-    font-size: clamp(1.13rem, 4.76vw, 1.52rem);
-  }
-  .mast nav {
-    gap: 0 0.73rem;
-  }
-  .mast {
-    column-gap: 0.68rem;
-  }
-}
-@media (max-width: 23.6rem) {
-  .mast .brand span {
-    display: none;
-  }
 }
 .visually-hidden {
   position: absolute;

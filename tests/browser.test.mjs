@@ -38,10 +38,100 @@ async function visit(browser, t, { width = 390, script = true, reducedMotion = "
   return page;
 }
 
+// Allow font loading, ResizeObserver delivery and the batched layout to finish.
+async function settleType(page) {
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise((done) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done)))
+    );
+  });
+}
+
 for (const engine of [chromium, webkit]) {
   test(engine.name(), async (suite) => {
     const browser = await engine.launch();
     suite.after(() => browser.close());
+
+    await suite.test("Typesetting preserves Find, selection, links and print reflow", async (t) => {
+      const page = await visit(browser, t);
+      await page.goto(host + post);
+      await settleType(page);
+      const original = readFileSync(resolve(root, "." + post, "index.html"), "utf8");
+      const text = await page.evaluate((html) => {
+        const source = new DOMParser().parseFromString(html, "text/html");
+        const prose = document.querySelector(".prose");
+        if (prose.textContent !== source.querySelector(".prose").textContent) return;
+        const p = prose.querySelector('p[data-typeset="lines"]');
+        const line = p.querySelector(".type-line");
+        const phrase = [
+          ...line.textContent.split(" ").slice(-2),
+          ...line.nextElementSibling.textContent.split(" ").slice(0, 2),
+        ].join(" ");
+        const selection = getSelection();
+        if (!window.find(phrase)) return;
+        selection.removeAllRanges();
+        const range = new Range();
+        range.selectNodeContents(p);
+        selection.addRange(range);
+        return p.textContent;
+      }, original);
+      assert.ok(text, "The original words must remain searchable across a line break");
+      await page.setViewportSize({ width: 440, height: 844 });
+      await settleType(page);
+      assert.equal(await page.evaluate(() => getSelection().toString()), text);
+      await page.evaluate(() => getSelection().removeAllRanges());
+      await page.locator("#ref-1").focus();
+      await page.setViewportSize({ width: 375, height: 844 });
+      await settleType(page);
+      assert.equal(await page.locator("#ref-1:focus").getAttribute("href"), "#note-1");
+      assert.equal(await page.locator("#ref-1").count(), 1);
+      await page.emulateMedia({ media: "print" });
+      await settleType(page);
+      assert.ok(
+        await page
+          .locator(".prose .type-line")
+          .first()
+          .evaluate((el) => {
+            const style = getComputedStyle(el);
+            return style.display === "inline" && style.whiteSpace !== "nowrap";
+          })
+      );
+    });
+
+    await suite.test("Shared typography adapts to narrow screens and enlarged text", async (t) => {
+      const page = await visit(browser, t);
+      const checkPage = async (path, selector) => {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.goto(host + path);
+        await settleType(page);
+        if (selector) {
+          const lines = page.locator(selector + " > .type-line");
+          assert.ok((await lines.count()) >= 2, path);
+          assert.match((await lines.last().textContent()).trim(), /\S\s+\S/u, path);
+        }
+        await page.addStyleTag({ content: "html { font-size: 200% }" });
+        await page.setViewportSize({ width: 320, height: 740 });
+        await settleType(page);
+        assert.ok(
+          await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1),
+          path
+        );
+      };
+      await checkPage("/blog/", ".posts p");
+      await checkPage(post, ".prose p");
+      await checkPage("/about/", "#experience p");
+      await checkPage("/cv/", ".cv li");
+      await checkPage("/photos/");
+      await checkPage("/photos/on-the-ridge/", ".album figure:not([hidden]) p");
+      await checkPage("/", ".read h1");
+      await page.setViewportSize({ width: 910, height: 844 });
+      await page.locator('[data-place="water"]').click();
+      await settleType(page);
+      const controls = await page.locator(".place").boundingBox();
+      const summary = await page.locator(".read p").boundingBox();
+      assert.ok(controls.y >= summary.y + summary.height);
+    });
 
     await suite.test(
       "Photographs remain in their layout during navigation and a slow frame change",
@@ -498,6 +588,7 @@ for (const engine of [chromium, webkit]) {
       assert.ok(row.length >= 6 && row.every(({ y }) => y === row[0].y));
       async function checkColumns(width) {
         await page.setViewportSize({ width, height: 720 });
+        await settleType(page);
         const formats = await positions(".formats :is(a, button)");
         const links = await positions("nav a");
         assert.equal(formats[0].y, links[0].y);

@@ -33,6 +33,10 @@ const { post } = Astro.props;
     let reset: number;
     button.hidden = false;
     button.addEventListener("click", async () => {
+      if (button.hasAttribute("aria-busy")) return;
+      button.setAttribute("aria-busy", "true");
+      window.clearTimeout(reset);
+      button.textContent = "Copy Markdown";
       manual.hidden = true;
       status.textContent = "";
       let text = "";
@@ -42,7 +46,6 @@ const { post } = Astro.props;
         text = await response.text();
         if (!text.startsWith("# ")) throw new Error();
         await navigator.clipboard.writeText(text);
-        window.clearTimeout(reset);
         button.textContent = "Copied";
         reset = window.setTimeout(() => {
           button.textContent = "Copy Markdown";
@@ -57,6 +60,8 @@ const { post } = Astro.props;
         manual.hidden = false;
         manual.focus();
         manual.select();
+      } finally {
+        button.removeAttribute("aria-busy");
       }
     });
   }

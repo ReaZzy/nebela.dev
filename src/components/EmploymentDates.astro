@@ -8,7 +8,8 @@ const format = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
   timeZone: "UTC",
 });
-const label = (yearMonth: string) => format.format(new Date(yearMonth + "-01"));
+const label = (yearMonth: string) =>
+  format.format(new Date(yearMonth + "-01")).replace(" ", "\u00a0");
 ---
 
 <time datetime={role.start}>{label(role.start)}</time>
