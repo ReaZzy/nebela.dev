@@ -565,6 +565,9 @@ for (const engine of [chromium, webkit]) {
         await Promise.all(
           [
             [320, 568],
+            [360, 800],
+            [375, 667],
+            [393, 720],
             [390, 844],
             [1280, 720],
             [1440, 900],
@@ -580,14 +583,23 @@ for (const engine of [chromium, webkit]) {
                 sky: Math.round(box(".sky canvas").height),
                 page: document.documentElement.scrollHeight,
                 clearance: box(".actor").top - box(".place").bottom,
-                vertical: box(".frame:last-child").top > box(".frame:first-child").bottom,
+                vertical: [...document.querySelectorAll(".frame")].every((frame, i, frames) => {
+                  const rect = frame.getBoundingClientRect();
+                  return (
+                    rect.height >= 44 &&
+                    rect.left === box(".frame").left &&
+                    (!i || rect.top >= frames[i - 1].getBoundingClientRect().bottom)
+                  );
+                }),
+                orientation: document.querySelector(".rail").getAttribute("aria-orientation"),
               };
             });
             assert.equal(layout.right, width, "landscape edge at " + width);
             assert.equal(layout.sky, height, "sky height at " + width);
             assert.equal(layout.page, height, "page height at " + width);
             assert.ok(layout.clearance > 0, "walker below controls at " + width);
-            if (width === 390) assert.ok(layout.vertical);
+            assert.ok(layout.vertical, "single column of photo targets at " + width);
+            assert.equal(layout.orientation, "vertical");
           })
         );
       }
