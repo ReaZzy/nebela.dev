@@ -157,8 +157,11 @@
 }
 /* Reserve the expanded view before either the preview or the live scene
    paints. Keep enough foreground for the seated and walking poses. */
-:is(.archive, .profile) .land {
+.archive .land {
   height: min(88vw, 52svh);
+}
+.profile .land {
+  height: min(64vw, 30svh);
 }
 :is(.archive, .profile) .land .actor {
   width: clamp(88px, min(20vw, 23svh), 156px);

@@ -1,8 +1,14 @@
+.profile main {
+  padding-top: clamp(0.75rem, 1.8svh, 1.5rem);
+}
+.profile .intro h1 {
+  font-size: clamp(2.25rem, 3.6vw, 3.25rem);
+}
 .intro > p,
 .cv header p {
-  font-size: 1.18rem;
-  line-height: 1.56;
-  margin-top: 0.85rem;
+  font-size: 1.08rem;
+  line-height: 1.5;
+  margin-top: 0.55rem;
 }
 .intro > p {
   text-wrap: balance;
@@ -34,23 +40,23 @@
   color: var(--fir);
 }
 :is(.intro, .cv header) .contact {
-  margin-top: 0.75rem;
+  margin-top: 0.55rem;
 }
 .section-title,
 .cv h2 {
-  font-size: 1.5rem;
-  margin: 1.25em 0 0.55em;
+  font-size: 1.35rem;
+  margin: 0.95em 0 0.45em;
 }
 #experience {
   list-style: none;
   padding: 0;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.9rem 1.8rem;
+  gap: 0.55rem 1.8rem;
 }
 #experience li {
   border-top: 1px solid var(--rule);
-  padding: 0.72rem 0 0.2rem;
+  padding: 0.55rem 0 0.1rem;
 }
 #experience li:first-child {
   grid-column: 1 / -1;
@@ -59,24 +65,24 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   column-gap: 1.8rem;
-  margin-top: 0.4rem;
+  margin-top: 0.3rem;
 }
 #experience li:first-child .roles > div + div {
   margin-top: 0;
 }
 #experience :is(h3, h4) {
   letter-spacing: -0.02em;
-  line-height: 1.4;
-  font-size: 0.98rem;
+  line-height: 1.35;
+  font-size: 0.95rem;
 }
 #experience a {
   color: var(--fir);
 }
 #experience p {
   color: var(--dim);
-  line-height: 1.48;
-  font-size: 0.94rem;
-  margin-top: 0.24rem;
+  line-height: 1.44;
+  font-size: 0.9rem;
+  margin-top: 0.2rem;
 }
 #experience h4 span,
 #experience small,
@@ -87,9 +93,9 @@
 #experience small {
   display: block;
   color: var(--dim);
-  font: 440 0.78rem/1.45 var(--mono);
+  font: 440 0.76rem/1.4 var(--mono);
   letter-spacing: -0.035em;
-  margin-top: 0.1rem;
+  margin-top: 0.08rem;
 }
 
 .roles > div + div {

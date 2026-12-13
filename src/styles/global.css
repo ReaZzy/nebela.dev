@@ -357,11 +357,10 @@ details[open] > summary .chev {
   height: 0.9em;
 }
 /* Let the article or gallery narrow independently of the masthead. */
-:is(.profile, .cv, .photos) main {
+:is(.cv, .photos) main {
   max-width: 56rem;
   margin-inline: auto;
 }
-.profile main,
 .cv main,
 .photos main {
   padding-top: clamp(2.3rem, 6.3svh, 4.5rem);
