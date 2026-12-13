@@ -3,8 +3,7 @@ import Layout from "@/layouts/Layout.astro";
 import Icon from "@/components/Icon.astro";
 import ReadingTools from "@/components/blog/ReadingTools.astro";
 import ReadTime from "@/components/blog/ReadTime.astro";
-import RssLink from "@/components/blog/RssLink.astro";
-import Formats from "@/components/blog/Formats.astro";
+import ArticleLinks from "@/components/blog/ArticleLinks.astro";
 import { postPaths, type BlogPost } from "@/utils/blog";
 import { renderPost } from "@/lib/article";
 import { ME, absolute } from "@/constants/me";
@@ -40,7 +39,7 @@ const alternates = {
   </Fragment>
   <div class="spread">
     <ReadingTools chapters={chapters}>
-      <Formats post={post} />
+      <ArticleLinks post={post} />
     </ReadingTools>
     <main id="main" tabindex="-1">
       <article>
@@ -53,21 +52,10 @@ const alternates = {
         <div class="prose" set:html={html} />
       </article>
       <footer class="after">
-        <div>
-          <a class="return" href="/blog/">
-            <Icon name="back" /> All writing
-          </a>
-          <RssLink />
-        </div>
-        <div>
-          <a class="contact-link" href={ME.x}>
-            X <Icon name="external" />
-          </a>
-          <a class="contact-link" href={ME.email + "?subject=" + encodeURIComponent(post.title)}>
-            Email me <Icon name="external" />
-          </a>
-        </div>
-        <Formats post={post} />
+        <a class="return" href="/blog/">
+          <Icon name="back" /> All writing
+        </a>
+        <ArticleLinks post={post} />
       </footer>
     </main>
   </div>

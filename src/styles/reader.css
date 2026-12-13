@@ -273,13 +273,20 @@
   display: grid;
   gap: 0.25rem;
 }
-.after > div {
-  justify-content: space-between;
-  align-items: flex-start;
+.article-links nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.2rem;
 }
-.after .contact-link {
-  color: var(--dim);
-  font-weight: 450;
+.article-links nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  color: var(--fir);
+  text-decoration: none;
+}
+.article-links nav a:hover {
+  text-decoration: underline;
 }
 .outline-home {
   margin-top: 2rem;
@@ -448,13 +455,36 @@ dialog form button {
   display: block;
 }
 @container reading (width >= 68em) {
-  .after .formats {
+  .after .article-links {
     display: none;
   }
-  .way .formats {
+  /* The outline takes the remaining height and scrolls independently. */
+  .way .article-links {
+    flex: none;
+    max-height: 46svh;
+    overflow: auto;
+    scrollbar-width: thin;
     border-top: 1px solid var(--rule);
-    padding-top: 0.6rem;
-    margin-top: 1rem;
+    margin-top: 0.75rem;
+    padding-block: 0.5rem 0.2rem;
+    font-size: 0.94rem;
+  }
+  .way .formats {
+    margin: 0 0 0.55rem;
+  }
+  .way .formats > div,
+  .way .article-links nav {
+    flex-direction: column;
+    align-items: flex-start;
+    flex-wrap: nowrap;
+  }
+  .way .article-links :is(a, button) {
+    min-height: 2rem;
+    font: inherit;
+    outline-offset: -2px;
+  }
+  .way .article-links .follow .icon {
+    order: 1;
   }
   .reader .way {
     padding-bottom: 1.9rem;
@@ -479,6 +509,34 @@ dialog form button {
     justify-content: space-between;
     padding-right: 0.25rem;
   }
+  @media (scripting: enabled) {
+    .way :is(.meter, .formats button)[hidden] {
+      display: flex !important;
+      visibility: hidden;
+    }
+  }
+  @media (height < 39rem) {
+    .reader .way {
+      padding-block: 0.6rem;
+      overflow-y: auto;
+    }
+    .topline .tone {
+      top: 0.6rem;
+    }
+    .way .outline-home {
+      min-height: 6rem;
+      margin-top: 0.5rem;
+    }
+    .way .article-links {
+      max-height: clamp(5rem, 100svh - 15rem, 50svh);
+    }
+    .way .article-links :is(a, button) {
+      min-height: 1.65rem;
+    }
+    .topline .meter {
+      margin-top: 0.5rem;
+    }
+  }
   .meter .cut {
     max-width: min(72%, 100% - 3.8rem);
     height: auto;
@@ -494,7 +552,7 @@ dialog form button {
   }
 }
 @container reading (width < 68em) {
-  .way .formats {
+  .way .article-links {
     display: none;
   }
   .reader main,

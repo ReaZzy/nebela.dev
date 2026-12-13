@@ -258,6 +258,18 @@ for (const engine of [chromium, webkit]) {
         await page.evaluate(() => document.fonts.ready);
         assert.ok(await page.locator(".way .formats").isVisible());
         assert.ok(await page.locator("article").evaluate((el) => el.offsetWidth > 680));
+        const positions = () =>
+          page.locator(".way .article-links :is(a, button)").evaluateAll((items) =>
+            items.map((item) => {
+              const { x, y } = item.getBoundingClientRect();
+              return [x, y];
+            })
+          );
+        const initial = await positions();
+        assert.ok(initial.length >= 6);
+        assert.ok(
+          initial.every(([x, y], i) => x === initial[0][0] && (!i || y > initial[i - 1][1]))
+        );
         async function checkSection(id) {
           await page.locator("#" + id).evaluate((heading) => heading.scrollIntoView());
           await page
@@ -274,7 +286,16 @@ for (const engine of [chromium, webkit]) {
         await checkSection("being-a-sdet");
         assert.equal(await first.getAttribute("aria-expanded"), "true");
         assert.equal(await second.getAttribute("aria-expanded"), "false");
+        assert.deepEqual(await positions(), initial);
+        await page.setViewportSize({ width: 1180, height: 480 });
+        assert.ok(await page.locator(".outline-home").evaluate((el) => el.clientHeight >= 96));
+        assert.ok(
+          await page
+            .locator(".meter")
+            .evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight)
+        );
         await page.setViewportSize({ width: 1080, height: 720 });
+        assert.ok(await page.locator(".after .article-links").isVisible());
         await checkSection("being-a-sdet");
         await checkSection("have-meaningful-error-messages");
       }
