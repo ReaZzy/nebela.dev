@@ -1,103 +1,117 @@
 ---
+import { ME, absolute } from "@/constants/me";
 import "@/styles/global.css";
-import { ViewTransitions } from "astro:transitions";
-import { ME } from "@/constants/me";
 
 interface Props {
-  title?: string;
-  description?: string;
-  ogImage?: string;
+  title: string;
+  description: string;
+  page:
+    | "cover"
+    | "archive"
+    | "reader"
+    | "photos"
+    | "photos catalogue"
+    | "photos collection"
+    | "profile"
+    | "cv"
+    | "lost";
+  schema?: Record<string, unknown>;
+  image?: string;
 }
 
-const { title = ME.name, description = `personal website of ${ME.name}`, ogImage } = Astro.props;
-
-const pathname = Astro.url.pathname === "/" ? "home" : Astro.url.pathname.slice(1).replace(/\/$/, "");
-const ogImagePath = ogImage || `/og/${pathname}.png`;
-const ogImageUrl = new URL(ogImagePath, Astro.site || Astro.url.origin).href;
+const { title, description, page, schema, image } = Astro.props;
+const path = Astro.url.pathname.replace(/\/?$/, "/");
+const canonical = absolute(path);
+const kind = page === "reader" ? "article" : page === "profile" ? "profile" : "website";
+const preview = image || `/og/${path.slice(1, -1) || "home"}.png`;
+const error = page === "lost";
 ---
 
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{title}</title>
     <meta name="description" content={description} />
+    <meta name="author" content={ME.name} />
+    <meta name="color-scheme" content="light dark" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="canonical" href={Astro.url.href} />
+    <link
+      rel="preload"
+      href="/fonts/geist.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin="anonymous"
+    />
+    {
+      page !== "reader" && (
+        <link
+          rel="preload"
+          href="/fonts/GeistPixelVF.woff2"
+          as="font"
+          type="font/woff2"
+          crossorigin="anonymous"
+        />
+      )
+    }
+    {
+      error ? (
+        <meta name="robots" content="noindex" />
+      ) : (
+        <>
+          <link rel="canonical" href={canonical} />
+          <meta property="og:url" content={canonical} />
+          <meta property="og:type" content={kind} />
+          <meta property="og:title" content={title} />
+          <meta property="og:description" content={description} />
+          <meta property="og:image" content={absolute(preview)} />
+          <meta name="twitter:card" content="summary_large_image" />
+        </>
+      )
+    }
     <link
       rel="alternate"
+      href={absolute("/rss.xml")}
       type="application/rss+xml"
-      title={`${ME.name}'s blog`}
-      href={new URL("rss.xml", Astro.site)}
-    />
-    <meta name="generator" content={Astro.generator} />
-    <link
-      rel="preload"
-      href="/fonts/geist-400.woff2"
-      as="font"
-      type="font/woff2"
-      crossorigin
+      title="Writing (RSS)"
     />
     <link
-      rel="preload"
-      href="/fonts/geist-mono-400.woff2"
-      as="font"
-      type="font/woff2"
-      crossorigin
+      rel="alternate"
+      href={absolute("/feed.json")}
+      type="application/feed+json"
+      title="Writing (JSON Feed)"
     />
-    <title>{title}</title>
-
-    <!-- Open Graph / Facebook -->
-    <meta property="og:type" content="website" />
-    <meta property="og:url" content={Astro.url.href} />
-    <meta property="og:title" content={title} />
-    <meta property="og:description" content={description} />
-    <meta property="og:image" content={ogImageUrl} />
-    <meta property="og:locale" content="en_US">
-
-    <!-- Twitter -->
-    <meta property="twitter:card" content="summary_large_image" />
-    <meta property="twitter:url" content={Astro.url.href} />
-    <meta property="twitter:title" content={title} />
-    <meta property="twitter:description" content={description} />
-    <meta property="twitter:image" content={ogImageUrl} />
-
+    <slot name="head" />
+    {
+      schema && (
+        <script
+          type="application/ld+json"
+          set:html={JSON.stringify({ "@context": "https://schema.org", ...schema }).replaceAll(
+            "<",
+            "\\u003c"
+          )}
+        />
+      )
+    }
     <script is:inline>
-      (function(){var t=localStorage.getItem("theme")||"dark";if(t==="dark")document.documentElement.classList.add("dark")})();
+      // Match the saved theme before first paint, even if the storage API is blocked.
+      (() => {
+        let theme;
+        try {
+          theme = localStorage.getItem("theme");
+        } catch {}
+        document.documentElement.dataset.theme =
+          theme === "light" || theme === "dark"
+            ? theme
+            : matchMedia("(prefers-color-scheme: dark)").matches
+              ? "dark"
+              : "light";
+      })();
     </script>
-    <ViewTransitions fallback="none" />
   </head>
-  <body class="bg-zinc-50 dark:bg-zinc-900 text-zinc-900 dark:text-zinc-100 min-h-full w-full">
+  <body class={page}>
+    <a href="#main" class="skip">Skip to content</a>
     <slot />
   </body>
 </html>
-
-<style>
-  html {
-    height: 100%;
-    scrollbar-gutter: stable;
-    overscroll-behavior-y: none;
-  }
-  body {
-    margin: 0;
-    min-height: 100%;
-    overscroll-behavior-y: none;
-  }
-</style>
-
-<script>
-  import { initKeyboardNavigation } from "@/utils/keyboard-navigation";
-  import { getStoredTheme, applyTheme, DEFAULT_THEME } from "@/utils/theme";
-
-  function initTheme() {
-    applyTheme(getStoredTheme() || DEFAULT_THEME);
-  }
-
-  initKeyboardNavigation();
-  initTheme();
-
-  document.addEventListener("astro:after-swap", () => {
-    initKeyboardNavigation();
-    initTheme();
-  });
-</script>

@@ -1,0 +1,43 @@
+---
+import Icon from "./Icon.astro";
+---
+
+<button type="button" class="tone" hidden aria-label="Switch theme">
+  <Icon name="moon" /><Icon name="sun" />
+</button>
+<script>
+  const toggle = document.querySelector<HTMLButtonElement>(".tone")!;
+  const root = document.documentElement;
+  const preference = matchMedia("(prefers-color-scheme: dark)");
+  let chosen: string | null = null;
+  function refreshTheme() {
+    const dark = chosen === "light" || chosen === "dark" ? chosen === "dark" : preference.matches;
+    root.dataset.theme = dark ? "dark" : "light";
+    toggle.title = dark ? "Switch to light theme" : "Switch to dark theme";
+    toggle.setAttribute("aria-label", toggle.title);
+    toggle.hidden = false;
+  }
+  function loadTheme() {
+    try {
+      chosen = localStorage.getItem("theme");
+    } catch {
+      /* Storage is optional. */
+    }
+    refreshTheme();
+  }
+  toggle.addEventListener("click", () => {
+    chosen = root.dataset.theme === "dark" ? "light" : "dark";
+    refreshTheme();
+    try {
+      localStorage.setItem("theme", chosen);
+    } catch {
+      /* Keep this choice for the current page. */
+    }
+  });
+  preference.addEventListener("change", refreshTheme);
+  window.addEventListener("pageshow", loadTheme);
+  window.addEventListener("storage", (e) => {
+    if (e.key === "theme" || e.key === null) loadTheme();
+  });
+  loadTheme();
+</script>

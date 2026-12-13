@@ -3,6 +3,8 @@ dist
 .astro
 .vercel
 .netlify
+.nebela-sketch-transfer/
+output/
 pnpm-lock.yaml
 package-lock.json
 yarn.lock

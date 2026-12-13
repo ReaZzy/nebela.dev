@@ -1,0 +1,50 @@
+---
+import Icon from "@/components/Icon.astro";
+import type { BlogPost } from "@/utils/blog";
+interface Props {
+  post: BlogPost;
+}
+const { post } = Astro.props;
+---
+
+<details class="formats">
+  <summary>Formats <Icon name="chev" /></summary>
+  <div>
+    <a href={post.path + "article.md"} type="text/markdown">Markdown</a>
+    {
+      post.downloads.map((ext) => (
+        <a
+          href={post.path + "article." + ext}
+          type={ext === "pdf" ? "application/pdf" : "application/epub+zip"}
+          download={`${post.slug}.${ext}`}
+        >
+          {ext.toUpperCase()} <Icon name="download" />
+        </a>
+      ))
+    }
+    <button type="button" hidden>Copy Markdown</button>
+    <span role="status"></span>
+  </div>
+</details>
+<script>
+  for (const formats of document.querySelectorAll(".formats")) {
+    const button = formats.querySelector("button")!;
+    const link = formats.querySelector<HTMLAnchorElement>('a[type="text/markdown"]')!;
+    const status = formats.querySelector<HTMLElement>('[role="status"]')!;
+    button.hidden = false;
+    button.addEventListener("click", async () => {
+      status.textContent = "";
+      try {
+        const response = await fetch(link.href);
+        if (!response.ok) throw new Error();
+        const text = await response.text();
+        if (!text.startsWith("# ")) throw new Error();
+        await navigator.clipboard.writeText(text);
+        status.textContent = "Copied";
+      } catch {
+        status.textContent = "Open Markdown to select and copy the text.";
+        link.focus();
+      }
+    });
+  }
+</script>

@@ -1,0 +1,38 @@
+/* Use the same light-mode palette on the landscape, photo credit and reading trail. */
+:root[data-theme="light"] .figure :is([stroke="#F3F0E7"], [stroke="#f3f0e7"]) {
+  stroke: #18291f;
+}
+:root[data-theme="light"] .figure [fill="#F3F0E7"] {
+  fill: #193929;
+}
+:root[data-theme="light"] .figure [fill="#141817"] {
+  fill: #f4f4e9;
+}
+:root[data-theme="light"] .figure [stroke="#9ce7a2"] {
+  stroke: #084d32;
+}
+:root[data-theme="light"] .figure [stroke="#8eb6d9"] {
+  stroke: #132942;
+}
+:root[data-theme="light"] .figure [stroke="#77918b"] {
+  stroke: #4c6056;
+}
+:root[data-theme="light"] .figure [fill="#CCF655"] {
+  fill: #8aaa08;
+}
+:root[data-theme="light"] .figure :is([stroke="#ecd7ae"], [stroke="#e9cd9f"]) {
+  stroke: #996229;
+}
+:root[data-theme="light"] .figure [fill="#e8b772"] {
+  fill: #be8142;
+}
+:root[data-theme="light"] .figure [stroke="#efd09b"] {
+  stroke: #ffdda0;
+}
+:root[data-theme="light"] .figure [fill="#242c2c"] {
+  fill: #476356;
+}
+:root[data-theme="light"] .figure .screen {
+  fill: #a4b1ac;
+  stroke: #344842;
+}

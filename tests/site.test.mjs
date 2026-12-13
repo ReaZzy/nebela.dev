@@ -1,0 +1,228 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, existsSync } from "node:fs";
+import { JSDOM, VirtualConsole } from "jsdom";
+import { Readability } from "@mozilla/readability";
+import { unzipSync, strFromU8 } from "fflate";
+import { PDFDocument, PDFName } from "pdf-lib";
+
+const host = "https://nebela.dev";
+const post = "/blog/fe-sdet-fe-here-is-why/";
+const read = (path) => readFileSync("dist" + path);
+const json = (path) => JSON.parse(read(path));
+const parse = (source, url = host, contentType = "text/html") =>
+  new JSDOM(source.toString(), {
+    url,
+    contentType,
+    virtualConsole: new VirtualConsole(),
+  }).window.document;
+const xml = (source) => parse(source, host, "application/xml");
+const urls = [...xml(read("/sitemap.xml")).querySelectorAll("loc")].map(
+  (loc) => new URL(loc.textContent)
+);
+const pages = new Map(
+  urls.map((url) => [url.pathname, parse(read(url.pathname + "index.html"), url.href)])
+);
+const reader = pages.get(post);
+const find = (doc, selector) => [...doc.querySelectorAll(selector)];
+const text = (el) => el.textContent.replace(/\s+/g, " ").trim();
+const byline = /Maksym Nebela/i;
+const opening = "Have you ever been afraid to SSH";
+const ending = "Thank you for reading!";
+const note = "I worked on test automation at Veeam";
+
+test("Every sitemap entry is a complete page with working local links and unique fragments", () => {
+  assert.equal(pages.size, urls.length);
+  for (const [path, doc] of pages) {
+    assert.equal(doc.documentElement.lang, "en");
+    assert.equal(doc.querySelector('link[rel="canonical"]').href, host + path);
+    assert.equal(doc.querySelectorAll("main").length, 1, path);
+    assert.equal(doc.querySelectorAll("h1").length, 1, path);
+    assert.ok(doc.querySelector('meta[name="description"]').content.trim());
+    assert.equal(doc.querySelector(".skip").hash, "#main");
+    const ids = find(doc, "[id]").map((el) => el.id);
+    assert.equal(ids.length, new Set(ids).size, path);
+    const schema = JSON.parse(doc.querySelector('script[type="application/ld+json"]').textContent);
+    assert.ok(schema["@type"]);
+    const image = doc.querySelector('meta[property="og:image"]').content;
+    const refs = find(doc, "a[href],link[href],img[src],script[src]").map(
+      (el) => el.href || el.src
+    );
+    for (const ref of [image, ...refs]) {
+      const url = new URL(ref);
+      if (url.origin !== host) continue;
+      const target = pages.get(url.pathname);
+      if (url.pathname.endsWith("/")) assert.ok(target, path + " → " + ref);
+      else assert.ok(existsSync("dist" + decodeURIComponent(url.pathname)), path + " → " + ref);
+      if (target && url.hash)
+        assert.ok(target.getElementById(decodeURIComponent(url.hash.slice(1))), path + " → " + ref);
+    }
+    for (const img of find(doc, "img")) assert.ok(img.hasAttribute("alt"), img.src);
+  }
+});
+
+test("Home and Writing link to the same latest post without embedding its body", () => {
+  const home = pages.get("/");
+  const writing = pages.get("/blog/");
+  assert.equal(text(home.querySelector(".kicker")), "Latest");
+  assert.equal(text(home.querySelector(".action")), "Read");
+  assert.equal(text(writing.querySelector("h1")), "Writing");
+  assert.equal(home.querySelector(".read").href, writing.querySelector(".posts h2 a").href);
+  assert.equal(text(home.querySelector("h1")), text(writing.querySelector(".posts h2")));
+  for (const doc of [home, writing]) {
+    assert.ok(!text(doc.body).includes(ending));
+    assert.ok(!text(doc.body).includes(opening));
+    assert.doesNotMatch(text(doc.body), /\bessays?\b/i);
+  }
+});
+
+test("Reader shows publication date and reading time, with authorship only in metadata", () => {
+  const body = reader.body.cloneNode(true);
+  find(body, "script,style").forEach((el) => el.remove());
+  assert.doesNotMatch(text(body), byline);
+  assert.doesNotMatch(text(body), /\bessays?\b/i);
+  assert.doesNotMatch(reader.title, byline);
+  assert.equal(reader.querySelector(".stamp time").dateTime, "2026-01-16");
+  assert.match(text(reader.querySelector(".stamp span")), /^\d+ min read$/);
+  for (const h of find(reader, "article h2,article h3,article h4")) {
+    assert.ok(h.id);
+    if (h.id !== "footnotes") assert.equal(h.querySelector(".permalink").hash, "#" + h.id);
+    if (h.tagName !== "H4") assert.ok(reader.querySelector(`.outline a[href="#${h.id}"]`));
+  }
+  for (const id of [
+    "how-why-i-switched-to-sdet",
+    "have-meaningful-error-messages",
+    "good",
+    "coming-back",
+    "ref-1",
+    "note-1",
+  ]) {
+    assert.ok(reader.getElementById(id), id);
+  }
+});
+
+test("Readability extracts all examples, captions, notes and the ending exactly once", () => {
+  const parsed = new Readability(reader.cloneNode(true)).parse();
+  assert.equal(parsed.title, reader.title);
+  assert.match(parsed.byline, byline);
+  assert.equal(parsed.publishedTime, "2026-01-16");
+  const content = parse(parsed.content);
+  for (const selector of ["h2", "h3", "h4", "figcaption", "pre code", "img"]) {
+    assert.equal(
+      find(content, selector).length,
+      find(reader, "article " + selector).length,
+      selector
+    );
+  }
+  assert.equal(find(content, "button,nav,dialog,.formats,.way").length, 0);
+  for (const part of [opening, note, ending])
+    assert.equal(parsed.textContent.split(part).length, 2, part);
+});
+
+test("Both feeds and the Markdown and JSON editions preserve the story and illustrations", () => {
+  const rss = xml(read("/rss.xml"));
+  const item = find(rss, "item").find((el) => text(el.querySelector("guid")) === host + post);
+  const html = item.getElementsByTagNameNS("http://purl.org/rss/1.0/modules/content/", "encoded")[0]
+    .textContent;
+  const entry = json("/feed.json").items.find((i) => i.id === host + post);
+  const structured = json(post + "article.json");
+  const markdown = read(post + "article.md").toString();
+  assert.equal(html, entry.content_html);
+  assert.equal(entry.content_text, structured.articleBody);
+  assert.equal(entry.url, structured.url);
+  assert.equal(entry.title, reader.title);
+  assert.equal(structured.headline, reader.title);
+  assert.ok(markdown.startsWith("# " + reader.title + "\n"));
+  assert.doesNotMatch(markdown, byline);
+  for (const body of [markdown, entry.content_text, html]) {
+    for (const part of [opening, note, ending]) assert.equal(body.split(part).length, 2, part);
+  }
+  const doc = parse(html);
+  assert.equal(find(doc, "pre code").length, 3);
+  assert.equal(find(doc, "figure img").length, 3);
+  for (const node of find(doc, "img,a")) {
+    assert.match(node.getAttribute("src") || node.getAttribute("href"), /^https?:\/\//);
+  }
+});
+
+test("The e-book is self-contained and the PDF offers tags and bookmarks", async () => {
+  const files = unzipSync(read(post + "article.epub"));
+  assert.equal(Object.keys(files)[0], "mimetype");
+  assert.equal(strFromU8(files.mimetype), "application/epub+zip");
+  const book = (path) => xml(strFromU8(files[path]));
+  const opf = book("META-INF/container.xml").querySelector("rootfile").getAttribute("full-path");
+  for (const item of find(book(opf), "manifest item"))
+    assert.ok(files["EPUB/" + item.getAttribute("href")]);
+  const doc = book("EPUB/article.xhtml");
+  assert.equal(text(doc.querySelector("h1")), reader.title);
+  assert.doesNotMatch(text(doc.querySelector("article")), byline);
+  assert.equal(find(doc, "pre").length, 3);
+  for (const img of find(doc, "img")) assert.ok(files["EPUB/" + img.getAttribute("src")]);
+  for (const a of find(book("EPUB/nav.xhtml"), "a"))
+    assert.ok(doc.getElementById(a.getAttribute("href").split("#")[1]));
+  const pdf = await PDFDocument.load(read(post + "article.pdf"));
+  assert.equal(pdf.getTitle(), reader.title);
+  for (const key of ["StructTreeRoot", "Outlines"]) assert.ok(pdf.catalog.has(PDFName.of(key)));
+});
+
+test("All photos are discoverable before running scripts and every series retains the credit", () => {
+  const albums = find(pages.get("/photos/"), ".series-grid a");
+  assert.ok(albums.length >= 11);
+  let frames = 0;
+  for (const path of ["/photos/", ...albums.map((link) => link.pathname)]) {
+    const doc = pages.get(path);
+    assert.equal(text(doc.querySelector(".credit span")), "Photos by me");
+    assert.equal(doc.querySelector(".credit a").pathname, "/about/");
+    const figures = find(doc, ".album figure");
+    assert.equal(figures.length, find(doc, ".photo-index a").length);
+    for (const figure of figures) {
+      assert.ok(figure.querySelector("img").alt.trim());
+      assert.equal(
+        figure.querySelector("a.enlarge").href,
+        figure.querySelector("a[download]").href
+      );
+      assert.ok(!figure.hidden);
+      frames++;
+    }
+  }
+  assert.ok(frames >= 79);
+});
+
+test("About keeps the footer, CV and About agree on employment dates and the download", () => {
+  const about = pages.get("/about/");
+  const cv = pages.get("/cv/");
+  assert.deepEqual(find(about, "footer #contacts a").map(text), [
+    "Email",
+    "GitHub",
+    "LinkedIn",
+    "CV",
+  ]);
+  assert.equal(
+    about.querySelector("footer a[download]").href,
+    cv.querySelector("a[download]").href
+  );
+  const dates = (doc) => find(doc, "main time").map((el) => el.dateTime);
+  assert.ok(dates(about).length > 0);
+  assert.deepEqual(dates(cv), dates(about));
+});
+
+test("The website and the CV download use the same LinkedIn profile", async () => {
+  const about = pages.get("/about/");
+  const profile = about.querySelector('footer a[href*="linkedin.com/in/"]').href;
+  assert.equal(profile, "https://www.linkedin.com/in/maksym-nebela/");
+  for (const doc of pages.values()) {
+    for (const link of find(doc, 'a[href*="linkedin.com/in/"]')) assert.equal(link.href, profile);
+    assert.equal(doc.querySelector('a[href^="tel:"]'), null);
+  }
+  const pdf = await PDFDocument.load(read("/cv.pdf"));
+  const urls = pdf.getPages().flatMap((page) =>
+    (page.node.Annots()?.asArray() ?? []).map((ref) => {
+      const action = pdf.context.lookup(ref).lookup(PDFName.of("A"));
+      return action?.lookup(PDFName.of("URI"))?.decodeText() ?? "";
+    })
+  );
+  const profiles = urls.filter((url) => url.includes("linkedin.com/in/"));
+  assert.ok(profiles.length > 0);
+  assert.ok(profiles.every((url) => url === profile));
+  assert.ok(!urls.some((url) => url.startsWith("tel:")));
+});

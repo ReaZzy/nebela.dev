@@ -1,0 +1,43 @@
+---
+import Layout from "@/layouts/Layout.astro";
+import Header from "@/components/Header.astro";
+import Footer from "@/components/Footer.astro";
+import Landscape from "@/components/Landscape.astro";
+import WorkExperience from "@/components/WorkExperience.astro";
+import Icon from "@/components/Icon.astro";
+import { ME, person } from "@/constants/me";
+import "@/styles/profile.css";
+---
+
+<Layout
+  page="profile"
+  title="About Maksym Nebela · Software engineer"
+  description="Software engineer at Veeam in Prague. Work, photographs, writing and contact information."
+  schema={{ "@type": "ProfilePage", mainEntity: person }}
+>
+  <div class="field">
+    <Header />
+    <main id="main" tabindex="-1">
+      <div class="intro">
+        <h1>Hi, I’m Maksym.</h1>
+        <p>
+          I build backup and recovery interfaces at Veeam in Prague. I’m interested in software
+          architecture, distributed systems and applied AI.
+        </p>
+        <div class="contact">
+          <a href={ME.email}>Email me <Icon name="external" /></a>
+          <a href="/cv/">View CV <Icon name="forward" /></a>
+          <a href={ME.github}>GitHub <Icon name="external" /></a>
+          <a href={ME.linkedIn}>LinkedIn <Icon name="external" /></a>
+        </div>
+      </div>
+      <WorkExperience />
+      <p class="life">
+        Away from the keyboard, I run marathons, travel and <a href="/photos/">take photographs</a>.
+        I use Neovim, by the way.
+      </p>
+    </main>
+    <Footer />
+  </div>
+  <Landscape />
+</Layout>
