@@ -29,18 +29,13 @@
   --mono: Mono, "Mono fallback", ui-monospace, monospace;
   --pixel: "Geist Pixel", "Geist Pixel fallback", var(--mono);
   --sans: Geist, "Geist fallback", Arial, sans-serif;
-  --frame: min(100% - 2 * clamp(20px, 5.5vw, 80px), 66rem);
+  --frame: min(100vw - 2 * clamp(20px, 5.5vw, 80px), 66rem);
   font-family: var(--sans);
   background: var(--paper);
   color: var(--ink);
   -webkit-font-smoothing: antialiased;
   text-size-adjust: 100%;
   -webkit-text-size-adjust: 100%;
-}
-@media screen {
-  :root {
-    scrollbar-gutter: stable;
-  }
 }
 :root[data-theme="light"] {
   color-scheme: light;
@@ -258,8 +253,10 @@ form button {
   color: var(--fir);
 }
 .field {
-  width: var(--frame);
-  margin-inline: auto;
+  /* Keep the same viewport centre on short and scrolling pages. The
+     artwork remains full bleed. Leave room for controls on narrow screens. */
+  width: min(var(--frame), 100% - 1.5rem);
+  margin-left: clamp(0px, (100vw - var(--frame)) / 2, 100% - var(--frame) - 0.75rem);
 }
 .kicker,
 .meta {
@@ -379,7 +376,7 @@ details[open] > summary .chev {
 }
 @media (max-width: 48rem) {
   :root {
-    --frame: min(100% - 1.5rem, 100vw - 2.5rem, 36rem);
+    --frame: min(100vw - 2.5rem, 36rem);
   }
   .mast {
     padding-top: max(1rem, env(safe-area-inset-top));
@@ -430,7 +427,7 @@ details[open] > summary .chev {
 }
 @media (max-width: 23rem) {
   :root {
-    --frame: calc(100% - 2rem);
+    --frame: calc(100vw - 2rem);
   }
   .mast nav {
     gap: 0 0.56rem;

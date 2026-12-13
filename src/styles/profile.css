@@ -107,6 +107,23 @@
 .profile .land {
   margin-top: auto;
 }
+@media (width > 48rem) and (height < 53rem) {
+  .profile {
+    --clearance: max(7rem, 18svh);
+  }
+  .profile .land .actor {
+    width: clamp(88px, 15svh, 128px);
+  }
+  .profile .section-title {
+    margin-block: 0.4em 0.25em;
+  }
+  #experience li {
+    padding-block: 0.34rem;
+  }
+  #experience p {
+    line-height: 1.36;
+  }
+}
 .cv main {
   margin: 0 auto 6rem;
   max-width: 43rem;

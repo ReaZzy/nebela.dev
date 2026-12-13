@@ -175,7 +175,7 @@ for (const engine of [chromium, webkit]) {
     );
 
     await suite.test(
-      "About reserves scrollbar space without scrolling past the landscape",
+      "About keeps the masthead steady without reserving a blank strip beside the landscape",
       async (t) => {
         const page = await visit(browser, t, { width: 1280 });
         await page.goto(host + "/about/");
@@ -195,11 +195,12 @@ for (const engine of [chromium, webkit]) {
             viewport.style.removeProperty("overflow-y");
             return [
               viewport.scrollHeight - innerHeight,
+              document.querySelector(".land").getBoundingClientRect().right - innerWidth,
               after.x - before.x,
               after.width - before.width,
             ];
           });
-          assert.deepEqual(layout, [0, 0, 0], width + "px");
+          assert.deepEqual(layout, [0, 0, 0, 0], width + "px");
         };
         await checkSize(1280, 720);
         await checkSize(1366, 768);
@@ -575,12 +576,14 @@ for (const engine of [chromium, webkit]) {
             const layout = await page.evaluate(() => {
               const box = (selector) => document.querySelector(selector).getBoundingClientRect();
               return {
+                right: box(".land").right,
                 sky: Math.round(box(".sky canvas").height),
                 page: document.documentElement.scrollHeight,
                 clearance: box(".actor").top - box(".place").bottom,
                 vertical: box(".frame:last-child").top > box(".frame:first-child").bottom,
               };
             });
+            assert.equal(layout.right, width, "landscape edge at " + width);
             assert.equal(layout.sky, height, "sky height at " + width);
             assert.equal(layout.page, height, "page height at " + width);
             assert.ok(layout.clearance > 0, "walker below controls at " + width);
