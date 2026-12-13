@@ -220,6 +220,40 @@
                   </li>
                 </ul>
               </main>
+              <section class="view" id="photos" hidden aria-label="Photographs" data-layout="ridge">
+                <div class="photoBar">
+                  <label class="albumTitle">
+                    <span id="albumName"></span>
+                    <svg aria-hidden="true" width="16" height="16" viewBox="0 0 20 20"><path d="m4 7 6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>
+                    <select id="albumPicker" aria-label="Choose a series"></select>
+                  </label>
+                  <div class="photoStep">
+                    <button id="previousFrame" aria-label="Previous photograph">←</button>
+                    <span id="frameNumber"></span>
+                    <button id="nextFrame" aria-label="Next photograph">→</button>
+                  </div>
+                </div>
+                <div class="photoBody">
+                  <div id="photoIndex" role="group" aria-label="Photographs in this series"></div>
+                  <div class="photoPlate">
+                    <div id="photoFrame"><img id="galleryPhoto" alt="" draggable="false" /></div>
+                    <p id="photoCaption" hidden></p>
+                    <div class="photoLinks">
+                      <a id="postLink" target="_blank" rel="noopener noreferrer" hidden>Instagram ↗</a>
+                      <a id="savePhoto" download>Download ↓</a>
+                    </div>
+                  </div>
+                </div>
+                <div id="photoEnd">
+                  <div class="creditEnd">{{photographer}} Photographs by me</div>
+                  <button class="nextEnd" type="button">
+                    <span class="nextLabel">Next series<strong></strong></span>
+                    <span class="stack" aria-hidden="true"></span>
+                    <span class="nextArrow" aria-hidden="true">→</span>
+                  </button>
+                </div>
+                <div id="spoken" aria-live="polite" class="hiddenText"></div>
+              </section>
               <footer>
                 <nav id="contacts" aria-label="Contact and profiles" hidden>
                   <a href="mailto:maxim.nebela@gmail.com" aria-label="Email Maksym">Email</a>
@@ -445,92 +479,6 @@
                 ><canvas id="chimney" width="1" height="1" aria-hidden="true"></canvas
                 ><span id="peek" aria-hidden="true"></span>
               </button>
-            </section>
-            <section class="view" id="photos" hidden aria-label="Photographs">
-              <div class="lightbox">
-                <div class="frame">
-                  <button id="prev" aria-label="Previous photograph">
-                    <svg
-                      class="icon back"
-                      viewBox="0 0 20 20"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.55"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="M17 10H3m5.7-5.7L3 10l5.7 5.7" />
-                    </svg>
-                  </button>
-                  <div id="still">
-                    <img id="photo" alt="" draggable="false" /><span
-                      id="photoprint"
-                      aria-hidden="true"
-                    ></span
-                    ><button
-                      id="inkPrint"
-                      aria-label="Ink, print photograph with words from the essay"
-                      aria-pressed="false"
-                      title="Print this photograph with the essay"
-                    >
-                      <span>Ink</span>
-                    </button>
-                  </div>
-                  <button id="next" aria-label="Next photograph">
-                    <svg
-                      class="icon forward"
-                      viewBox="0 0 20 20"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.55"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="M3 10H17m-5.7-5.7L17 10l-5.7 5.7" />
-                    </svg>
-                  </button>
-                </div>
-                <div class="photofoot">
-                  <label class="picker"
-                    ><span id="rollname"></span
-                    ><svg
-                      class="icon down"
-                      viewBox="0 0 20 20"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.55"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="m5 7.5 5 5 5-5" /></svg
-                    ><select id="choose" aria-label="Choose a series"></select
-                  ></label>
-                  <div id="thumbnails" role="group" aria-label="Photographs in this series"></div>
-                  <a
-                    id="origin"
-                    href="https://www.instagram.com/maksym.nebela/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    aria-label="View on Instagram"
-                    ><span id="counter"></span
-                    ><svg
-                      class="icon external"
-                      viewBox="0 0 20 20"
-                      fill="none"
-                      stroke="currentColor"
-                      stroke-width="1.55"
-                      stroke-linecap="round"
-                      stroke-linejoin="round"
-                      aria-hidden="true"
-                    >
-                      <path d="M5 15 15 5M5 5h10v10" /></svg
-                  ></a>
-                </div>
-                <div id="spoken" aria-live="polite" class="hiddenText"></div>
-              </div>
             </section>
             <section class="view" id="essay" hidden aria-label="Essay"></section>
           </main>

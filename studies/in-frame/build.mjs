@@ -64,7 +64,7 @@ const code = [
   client({ combined: true }),
   "(()=>{'use strict';",
   "const places=" + JSON.stringify(places) + ";",
-  scripts(["reader", "gallery", "pages", "background", "navigation"]),
+  scripts(["rolls", "reader", "photo-footer", "gallery", "pages", "background", "navigation"]),
   ";(function(){",
   "const roles=" +
     JSON.stringify(characters.map((row) => row.slice(0, 4))) +
@@ -95,6 +95,7 @@ const byline = read("art/marks/L1-field-notes.svg").replace('role="img"', 'aria-
 const parts = {
   edition: markup({ combined: true }),
   byline,
+  photographer: cast.photo,
   controls,
   editor: read("editor.template.html"),
   signature: byline,
@@ -114,7 +115,7 @@ const parts = {
     .join("\n"),
   replay: read("replay.template.html"),
   styles:
-    ["layout", "reading", "home", "window", "boot", "replay", "arrows", "skylight", "about"]
+    ["layout", "reading", "home", "window", "boot", "replay", "arrows", "skylight", "about", "gallery", "photo-footer"]
       .map((name) => read("style/" + name + ".css"))
       .join("\n") +
     css +

@@ -266,7 +266,7 @@ function travelStep(delta) {
   }
   if (arrive > 0) {
     // Let the reader settle. A tap still sets a destination or starts a run.
-    if (sheet.dataset.page === "about" && !reel && !travelOut && !pressed) {
+    if (sheet.dataset.page !== "writing" && !reel && !travelOut && !pressed) {
       drive = spring(drive, 0, 17, delta);
       return;
     }
@@ -509,6 +509,7 @@ function wake() {
 }
 function switchMotion(pause) {
   isPaused = pause;
+  syncCreditPhoto();
   root.classList.toggle("paused", pause);
   const title = pause ? "Play motion" : "Pause motion";
   halt.setAttribute("aria-label", title);

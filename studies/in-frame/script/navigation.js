@@ -87,6 +87,16 @@ function go(address, write = true, start = false) {
     oldReading = here === "essay";
   if (!start && here === destination && !reading) return;
   const context = readContext();
+  const browsing = destination === "photos";
+  if (browsing && here === "writing") homeTarget = document.activeElement;
+  const sharedPrint =
+    !start &&
+    !reduced.matches &&
+    !context.still &&
+    ((browsing && here === "writing") || (here === "photos" && destination === "writing"));
+  const thumb = $(".printPhoto img", hero);
+  const source = sharedPrint && (browsing ? thumb : current).getBoundingClientRect();
+  const mast = sharedPrint && $$(".mast > *", hero).map((el) => [el, el.getBoundingClientRect()]);
   const y = oldReading ? articleAPI.scrollTop() : 0;
   if (oldReading) positions.set(visit, y);
   const move =
@@ -127,9 +137,95 @@ function go(address, write = true, start = false) {
       !context.still &&
       [here, destination].every((id) => id === "writing" || id === "about")
   );
+  deskHome.classList.toggle("browsing", browsing);
+  const take = $("#take");
+  take.href = browsing ? "#writing" : "#photos";
+  take.textContent = browsing ? "writing" : "photos";
+  if (browsing || here === "photos") {
+    // Only the theme applies here. Reuse its button and return it to the settings menu on exit.
+    if (browsing) $(".mast nav", hero).append($("#tone"));
+    else $("#halt").before($("#tone"));
+    const sign = $(".sign", hero);
+    sign.title = browsing || destination === "about" ? "Back to writing" : "Next character";
+    sign.setAttribute("aria-label", "Maksym Nebela · " + sign.title);
+    reader.scrollTop = 0;
+  }
   sheet.dataset.page = destination;
   for (const el of pages) el.hidden = el.id !== destination;
   topRow.hidden = reading;
+  // The chosen print expands out of the stack and folds back into the same slot.
+  if (sharedPrint) {
+    const settleElement = (el, from, rotation = 0) => {
+      const to = el.getBoundingClientRect();
+      if (!from.width || !to.width) return;
+      const transform =
+        "translate(" +
+        (from.left - to.left) +
+        "px," +
+        (from.top - to.top) +
+        "px) scale(" +
+        from.width / to.width +
+        ") rotate(" +
+        rotation +
+        "deg)";
+      animate(
+        el,
+        [
+          { transformOrigin: "0 0", transform },
+          { transformOrigin: "0 0", transform: "none" },
+        ],
+        310
+      );
+    };
+    for (const [el, rect] of mast) settleElement(el, rect);
+    if (thumb.src === current.src && source.width) {
+      if (browsing) settleElement(current, source, -7);
+      else {
+        // The small card is rotated, so move a temporary copy in viewport coordinates.
+        const end = thumb.getBoundingClientRect();
+        const echo = current.cloneNode();
+        echo.removeAttribute("id");
+        echo.alt = "";
+        Object.assign(echo.style, {
+          position: "fixed",
+          pointerEvents: "none",
+          zIndex: 10,
+          left: end.left + "px",
+          top: end.top + "px",
+          width: end.width + "px",
+          height: end.height + "px",
+          objectFit: "cover",
+          rotate: "-7deg",
+        });
+        document.body.append(echo);
+        const motion = animate(
+          echo,
+          [
+            {
+              transformOrigin: "0 0",
+              rotate: "0deg",
+              transform:
+                "translate(" +
+                (source.left - end.left) +
+                "px," +
+                (source.top - end.top) +
+                "px) scale(" +
+                source.width / end.width +
+                "," +
+                source.height / end.height +
+                ")",
+            },
+            { transformOrigin: "0 0", rotate: "-7deg", transform: "none" },
+          ],
+          270
+        );
+        motion.finished.then(
+          () => echo.remove(),
+          () => echo.remove()
+        );
+      }
+    }
+  }
   for (const el of $$("#nav a")) {
     if (el.hash === "#" + (reading ? "writing" : destination))
       el.setAttribute("aria-current", "page");
@@ -146,7 +242,7 @@ function go(address, write = true, start = false) {
     pin(!start && !oldReading);
   }
   scene.sync();
-  const area = reading ? null : $(".copy,.desk,.lightbox", $("#" + destination));
+  const area = reading || browsing ? null : $(".copy,.desk", $("#" + destination));
   if (area && !(start && destination === "writing")) {
     area.getAnimations().forEach((a) => a.cancel());
     animate(
@@ -178,6 +274,7 @@ function go(address, write = true, start = false) {
         ? homeTarget
         : homeLink
       ).focus({ preventScroll: true });
+    else if (destination === "photos") $("#take").focus({ preventScroll: true });
     else $("[aria-current]", nav)?.focus({ preventScroll: true });
   }
   settle(from, reading);
@@ -198,13 +295,7 @@ sheet.addEventListener("click", (e) => {
   go(anchor.hash.slice(1));
 });
 edition.addEventListener("click", (e) => {
-  if (
-    e.target.closest(".by") &&
-    !e.ctrlKey &&
-    !e.metaKey &&
-    !e.altKey &&
-    !e.shiftKey
-  ) {
+  if (e.target.closest(".by") && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
     e.preventDefault();
     go("writing");
   }
@@ -231,7 +322,7 @@ window.addEventListener("keydown", (e) => {
     const n = { ArrowLeft: -1, ArrowRight: 1, j: 1, k: -1, h: -1, l: 1 }[e.key];
     if (n) {
       e.preventDefault();
-      film(index + n, n);
+      film(index + n);
     }
   }
 });

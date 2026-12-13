@@ -1,78 +1,126 @@
-const frame = $("#still"),
-  current = $("#photo"),
-  select = $("#choose"),
-  strip = $("#thumbnails"),
-  ref = $("#origin");
+const frame = $("#photoFrame"),
+  current = $("#galleryPhoto"),
+  select = $("#albumPicker"),
+  strip = $("#photoIndex"),
+  gallery = $("#photos"),
+  ref = $("#postLink"),
+  save = $("#savePhoto");
 const pad = (n) => String(n).padStart(2, "0");
 let roll = 0,
-  index = 10;
-// Off-page photographs stay inert until their album or the portrait is opened.
+  index = 0;
 const archive = $("#rolls").content;
 const linkFor = (src) =>
   (document.getElementById("p" + src) || archive.getElementById("p" + src)).getAttribute("src");
-function film(n, dir = 0) {
-  const series = rolls[roll],
-    total = series.pics.length;
+
+function film(n) {
+  const collection = rolls[roll],
+    total = collection.pics.length;
   index = (n + total) % total;
-  const item = series.pics[index];
+  const item = collection.pics[index];
+  if (sheet.dataset.page === "photos" && roll === rolls.length - 1) {
+    const scene = readContext();
+    // Keep the home stack ready without animating the landscape behind Photos.
+    if (scene.index !== index) scene.choosePlace?.(index, false);
+  }
+  if (item.crop) current.style.setProperty("--crop", item.crop);
+  else current.style.removeProperty("--crop");
   current.alt = item.alt;
   current.src = linkFor(item.src);
-  printPhoto();
-  $("#counter").textContent = pad(index + 1) + " / " + pad(total);
-  ref.setAttribute("aria-label", $("#counter").textContent + ", open on Instagram");
+  $("#frameNumber").textContent = pad(index + 1) + " / " + pad(total);
   $("#spoken").textContent = item.alt + ", photograph " + (index + 1) + " of " + total;
-  ref.querySelector("svg").hidden = !series.id;
-  ref.querySelector("svg").style.display = series.id ? "" : "none";
-  if (!series.id) {
-    ref.removeAttribute("href");
-    ref.setAttribute("aria-label", item.alt);
-  } else ref.href = "https://www.instagram.com/p/" + series.id + "/?img_index=" + (index + 1);
-  $$("button", strip).forEach((el, k) => el.setAttribute("aria-pressed", String(k === index)));
-  current.getAnimations().forEach((a) => a.cancel());
-  if (dir)
-    animate(
-      current,
-      [
-        { transform: "translateX(" + dir * 10 + "px)", opacity: 0.5 },
-        { transform: "none", opacity: 1 },
-      ],
-      160
-    );
+  const caption = $("#photoCaption");
+  caption.hidden = !item.description;
+  caption.textContent = item.description || "";
+  save.href = current.src;
+  const ext = current.src.startsWith("data:image/webp") ? "webp" : "jpg";
+  save.download =
+    "nebela-" +
+    collection.title.toLowerCase().replaceAll(" ", "-") +
+    "-" +
+    pad(index + 1) +
+    "." +
+    ext;
+  const post = item.post || (collection.id && { id: collection.id, position: index + 1 });
+  ref.hidden = !post;
+  if (post) ref.href = "https://www.instagram.com/p/" + post.id + "/?img_index=" + post.position;
+  else ref.removeAttribute("href");
+  const albums = gallery.dataset.layout === "albums";
+  const active = strip.children[albums ? roll : index];
+  for (const button of strip.children) button.setAttribute("aria-pressed", button === active);
+  if (active) {
+    strip.scrollLeft = active.offsetLeft + (active.offsetWidth - strip.clientWidth) / 2;
+    strip.scrollTop = active.offsetTop + (active.offsetHeight - strip.clientHeight) / 2;
+  }
 }
 function series(id, n = 0) {
   roll = id;
   select.value = String(id);
   const coll = rolls[id];
-  $("#rollname").textContent = coll.title;
+  $("#albumName").textContent = coll.title;
+  const layout = gallery.dataset.layout,
+    albums = layout === "albums";
+  strip.setAttribute("aria-label", albums ? "Photo series" : "Photographs in this series");
   strip.replaceChildren();
-  coll.pics.forEach((v, k) => {
-    const button = document.createElement("button"),
-      im = new Image();
-    im.alt = "";
-    im.src = linkFor(v.src);
-    im.draggable = false;
-    button.append(im);
-    button.setAttribute("aria-label", k + 1 + ". " + v.alt);
-    button.onclick = () => film(k, Math.sign(k - index));
+  (albums ? rolls : coll.pics).forEach((item, k) => {
+    const button = document.createElement("button");
+    const number = document.createElement("span");
+    number.textContent = pad(albums ? item.pics.length : k + 1);
+    if (albums || item.name) button.append(number);
+    if (layout === "prints") button.append(photoThumbnail(item));
+    button.append(albums ? item.title : item.name || "Frame " + pad(k + 1));
+    button.onclick = () => {
+      if (!albums) return film(k);
+      series(k);
+      strip.children[k].focus({ preventScroll: true });
+    };
     strip.append(button);
   });
+  updatePhotoFooter();
   film(n);
 }
 function showPhoto(which, pic) {
-  select.value = String(which);
   series(which, pic);
   go("photos");
 }
 function installGallery() {
+  // These homepage JPEGs also appear in a carousel, sometimes in a different crop.
+  const published = {
+    cottage: "04_10",
+    steam: "01_01",
+    water: "00_09",
+    cliff: "04_05",
+    sunlight: "04_00",
+    evening: "05_00",
+  };
+  const posts = new Map();
+  for (const collection of rolls)
+    collection.pics.forEach(({ src }, i) => posts.set(src, { id: collection.id, position: i + 1 }));
   rolls.push({
     title: "On the ridge",
     id: null,
-    pics: places.map((p) => ({ src: p.id, alt: p.alt })),
+    pics: places.map((p) => ({
+      src: p.id,
+      name: p.name,
+      alt: p.alt,
+      description: p.description,
+      post: posts.get(published[p.id]),
+    })),
   });
   rolls.forEach((r, k) => select.add(new Option(r.title, String(k))));
   select.onchange = () => series(+select.value);
-  $("#prev").onclick = () => film(index - 1, -1);
-  $("#next").onclick = () => film(index + 1, 1);
+  $("#previousFrame").onclick = () => film(index - 1);
+  $("#nextFrame").onclick = () => film(index + 1);
+  const options = $$("#studies button");
+  if (options.length) {
+    const setLayout = (button) => {
+      gallery.dataset.layout = button.dataset.layout;
+      options.forEach((b) => b.setAttribute("aria-pressed", b === button));
+      if (current.hasAttribute("src")) series(roll, index);
+    };
+    const initial = new URLSearchParams(location.search).get("layout");
+    setLayout(options.find((b) => b.dataset.layout === initial) || options[0]);
+    options.forEach((button) => (button.onclick = () => setLayout(button)));
+  }
   let from = null,
     swiped = false;
   frame.addEventListener(
@@ -87,7 +135,7 @@ function installGallery() {
     { passive: false }
   );
   frame.addEventListener("pointerdown", (e) => {
-    if (e.target.closest("#inkPrint") || !e.isPrimary || e.button !== 0) return;
+    if (!e.isPrimary || e.button !== 0) return;
     swiped = false;
     from = [e.clientX, e.clientY];
     frame.setPointerCapture?.(e.pointerId);
@@ -100,88 +148,17 @@ function installGallery() {
     if (Math.abs(dx) > Math.max(28, dy * 1.12)) {
       swiped = true;
       const d = dx < 0 ? 1 : -1;
-      film(index + d, d);
+      film(index + d);
     }
   });
   frame.addEventListener("pointercancel", () => {
     from = null;
   });
   frame.addEventListener("click", (e) => {
-    if (e.target.closest("#inkPrint") || swiped) return;
+    if (swiped) return;
     const r = frame.getBoundingClientRect();
     const d = e.clientX > r.left + r.width * 0.5 ? 1 : -1;
-    film(index + d, d);
+    film(index + d);
   });
   coast.addEventListener("click", () => showPhoto(rolls.length - 1, 0));
-
 }
-
-const printKey = $("#inkPrint"),
-  photoOutput = $("#photoprint");
-let printRequest = 0,
-  lastPrint = null,
-  printingPhoto = false;
-function printPhoto() {
-  const token = ++printRequest;
-  if (!current.complete || !current.naturalWidth || !frame.clientWidth) {
-    printKey.toggleAttribute("data-good", false);
-    frame.removeAttribute("data-proof");
-    return;
-  }
-  const factor = Math.min(
-    frame.clientWidth / current.naturalWidth,
-    frame.clientHeight / current.naturalHeight
-  );
-  const w = Math.round(current.naturalWidth * factor),
-    h = Math.round(current.naturalHeight * factor);
-  if (w < 2 || h < 2) return;
-  frame.style.setProperty("--px", Math.max(0, (frame.clientWidth - w) * 0.5) + "px");
-  frame.style.setProperty("--py", Math.max(0, (frame.clientHeight - h) * 0.5) + "px");
-  printKey.toggleAttribute("data-good", true);
-  if (!printingPhoto) {
-    frame.removeAttribute("data-proof");
-    return;
-  }
-  const src = rolls[roll].pics[index],
-    copy = settings.writing.copy;
-  const signature = [src.src, w, h, night.matches, copy].join("|");
-  if (lastPrint === signature) {
-    frame.setAttribute("data-proof", "");
-    return;
-  }
-  requestAnimationFrame(() => {
-    if (token !== printRequest || !printingPhoto || !current.complete || !current.naturalWidth)
-      return;
-    const ink = getComputedStyle(sheet).getPropertyValue("--print").trim(),
-      rect = [0, 0, current.naturalWidth, current.naturalHeight];
-    const exposure = draw(60, 60);
-    exposure.drawImage(current, 0, 0, 60, 60);
-    const data = exposure.getImageData(0, 0, 60, 60).data,
-      levels = [];
-    for (let i = 0; i < data.length; i += 4)
-      levels.push(data[i] * 0.24 + data[i + 1] * 0.62 + data[i + 2] * 0.14);
-    levels.sort((a, b) => a - b);
-    const end = levels[99],
-      start = Math.max(levels[3500], end + 23);
-    const range = [Math.min(255, start + 5), end];
-    const size = clamp(w * 0.011, 4.4, 6.6);
-    const image = typeset(current, copy, w, h, { rect, range, size, ink });
-    image.style.width = w + "px";
-    image.style.height = h + "px";
-    photoOutput.replaceChildren(image);
-    lastPrint = signature;
-    frame.setAttribute("data-proof", "");
-  });
-}
-printKey.addEventListener("click", (e) => {
-  e.stopPropagation();
-  printingPhoto = !printingPhoto;
-  printKey.setAttribute("aria-pressed", String(printingPhoto));
-  $("span", printKey).textContent = printingPhoto ? "Photo" : "Ink";
-  printKey.title = printingPhoto ? "Show the photograph" : "Print with words from the essay";
-  printKey.setAttribute("aria-label", (printingPhoto ? "Photo. " : "Ink. ") + printKey.title);
-  printPhoto();
-});
-current.addEventListener("load", printPhoto);
-new ResizeObserver(printPhoto).observe(frame);
-night.addEventListener?.("change", printPhoto);

@@ -16,10 +16,9 @@ function paperGrain() {
   pile.style.setProperty("--paper-dots", "url(" + tile.canvas.toDataURL() + ")");
 }
 paperGrain();
-function album(asInk) {
+function album() {
   const n = rolls.length - 1;
   series(n, pick);
-  if (printingPhoto !== asInk) printKey.click();
   go("photos");
 }
 function contactPrint() {
@@ -164,7 +163,7 @@ function choosePlace(id, restart = true, fromWalk = 0, automatic = false) {
     next = placeIndex(id),
     moved = next !== old && restart;
   const before = moved && previousRidge(),
-    cards = moved && printSnapshot(next);
+    cards = moved && sheet.dataset.page === "writing" && printSnapshot(next);
   if (moved) {
     lastPlaceTurn = performance.now();
     turnDirection = placeIndex(next - old) > places.length / 2 ? -1 : 1;
@@ -173,8 +172,8 @@ function choosePlace(id, restart = true, fromWalk = 0, automatic = false) {
   pick = next;
   const cfg = places[pick];
   label.textContent = placeName.textContent = cfg.name;
-  label.setAttribute("aria-label", "See the full print in words · " + cfg.name);
-  label.title = "See the full print in words · " + cfg.name;
+  label.setAttribute("aria-label", "Open the original photograph · " + cfg.name);
+  label.title = "Open the original photograph · " + cfg.name;
   contactPrint();
   // The new route and the handoff will draw the first moving frame.
   // Never paint a transient pose on a different shoreline.
@@ -215,7 +214,7 @@ function choosePlace(id, restart = true, fromWalk = 0, automatic = false) {
 }
 for (const button of [$("#beforeShot"), $("#prevPlace")]) button.onclick = () => stepPlace(-1);
 for (const button of [$("#afterShot"), $("#nextPlace")]) button.onclick = () => stepPlace(1);
-label.onclick = () => album(true);
+label.onclick = album;
 pile.onpointerdown = (e) => {
   if (e.button !== 0 || !e.isPrimary) return;
   dragged = false;
@@ -240,7 +239,7 @@ printButtons.forEach(
         dragged = false;
         return;
       }
-      if (!i) album(false);
+      if (!i) album();
       else stepPlace(i);
     })
 );

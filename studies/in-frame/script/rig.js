@@ -19,12 +19,7 @@ function prepare() {
   part.chest = [...part.body.children];
 
   part.hair = get(".hairTail");
-  if (kind === "photo") {
-    part.camera = [...get(".scope").children];
-    part.finger = get(".finger");
-    part.glint = get(".glint");
-    part.strap = get(".strap");
-  }
+  if (kind === "photo") Object.assign(part, cameraParts(flip));
   if (kind === "run") {
     const watch = document.createElementNS("http://www.w3.org/2000/svg", "circle");
     for (const [k, v] of Object.entries({
@@ -245,11 +240,22 @@ function onFeet(x, now) {
   } else if (photo) photograph(now);
   else if (run) runner(now, unwind, posture, x, hx, hy, height);
 }
+function cameraParts(figure) {
+  return {
+    camera: [...$(".scope", figure).children],
+    finger: $(".finger", figure),
+    glint: $(".glint", figure),
+    strap: $(".strap", figure),
+  };
+}
 function photograph(now) {
-  const c = rig.camera,
-    b = rig.chest;
   const reading =
     frozen() || reel ? 0 : beat((now - startTime) % 12, 0.35, 1.03, 1.76, 2.51) * (1 - lift);
+  poseCamera(rig, now, lift, frameAim, reading);
+}
+function poseCamera(parts, now, lift, frameAim, reading) {
+  const c = parts.camera,
+    b = parts.chest;
   const a = lift;
   const hand = lift * 0.64;
   const breath = wave(now, 0.41);
@@ -280,7 +286,7 @@ function photograph(now) {
   setSVG(c[5], "d", "M" + round(tx - 6) + " " + round(ty - 1) + "q5 3 8 .1");
   const slack = 6 * wave(now, 1.75) * Math.sin(a * Math.PI);
   setSVG(
-    rig.strap,
+    parts.strap,
     "d",
     "M47 43Q" +
       round(58 + slack) +
@@ -297,9 +303,9 @@ function photograph(now) {
       " " +
       round(ay)
   );
-  tr(rig.finger, shift(0.4 * hand, hand * 0.98));
-  tr(rig.glint, shift(0.38 * reading, -0.72 * a));
-  tr(rig.head, rot(-17 * a + 0.39 * frameAim * a + 13 * reading + 1.36 * breath, 58, 42));
+  tr(parts.finger, shift(0.4 * hand, hand * 0.98));
+  tr(parts.glint, shift(0.38 * reading, -0.72 * a));
+  tr(parts.head, rot(-17 * a + 0.39 * frameAim * a + 13 * reading + 1.36 * breath, 58, 42));
 }
 function runner(now, unwind, posture, x, hx, hy, height) {
   const b = rig.chest,
@@ -385,3 +391,44 @@ function runner(now, unwind, posture, x, hx, hy, height) {
     rot(checking * 29 - 6 * drive + 1.6 * wave(now, 0.83) - posture * 0.63 + unwind * 10, 70, 38)
   );
 }
+
+// The footer uses the same camera and arm geometry as the landscape, on its own clock.
+function installCreditPhotographer() {
+  const credit = $("#photoEnd .creditEnd");
+  const parts = {
+    ...cameraParts(credit),
+    chest: $(".body", credit).children,
+    head: $(".nod", credit),
+  };
+  const body = $(".body", credit);
+  let visible = false,
+    frame = 0,
+    start = 0;
+  function drawPose(now) {
+    const t = (now - start) / 1000;
+    const cycle = t % 7;
+    const raised = beat(cycle, 0.18, 0.8, 1.65, 2.35);
+    const checking = beat(cycle, 2.8, 3.55, 4.35, 5.1);
+    // Keep his feet planted as he leans in, takes a shot and checks the screen.
+    tr(body, rot(2.5 * raised + 4 * checking + 1.4 * wave(t, 2 / 7), 55, 70));
+    poseCamera(parts, t, raised, -6, checking);
+    frame = requestAnimationFrame(drawPose);
+  }
+  function sync() {
+    cancelAnimationFrame(frame);
+    if (visible && !document.hidden && !isPaused && !reduced.matches) {
+      start = performance.now();
+      frame = requestAnimationFrame(drawPose);
+    } else {
+      body.removeAttribute("transform");
+      poseCamera(parts, 0, 0, 0, 0);
+    }
+  }
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    sync();
+  }).observe(credit);
+  document.addEventListener("visibilitychange", sync);
+  return sync;
+}
+const syncCreditPhoto = installCreditPhotographer();

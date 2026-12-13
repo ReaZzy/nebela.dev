@@ -43,7 +43,7 @@ The study has no publishing step. The original published article and canonical U
 
 Travel and Run carry on to the next landscape when they finish a route. Pause motion, open the essay or use Close-up to stay in one place. Photo and Code stay with their chosen photograph.
 
-Use the arrows or swipe across the stack to change the landscape. A turn finishes before the next gesture can start one. The front print opens the original. The place name opens the same photograph printed with words from the essay. These eight pictures form the **On the ridge** album. The other albums are available in Photos.
+Use the arrows or swipe across the stack to change the landscape. A turn finishes before the next gesture can start one. The front print and place name both open the original photograph. These eight pictures form the **On the ridge** album. The other albums are available in Photos.
 
 The sky, ground, and reading strip all come from the selected photograph. Look closely at the green letters in Nebela to see the ridge. Opening the essay fades the sky and leaves a miniature of the landscape to track your place.
 

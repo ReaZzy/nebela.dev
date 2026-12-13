@@ -1,8 +1,8 @@
-#space:has(#paper:is([data-page="writing"],[data-page="about"])) #paper,
-#space:has(#paper:not([data-page="writing"],[data-page="about"])) #draft {
+#space:has(#paper:is([data-page="writing"],[data-page="about"],[data-page="photos"])) #paper,
+#space:has(#paper:not([data-page="writing"],[data-page="about"],[data-page="photos"])) #draft {
   display: none !important;
 }
-#space:has(#paper:not([data-page="writing"],[data-page="about"])) {
+#space:has(#paper:not([data-page="writing"],[data-page="about"],[data-page="photos"])) {
   --bar: 0px;
 }
 #draft {

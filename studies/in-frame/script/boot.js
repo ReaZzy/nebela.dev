@@ -1,7 +1,8 @@
 // Each opening uses the live landscape and stays behind the real controls.
 (() => {
   let finish = () => {};
-  const allowed = () => !isPaused && isUp() && !closeup && !reel && !editing;
+  const allowed = () =>
+    !isPaused && sheet.dataset.page === "writing" && !closeup && !reel && !editing;
   function openPrint(manual = false) {
     finish();
     if (!allowed()) return false;

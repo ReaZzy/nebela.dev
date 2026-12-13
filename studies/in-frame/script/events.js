@@ -51,7 +51,15 @@ for (const el of [$("#take"), pile]) {
   watch(
     el,
     () => {
-      if (kind !== "travel" || closeup || !isUp() || pressed || reel || isPaused) return;
+      if (
+        kind !== "travel" ||
+        closeup ||
+        sheet.dataset.page !== "writing" ||
+        pressed ||
+        reel ||
+        isPaused
+      )
+        return;
       scouting = true;
       const point = printButtons[0].getBoundingClientRect();
       look({ clientX: point.left + point.width / 2, clientY: point.top });
@@ -361,8 +369,7 @@ function flipPerson() {
 }
 ctrlKeys.forEach((b, i) => (b.onclick = () => selectRole(fact[i])));
 near.onclick = () => switchSize(!closeup);
-sign.onclick = () =>
-  readingNow() || sheet.dataset.page === "about" ? go("writing") : flipPerson();
+sign.onclick = () => (sheet.dataset.page !== "writing" ? go("writing") : flipPerson());
 $("#tone").onclick = (e) => {
   const b = e.currentTarget,
     light = root.classList.toggle("light");
@@ -436,7 +443,7 @@ root.addEventListener("pointermove", (e) => {
     !reel &&
     e.pointerType !== "touch" &&
     e.target.closest(".page") &&
-    !(sheet.dataset.page === "about" && e.target.closest(".leaf"))
+    !(sheet.dataset.page !== "writing" && e.target.closest(".leaf"))
   )
     look(e);
 });
@@ -499,7 +506,7 @@ root.addEventListener("click", (e) => {
   hideTip();
   const target = link.hash.slice(1);
   if (target === "photos") {
-    album(false);
+    album();
     return;
   }
   go(target);
@@ -507,6 +514,7 @@ root.addEventListener("click", (e) => {
 let profileZoom = false;
 function syncPage() {
   stopReel();
+  scouting = false;
   hush();
   hideTip();
   if (editing) cancelTyping(false);
@@ -536,7 +544,7 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") {
     if (reel) stopReel();
     else if (editing) cancelTyping();
-    else if (sheet.dataset.page === "about") go("writing");
+    else if (sheet.dataset.page !== "writing") go("writing");
     else if (closeup) switchSize(false);
     e.preventDefault();
     return;
@@ -628,12 +636,12 @@ frameResize.observe(page);
 document.fonts.ready.then(() => {
   ink();
 });
-readContext = () => ({ index: pick, light: !nightInk(), still: !motionOK(), fadeOut });
+readContext = () => ({ index: pick, choosePlace, light: !nightInk(), still: !motionOK(), fadeOut });
 choosePlace(0, false);
 changeRole("travel", { first: true });
 switchMotion(isPaused);
 if (!inline) beam();
-if (readingNow() || sheet.dataset.page === "about") syncPage();
+if (sheet.dataset.page !== "writing") syncPage();
 wake();
 const landscapeMenu = $("#landOptions"),
   landscapeOptions = $(".adjust", deskHome);

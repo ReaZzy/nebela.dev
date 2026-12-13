@@ -1,0 +1,106 @@
+#photos #photoEnd {
+  margin-top: auto;
+  padding-top: clamp(32px, 6svh, 72px);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: 24px;
+  color: var(--muted);
+  font: var(--mono);
+}
+#photoEnd::before {
+  content: "";
+  flex-basis: 100%;
+  border-top: 1px solid var(--rule);
+  margin-bottom: 18px;
+}
+#photoEnd .creditEnd,
+#photoEnd .nextEnd {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+#photoEnd .creditEnd svg {
+  width: 48px;
+  height: auto;
+  flex: none;
+}
+#draft.light #photoEnd .figure [stroke="#F3F0E7"] {
+  stroke: #243b31;
+}
+#photoEnd .nextLabel {
+  text-align: right;
+  font-size: 12px;
+}
+#photoEnd .nextEnd strong {
+  display: block;
+  margin-top: 3px;
+  font:
+    24px/1.1 NText,
+    serif;
+  color: var(--ink);
+  letter-spacing: -0.03em;
+}
+#photoEnd .nextEnd:is(:hover, :focus-visible) strong {
+  color: var(--green);
+}
+#photos .photoThumb {
+  display: block;
+  overflow: hidden;
+  flex: none;
+}
+#photos .photoThumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+#photoEnd .stack {
+  position: relative;
+  width: 80px;
+  height: 49px;
+  flex: none;
+}
+#photoEnd .stack .photoThumb {
+  position: absolute;
+  inset: 2px auto auto 7px;
+  width: 62px;
+  height: 42px;
+  border: 1px solid var(--rule);
+  box-shadow: 0 2px 6px #0003;
+  transform: rotate(-6deg);
+}
+#photoEnd .stack .photoThumb:first-child {
+  transform: translateX(6px) rotate(9deg);
+}
+#photoEnd .stack .photoThumb:nth-child(2) {
+  transform: translateX(2px) rotate(3deg);
+}
+#photoEnd .nextArrow {
+  font: 25px GSans;
+  color: var(--green);
+}
+@media (max-width: 740px) {
+  #photos #photoEnd {
+    row-gap: 16px;
+    font-size: 12px;
+  }
+  #photoEnd::before {
+    margin-bottom: 0;
+  }
+  #photoEnd .creditEnd svg {
+    width: 38px;
+  }
+  #photoEnd .nextEnd {
+    width: 100%;
+    gap: 10px;
+  }
+  #photoEnd .nextLabel {
+    text-align: left;
+    margin-right: auto;
+  }
+  #photoEnd .nextEnd strong {
+    font-size: 22px;
+  }
+}

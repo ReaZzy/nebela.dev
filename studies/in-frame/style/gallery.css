@@ -1,0 +1,411 @@
+/* Keep the gallery on plain paper or graphite, independent of the selected landscape. */
+#draft.browsing #skylight,
+#draft.browsing #scroll .vista,
+#draft.browsing .mast .adjust,
+#draft.browsing .sign .nameShade {
+  display: none;
+}
+#draft.browsing .mast #tone {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-inline: -9px;
+  color: var(--dull);
+}
+#draft.browsing .mast #tone:hover {
+  color: var(--fresh);
+}
+#draft.browsing .mast #tone svg {
+  width: 18px;
+  height: 18px;
+}
+#draft.browsing #scroll {
+  overflow: auto;
+  scrollbar-width: thin;
+  padding: 0;
+  grid-template: minmax(max-content, auto) / minmax(0, 1fr);
+  align-content: stretch;
+}
+#draft.browsing #scroll .leaf {
+  grid-area: 1/1;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  inset: auto;
+  width: min(calc(100% - 44px), 980px, 104cqh);
+  max-width: none;
+  padding: clamp(22px, 5cqh, 64px) 0 36px;
+  margin: 0 auto;
+}
+#draft.browsing #scroll .leaf > :is(footer, .lead, .studioHead),
+#draft.browsing #near {
+  display: none;
+}
+#draft.browsing #scroll .leaf .mast {
+  position: static;
+  justify-content: space-between;
+  align-items: center;
+  flex-direction: row;
+  height: auto;
+  margin: 0 0 clamp(16px, 3cqh, 40px);
+}
+#draft.browsing .leaf .mast nav {
+  display: flex;
+  width: auto;
+  margin: 0;
+  gap: clamp(14px, 2.4cqw, 26px);
+}
+#draft.browsing .leaf .mast nav a {
+  display: block;
+}
+#draft.browsing .leaf .sign {
+  width: clamp(82px, 10cqw, 116px);
+}
+#draft #photos {
+  position: static;
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  pointer-events: auto;
+  --ink: var(--text);
+  --muted: var(--dull);
+  --green: var(--fresh);
+  --rule: color-mix(in srgb, var(--ink) 16%, transparent);
+  --mono: 13px/1.5 GMono, monospace;
+  color: var(--ink);
+  font:
+    16px/1.4 GSans,
+    sans-serif;
+}
+#photos :is(.photoBar, .albumTitle, .photoStep, .photoLinks, #studies) {
+  display: flex;
+  align-items: center;
+}
+#photos .photoBar {
+  justify-content: space-between;
+}
+#draft #photos .photoLinks {
+  font: var(--mono);
+  gap: 24px;
+  color: var(--muted);
+}
+#draft #photos .photoLinks a {
+  display: grid;
+  place-items: center;
+  min-height: 40px;
+}
+#photos :is(a, button):hover,
+#photos button[aria-pressed="true"] {
+  color: var(--green);
+}
+#photos .photoBar {
+  gap: 12px;
+  margin-bottom: 20px;
+}
+#photos .albumTitle {
+  position: relative;
+  gap: 14px;
+  min-width: 0;
+  font:
+    500 clamp(32px, 4vw, 48px)/1.08 NText,
+    serif;
+  letter-spacing: -0.05em;
+}
+#photos .albumTitle svg {
+  color: var(--green);
+  flex: none;
+}
+#photos .albumTitle:focus-within {
+  outline: 2px solid var(--green);
+  outline-offset: 3px;
+}
+#photos #albumPicker {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  font: 16px GSans;
+}
+#photos .photoStep {
+  font: var(--mono);
+  gap: 10px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+#photos .photoStep button {
+  width: 38px;
+  height: 40px;
+  color: var(--green);
+  font: 24px GSans;
+}
+#photos .photoBody {
+  display: grid;
+  grid-template-columns: 23% minmax(0, 1fr);
+  gap: 5%;
+  align-items: start;
+}
+#photos #photoIndex {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  max-height: 58svh;
+  overflow: auto;
+  scrollbar-width: thin;
+}
+#photos #photoIndex button {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  text-align: left;
+  border-top: 1px solid var(--rule);
+  padding: clamp(6px, 1svh, 12px) 0;
+  font:
+    21px/1.2 NText,
+    serif;
+}
+#photos #photoIndex span:not(.photoThumb) {
+  font: 12px GMono;
+  color: var(--muted);
+}
+#photos #photoIndex [aria-pressed="true"] span:not(.photoThumb) {
+  font-size: 0;
+  color: var(--green);
+}
+#photos #photoIndex [aria-pressed="true"] span:not(.photoThumb):before {
+  content: "→";
+  font: 15px GMono;
+}
+#photos #photoFrame {
+  touch-action: pan-y pinch-zoom;
+  cursor: pointer;
+  user-select: none;
+}
+/* Let the rendered image determine the edges of its caption and links. */
+#photos .photoPlate {
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: 0;
+}
+#photos .photoLinks,
+#photos #photoCaption {
+  contain: inline-size;
+}
+#photos .photoLinks {
+  flex-wrap: wrap;
+  row-gap: 0;
+}
+#photos #galleryPhoto {
+  --limit: 62svh;
+  width: calc(var(--limit) * var(--crop));
+  max-width: 100%;
+  aspect-ratio: var(--crop, auto);
+  object-fit: cover;
+  height: auto;
+  max-height: var(--limit);
+  display: block;
+}
+#photos .photoLinks {
+  justify-content: flex-start;
+  margin-top: 8px;
+  font-size: 12px;
+}
+#photos [hidden] {
+  display: none !important;
+}
+#photos[data-layout="margin"] .photoBody {
+  grid-template-columns: minmax(0, 1fr) 21%;
+  gap: 6%;
+}
+#photos[data-layout="margin"] #photoIndex {
+  grid-column: 2;
+  grid-row: 1;
+}
+#photos[data-layout="margin"] #photoIndex button {
+  border: 0;
+  font: var(--mono);
+  padding: 9px 0;
+}
+#photos[data-layout="margin"] .photoBar {
+  flex-direction: row-reverse;
+}
+#photos[data-layout="margin"] .albumTitle {
+  width: 21%;
+  font-size: 29px;
+}
+#photos[data-layout="margin"] .photoLinks {
+  justify-content: flex-start;
+}
+#photos[data-layout="prints"] #photoIndex button {
+  font: 15px GSans;
+  border: 0;
+  padding: 6px 0;
+  gap: 14px;
+}
+#photos[data-layout="prints"] #photoIndex .photoThumb {
+  width: 54px;
+  height: 36px;
+  object-fit: cover;
+}
+#photos[data-layout="prints"] #photoIndex span:not(.photoThumb) {
+  display: none;
+}
+#photos[data-layout="prints"] #photoIndex [aria-pressed="true"] .photoThumb {
+  outline: 1px solid var(--green);
+  outline-offset: 2px;
+}
+#photos[data-layout="prints"] #photoIndex {
+  padding-inline: 4px;
+}
+#photos[data-layout="prints"] #galleryPhoto {
+  margin: 0;
+  box-shadow: 0 12px 30px #0002;
+}
+#draft.browsing #scroll .leaf:has(#photos[data-layout="ledger"]) {
+  max-width: 820px;
+}
+#photos[data-layout="ledger"] .photoBody {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 16px;
+  align-items: stretch;
+}
+#photos[data-layout="ledger"] #photoIndex {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  column-gap: 18px;
+}
+#photos[data-layout="ledger"] #photoIndex button {
+  font: 15px GSans;
+  gap: 10px;
+}
+#photos[data-layout="ledger"] .albumTitle {
+  font-size: 30px;
+}
+#photos[data-layout="ledger"] #galleryPhoto {
+  --limit: 50svh;
+}
+#photos[data-layout="albums"] .photoBody {
+  grid-template-columns: 22% minmax(0, 1fr);
+  gap: 7%;
+}
+#photos[data-layout="albums"] #photoIndex button {
+  justify-content: space-between;
+  border: 0;
+  flex-direction: row-reverse;
+  font: 16px GSans;
+  padding: 8px 0;
+}
+#photos[data-layout="albums"] #photoIndex span {
+  font-size: 12px;
+}
+#photos[data-layout="albums"] #photoIndex span:before {
+  content: none;
+}
+#photos[data-layout="albums"] .photoBar {
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 12px;
+}
+#photos[data-layout="albums"] #photoIndex {
+  max-height: none;
+}
+#photos #studies {
+  margin-bottom: 18px;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 0 22px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--rule);
+  font: 12px GMono;
+  color: var(--muted);
+}
+#photos #studies button {
+  padding: 10px 0;
+}
+#photos #studies [aria-pressed="true"] {
+  text-decoration: underline;
+  text-underline-offset: 5px;
+}
+@media (max-width: 740px) {
+  #draft.browsing #scroll .leaf {
+    width: calc(100% - 34px);
+    padding-block: 18px 32px;
+  }
+  #photos[data-layout="ridge"] #photoIndex {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 16px;
+  }
+  #photos[data-layout="ridge"] #photoIndex button {
+    font-size: 17px;
+    gap: 8px;
+    min-height: 41px;
+  }
+  #draft.browsing .leaf .mast nav {
+    gap: 14px;
+  }
+
+  #photos .photoBar {
+    margin-bottom: 12px;
+  }
+  #photos .photoStep {
+    gap: 3px;
+    font-size: 11px;
+  }
+  #photos .photoStep button {
+    width: 28px;
+  }
+  #photos .albumTitle,
+  #photos[data-layout] .albumTitle {
+    font-size: 26px;
+    gap: 6px;
+    width: auto;
+  }
+  #photos .photoPlate {
+    align-self: flex-start;
+  }
+  #photos[data-layout] .photoBody {
+    display: flex;
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 12px;
+  }
+  #photos[data-layout] #photoIndex {
+    max-height: none;
+  }
+  #photos[data-layout="margin"] .photoBar {
+    flex-direction: row;
+  }
+  #photos[data-layout="margin"] #photoIndex,
+  #photos[data-layout="ledger"] #photoIndex,
+  #photos[data-layout="prints"] #photoIndex {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 12px;
+  }
+  #photos[data-layout="prints"] #photoIndex button {
+    font-size: 13px;
+    gap: 8px;
+  }
+  #photos[data-layout="prints"] #photoIndex .photoThumb {
+    width: 42px;
+    height: 30px;
+  }
+  #photos #studies {
+    gap: 0 14px;
+    font-size: 11px;
+  }
+  #photos .photoLinks {
+    margin: 0;
+  }
+}
+#photos #photoCaption {
+  font:
+    19px/1.45 NText,
+    serif;
+  margin: 16px 0 0;
+  color: var(--muted);
+}
