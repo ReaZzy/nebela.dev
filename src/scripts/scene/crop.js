@@ -6,7 +6,11 @@ export function framingFor(root, place, W, altitude) {
     id,
     frame: [minSpan, pivot, focus, near, far, top],
   } = place;
-  const broad = W / altitude;
+  // Expand uses the same horizontal crop and raises the foreground.
+  // Use the viewport for the camera, even on a long scrolling profile.
+  const expanded = root.matches(".archive > .land, .profile > .land");
+  const camera = expanded ? Math.min(altitude, window.innerHeight) : altitude;
+  const broad = W / camera;
   let span = clamp((2000 * broad) / 1.48, minSpan, 2000);
   // Keep the entire gull or crop it out. Never split the wing at the bezel.
   if (id === "water" && span < 2000 && (2000 - span) * pivot < 290)
@@ -25,8 +29,10 @@ export function framingFor(root, place, W, altitude) {
       field.querySelector(".rail") ? altitude - measure : altitude
     )
   );
-  const clearance = clamp(altitude * 0.091, 52, 100);
-  let bottom = clamp(focus + Math.max(available - clearance, 75) / scale, near, far);
+  const depth = expanded
+    ? Math.min(camera * (0.66 - 0.18), available * 0.9)
+    : available - clamp(altitude * 0.091, 52, 100);
+  let bottom = clamp(focus + Math.max(depth, 75) / scale, near, far);
   // Trade a little foreground for the tip of the ice or cliff on panoramic
   // displays. The swimming channel and the glacier saddle must stay in shot.
   if (id === "glacier" || id === "cliff") {

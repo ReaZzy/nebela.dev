@@ -677,6 +677,37 @@ for (const engine of [chromium, webkit]) {
     });
 
     await suite.test(
+      "Writing fits its columns and both expanded scenes clear the copy",
+      async (t) => {
+        const page = await visit(browser, t);
+        // Every measurement uses the same viewport and page.
+        /* oxlint-disable no-await-in-loop */
+        for (const width of [390, 769, 1536, 1920]) {
+          await page.setViewportSize({ width, height: width > 1500 ? 1080 : 844 });
+          for (const path of ["/blog/", "/about/"]) {
+            await page.goto(host + path);
+            await page.locator(".land[data-ready]").waitFor();
+            await settleType(page);
+            const layout = await page.evaluate(() => {
+              const rect = (selector) => document.querySelector(selector).getBoundingClientRect();
+              const title = document.querySelector(".archive-title h1");
+              const fits = (el, lines) =>
+                el.scrollWidth <= el.clientWidth + 1 &&
+                el.clientHeight <= parseFloat(getComputedStyle(el).lineHeight) * lines + 1;
+              return {
+                clear: rect(".actor").top >= rect(".field").bottom,
+                expanded: rect(".actor").width > innerWidth * 0.073,
+                titles: !title || (fits(title, 1) && fits(document.querySelector(".posts h2"), 2)),
+              };
+            });
+            assert.deepEqual(layout, { clear: true, expanded: true, titles: true }, path + width);
+          }
+        }
+        /* oxlint-enable no-await-in-loop */
+      }
+    );
+
+    await suite.test(
       "Writing keeps the pixel titles, and reading works with a keyboard",
       async (t) => {
         const page = await visit(browser, t);

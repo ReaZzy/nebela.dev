@@ -23,6 +23,9 @@
   .cover .lead {
     view-transition-name: lead;
   }
+  .profile-footer {
+    view-transition-name: contacts;
+  }
   .profile main {
     view-transition-name: profile;
   }
@@ -98,6 +101,17 @@
   }
   :root:has(.photos)::view-transition-new(root) {
     animation-duration: 120ms;
+  }
+  /* Move the new print and its character together beneath the stationary mast. */
+  :root:has(body:is(.archive, .profile))::view-transition-new(root) {
+    animation:
+      arrive 195ms ease-out both,
+      expand-scene 330ms var(--settle) both;
+  }
+  @keyframes expand-scene {
+    from {
+      transform: translateY(3svh);
+    }
   }
   @keyframes arrive {
     from {

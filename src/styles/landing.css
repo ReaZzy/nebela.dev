@@ -220,13 +220,17 @@
   }
 }
 .archive main {
+  container-type: inline-size;
   display: grid;
   grid-template-columns: 32% minmax(0, 1fr);
   gap: 4%;
   padding: clamp(4rem, 11svh, 8rem) 0 0;
 }
+/* The grid stops growing at the frame limit. Keep both pixel titles
+   proportional to their columns beyond that point. */
 .archive-title h1 {
-  font: 400 clamp(3rem, 6.8vw, 6.8rem)/0.93 var(--pixel);
+  white-space: nowrap;
+  font: 400 min(6.8vw, 9.1cqi)/0.93 var(--pixel);
   font-variation-settings: "ELSH" 1;
   letter-spacing: -0.072em;
   color: var(--fir);
@@ -239,7 +243,7 @@
   padding: 0;
 }
 .posts h2 {
-  font: 400 clamp(2.15rem, 4.35vw, 4.35rem)/1.04 var(--pixel);
+  font: 400 min(4.35vw, 5.85cqi)/1.04 var(--pixel);
   letter-spacing: -0.054em;
   margin: 0.36em 0;
 }
@@ -356,7 +360,7 @@
     font-size: 0.95rem;
   }
   .archive-title h1 {
-    font-size: clamp(2.3rem, 11.3vw, 4rem);
+    font-size: min(25cqi, clamp(2.3rem, 11.3vw, 4rem));
   }
   .posts h2 {
     font-size: clamp(1.65rem, 7.8vw, 2.75rem);

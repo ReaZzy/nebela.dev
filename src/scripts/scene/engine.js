@@ -56,6 +56,7 @@ const root = $(".land"),
   bg = $(".outside", root).getContext("2d"),
   fg = $(".inside", root).getContext("2d"),
   airSpace = $(".sky", root);
+const expanded = root.matches(".archive > .land, .profile > .land");
 const photoPair = $(".rail") || root;
 const cast = [...flip.children].map((node) => node.cloneNode(true));
 const roles = ["travel", "photo", "run", "code"];
@@ -354,7 +355,7 @@ function waypoints() {
   const stops = places[pick].route;
   if (map && onCoast()) return stops.map((n) => onCourse(map.toX(n) / W));
   if (map && onLake()) return stops.map(onCourse);
-  const route = stops;
+  const route = expanded ? [0.29, 0.49, 0.695, 0.32, 0.54] : stops;
   const [lo, hi] = courseLimits();
   return route.map((p) => mix(lo, hi, clamp((p - 0.06) / 0.88)));
 }
@@ -362,7 +363,7 @@ function edge() {
   return Math.min(0.3, Math.max(0.052, ((kind === "run" ? 56 : 48) * u) / W));
 }
 function firstPosition(type) {
-  if (type === "code") return 0.164;
+  if (type === "code") return expanded ? 0.25 : 0.164;
   if (type === "photo") return 0.174;
   if (type === "run") return 0.092;
   return waypoints()[0];
