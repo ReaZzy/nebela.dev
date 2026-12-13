@@ -1,4 +1,4 @@
-import { draw, clamp, beat, phase, round } from "./math.js";
+import { draw, clamp, beat, phase, round, smooth } from "./math.js";
 import { W, H, vista, vapor, costume, u, direction, nightInk, map, progress } from "./engine.js";
 import { grain } from "./print.js";
 import { inWater } from "./terrain.js";
@@ -11,7 +11,16 @@ function boot() {
   overlay.width = Math.round(W * dpi);
   overlay.height = Math.round(H * dpi);
   ctx.scale(dpi, dpi);
+  const reloaded = document.documentElement.hasAttribute("data-reload");
   function land(age, height) {
+    if (reloaded) {
+      // On reload, settle gently in place instead of dropping from above.
+      const settle = smooth(phase(age, 0, 0.24));
+      costume.style.scale = "";
+      costume.style.translate = "0 " + round((settle - 1) * u * height) + "px";
+      costume.style.rotate = "";
+      return;
+    }
     const fall = clamp(age / 0.138);
     const press = beat(age, 0.123, 0.172, 0.172, 0.26);
     const spring = beat(age, 0.181, 0.261, 0.261, 0.352);
@@ -22,16 +31,17 @@ function boot() {
     costume.style.rotate = round(direction * (7 * (fall - 1) + 3 * press)) + "deg";
   }
 
-  // One fixed screen for the whole ridge. Keep the photograph's alpha
-  // intact so even the first grey impression has the final silhouette.
+  // Match the first-paint impression's greyscale tone so the handoff from
+  // preview to live ink is seamless, then bloom smoothly into full color.
   const w = Math.min(W, 1200, Math.round(Math.sqrt((480000 * W) / H)));
   const h = Math.ceil((w * H) / W);
   const plate = draw(w, h);
   plate.drawImage(map.print, 0, 0, w, h);
   const frame = plate.getImageData(0, 0, w, h);
   const pixels = frame.data;
-  const paper = nightInk() ? 24 : 247;
-  const ink = nightInk() ? 219 : 32;
+  const dark = nightInk();
+  const paper = dark ? 24 : 247;
+  const ink = dark ? 219 : 32;
   const tone = new Uint8ClampedArray(w * h);
   const timing = new Uint8Array(w * h);
   for (let y = 0; y < h; y++) {
@@ -42,22 +52,20 @@ function boot() {
       const luma = pixels[k] * 0.26 + pixels[k + 1] * 0.64 + pixels[k + 2] * 0.1;
       const density = clamp((luma - paper) / (ink - paper));
       const dot = grain[(x & 3) + 4 * (y & 3)];
-      // Strong marks settle first, followed by finer, interleaved dots.
       timing[i] = Math.round(10 * (0.5 + dot) + 5 * (1 - density));
-      const grey = paper + (ink - paper) * (0.1 + 0.45 * density);
-      const depth = Math.round(clamp(density + dot / 4) * 4) / 4;
-      tone[i] = paper + (ink - paper) * depth;
-      pixels[k] = pixels[k + 1] = pixels[k + 2] = grey;
+      const grey = dark ? 44 + 80 * (1 - density) : 131 + 91 * (1 - density);
+      tone[i] = Math.round(paper + (ink - paper) * clamp(density * 0.82 + 0.08));
+      pixels[k] = pixels[k + 1] = pixels[k + 2] = Math.round(grey);
     }
   }
+  plate.putImageData(frame, 0, 0);
   let previous = -1;
   function refresh(age) {
-    land(age, inWater(progress * W) ? 12 : 36);
-    // Refresh in discrete ink steps, independent of the display frame rate.
-    const step = Math.floor(16 * phase(age, 0.065, 0.44));
-    const color = phase(age, 0.32, 0.64);
+    land(age, reloaded ? 6 : inWater(progress * W) ? 12 : 30);
+    const step = Math.floor(16 * smooth(phase(age, 0.02, 0.3)));
+    const color = smooth(phase(age, 0.04, 0.44));
     if (step === previous && !color) return;
-    if (step !== previous) {
+    if (step !== previous && color < 0.85) {
       for (let i = 0; i < timing.length; i++) {
         if (timing[i] < previous || timing[i] >= step) continue;
         const k = i * 4;
@@ -68,8 +76,8 @@ function boot() {
     }
     ctx.clearRect(0, 0, W, H);
     ctx.save();
+    ctx.imageSmoothingEnabled = true;
     if (color < 1) {
-      ctx.imageSmoothingEnabled = false;
       ctx.globalAlpha = 1 - color;
       ctx.drawImage(plate.canvas, 0, 0, W, H);
     }
@@ -78,7 +86,6 @@ function boot() {
       // edges steady as the full-resolution ink replaces the screen.
       ctx.globalCompositeOperation = "lighter";
       ctx.globalAlpha = color;
-      ctx.imageSmoothingEnabled = true;
       ctx.drawImage(map.print, 0, 0, W, H);
     }
     ctx.restore();

@@ -936,7 +936,7 @@ function advance(delta) {
   drawFrame(delta);
   if (opening) {
     const t = time - began;
-    if (t > 0.66) stopOpening();
+    if (t > 0.48) stopOpening();
     else opening.refresh(t);
   }
 }

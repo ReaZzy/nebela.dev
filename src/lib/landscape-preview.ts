@@ -5,8 +5,8 @@ import { framingFor } from "@/scripts/scene/crop";
 // Four bits per sample, including transparency. Only store rows that can
 // appear on screen. The browser can paint these without decoding a URL.
 async function preview({ id, frame, levels: [black, white] }: (typeof places)[number]) {
-  const width = 128;
-  const height = 85;
+  const width = 192;
+  const height = 128;
   const top = Math.floor((frame[5] * height) / 1333);
   const end = Math.ceil((frame[4] * height) / 1333);
   const resize = (src: string) => sharp(src).resize(width, height, { fit: "fill" });
