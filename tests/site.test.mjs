@@ -266,7 +266,11 @@ test("Each scene has a clean photograph and silhouette, plus a responsive first 
   const frames = find(home, ".rail [data-place]").map((frame) => frame.dataset.place);
   assert.equal(home.querySelector(".land").dataset.art, frames[0]);
   for (const id of frames) {
-    assert.equal(read("/photos/" + id + ".jpg").readUInt16BE(), 0xffd8);
+    const original = read("/photos/" + id + ".jpg");
+    const wash = read("/photos/" + id + "-small.webp");
+    assert.equal(original.readUInt16BE(), 0xffd8);
+    assert.equal(wash.toString("ascii", 8, 12), "WEBP");
+    assert.ok(wash.length < original.length / 3, id + " landscape transfer budget");
     assert.equal(read("/scenes/" + id + ".png").toString("ascii", 1, 4), "PNG");
   }
   for (const variant of ["wide", "wide-dark", "phone", "phone-dark"]) {

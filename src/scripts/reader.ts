@@ -68,6 +68,7 @@ let measureSections = true;
 let inset = 0;
 let distance = 0;
 let previousFraction = -1;
+let lastFrame = 0;
 
 const cut = meter.querySelector<HTMLElement>(".cut")!;
 const trail = trails.find((t) => t.surface === bar.dataset.surface) ?? trails[0];
@@ -90,7 +91,22 @@ if (trail.water) {
 }
 
 // The trail is a position indicator only. Scrolling the document is always native.
-function drawProgress(fraction: number) {
+function drawProgress(target: number, now: number) {
+  const label = Math.floor(target * 100) + "%";
+  if (percent.textContent !== label) percent.textContent = label;
+  const name = `Contents, ${label} read`;
+  if (trigger.getAttribute("aria-label") !== name) trigger.setAttribute("aria-label", name);
+
+  // Ease only the miniature trail. Keep the text, chapter and scroll position
+  // exact, and land immediately on a restored page or a distant anchor.
+  let fraction = target;
+  const delta = target - previousFraction;
+  if (compact && !reduced.matches && Math.abs(delta) < 0.2 && Math.abs(delta) > 0.0005) {
+    const elapsed = Math.min(32, now - lastFrame);
+    fraction = target - delta * Math.exp(-elapsed / 46);
+    queue();
+  }
+  lastFrame = now;
   if (fraction === previousFraction) return;
   previousFraction = fraction;
   const { w, ground } = trail;
@@ -113,13 +129,9 @@ function drawProgress(fraction: number) {
   torso.setAttribute("transform", `rotate(${step * 2 - tilt} 59 71)`);
   const progress = fraction === 0 || fraction === 1 ? fraction : x / w;
   track.style.clipPath = `inset(0 ${(1 - progress) * 100}% 0 0)`;
-  const label = Math.floor(fraction * 100) + "%";
-  if (percent.textContent !== label) percent.textContent = label;
-  const name = `Contents, ${label} read`;
-  if (trigger.getAttribute("aria-label") !== name) trigger.setAttribute("aria-label", name);
 }
 
-function refresh() {
+function refresh(now: number) {
   request = 0;
   // Measure document offsets after reflow, never for every heading on every scroll.
   const position = scrollY;
@@ -152,7 +164,7 @@ function refresh() {
     // Let the browser lay out the newly expanded row before reading the pane.
     if (!compact) requestAnimationFrame(revealCurrent);
   }
-  drawProgress(done ? 1 : Math.max(0, position / Math.max(1, distance)));
+  drawProgress(done ? 1 : Math.max(0, position / Math.max(1, distance)), now);
 }
 
 function queue() {

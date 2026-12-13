@@ -51,7 +51,11 @@ function exposePaper(plate, photo, [x, y, w, h]) {
 }
 function* inkRows(frame, cfg, dark, dpr) {
   const { pic: photo, sx, sy, sw, sh, W, H } = frame;
-  const region = [sx, sy, sw, sh];
+  // Keep the full-resolution silhouette and ink grid. Only the colour wash
+  // comes from the smaller album image, whose aspect ratio can round slightly.
+  const scaleX = photo.width / frame.matte.width;
+  const scaleY = photo.height / frame.matte.height;
+  const region = [sx * scaleX, sy * scaleY, sw * scaleX, sh * scaleY];
   const factor = Math.min(
     2.5,
     3640 / W,
@@ -88,7 +92,7 @@ function* inkRows(frame, cfg, dark, dpr) {
   if (frame.matte?.width) {
     soft.clearRect(0, 0, w, h);
     soft.imageSmoothingQuality = "high";
-    exposePaper(soft, frame.matte, region);
+    exposePaper(soft, frame.matte, [sx, sy, sw, sh]);
     selection = soft.getImageData(0, 0, w, h).data;
     yield;
   }

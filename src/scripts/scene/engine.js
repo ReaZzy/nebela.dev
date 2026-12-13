@@ -125,6 +125,7 @@ function groundAt(x) {
 }
 let handoff = null;
 let weatherStart;
+let weatherFrame = -1;
 function animatePlace() {
   if (handoff) {
     // The outgoing air is a still. Fade that one layer without resampling
@@ -134,7 +135,13 @@ function animatePlace() {
   }
   weatherStart ??= isPaused ? time - 0.38 : time;
   if (map.air.hidden) map.air.hidden = false;
-  map.paint("air", time, isPaused ? 1 : phase(time - weatherStart, 0, 0.38), isPaused);
+  // Only the slow, full-canvas weather settles to 30 Hz. Keep the fade,
+  // actor and scene transitions at display speed, and always honor Pause.
+  const alpha = isPaused ? 1 : phase(time - weatherStart, 0, 0.38);
+  const frame = Math.floor((time - weatherStart) * 30);
+  if (!isPaused && alpha === 1 && frame === weatherFrame) return;
+  weatherFrame = alpha === 1 ? frame : -1;
+  map.paint("air", time, alpha, isPaused);
 }
 function previousRidge() {
   if (!map || !motionOK() || !pathHeights) return null;
@@ -1121,6 +1128,7 @@ async function prepareScene({
     finishRidge();
     map?.dispose?.();
     weatherStart = undefined;
+    weatherFrame = -1;
     pick = index;
     onCross = callback;
     W = width;

@@ -32,7 +32,8 @@ export function* develop(input) {
   const animate = weather(frame, cfg.id, air, fxHeight - H, dark, highlights);
   const chimney = input.chimney ? cloudStamp(15, 0xacc4b9) : null;
   if (!opening && typeof document === "undefined") animate(input.time, 1);
-  const size = { width: input.pic.width, height: input.pic.height };
+  const { width, height } = input.matte ?? input.pic;
+  const size = { width, height };
   if (input.cacheKey) {
     // The paint pass already produced these pixels. Reuse them directly,
     // keeping only copies of the paths that transfer to the actor.

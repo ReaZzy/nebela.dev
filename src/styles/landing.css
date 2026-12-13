@@ -1,3 +1,28 @@
+/* Keep the sky at the browser edges without trapping tall pages or zoomed text. */
+:root:has(> :is(.cover, .archive)) {
+  overscroll-behavior-y: none;
+  background-color: var(--sky-edge, var(--paper));
+}
+.cover,
+.archive {
+  min-height: 100dvh;
+}
+@media screen and (pointer: coarse) {
+  /* Continue the scene under translucent browser controls without adding
+     scrollable space or changing the canvas crop when the bars move. */
+  :root:has(> :is(.cover, .archive))::before {
+    content: "";
+    position: fixed;
+    inset: -8rem 0;
+    pointer-events: none;
+    z-index: -1;
+    background: linear-gradient(
+      var(--sky-edge, var(--paper)) 50%,
+      var(--land-edge, var(--horizon)) calc(100% - 8rem),
+      var(--sky-edge, var(--paper))
+    );
+  }
+}
 .cover,
 .archive,
 .lost,
@@ -264,6 +289,7 @@
 @media (max-width: 48rem) {
   .cover .field {
     display: block;
+    margin-bottom: clamp(120px, 22svh, 285px);
   }
   .cover main {
     display: block;
@@ -372,6 +398,15 @@
   }
   .place a {
     font-size: 1rem;
+  }
+}
+
+@media (max-width: 48rem) and (max-height: 40rem) {
+  .archive main {
+    padding-top: 1.5rem;
+  }
+  .archive .posts {
+    margin-top: 1.5rem;
   }
 }
 

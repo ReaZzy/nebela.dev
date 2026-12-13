@@ -364,6 +364,7 @@ for (const engine of [chromium, webkit]) {
         })),
         { sameNode: true, art: "saxer", character: "code" }
       );
+      assert.equal(await page.locator("html").getAttribute("data-scene"), "saxer");
 
       await page.click(".mast a.brand");
       await page.waitForURL(host + "/");
@@ -518,7 +519,7 @@ for (const engine of [chromium, webkit]) {
       // The persisted layers can replay the full opening while both
       // originals are still in flight, even when the network is stalled.
       const gate = Promise.withResolvers();
-      await page.route(/\/(photos|scenes)\/cottage\.(jpg|png)$/, async (route) => {
+      await page.route(/\/(photos|scenes)\/cottage(-small\.webp|\.png)$/, async (route) => {
         await gate.promise;
         await route.fallback();
       });
@@ -970,7 +971,8 @@ for (const engine of [chromium, webkit]) {
         const requests = [];
         page.on("request", (request) => {
           const path = new URL(request.url()).pathname;
-          if (/^\/(photos\/[^/]+\.jpg|scenes\/[^/]+\.png)$/.test(path)) requests.push(path);
+          if (/^\/(photos\/[^/]+(?:\.jpg|-small\.webp)|scenes\/[^/]+\.png)$/.test(path))
+            requests.push(path);
         });
         await page.goto(host + "/?scene=glacier");
         await page.locator(".land[data-ready]:not([data-boot])").waitFor();
@@ -991,7 +993,10 @@ for (const engine of [chromium, webkit]) {
         await page.locator(".tone").click();
         await page.locator('html[data-theme="dark"]:not([data-switching])').waitFor();
         assert.deepEqual(await page.evaluate(() => window.paletteGaps), []);
-        assert.deepEqual([...requests].sort(), ["/photos/glacier.jpg", "/scenes/glacier.png"]);
+        assert.deepEqual([...requests].sort(), [
+          "/photos/glacier-small.webp",
+          "/scenes/glacier.png",
+        ]);
         assert.equal(await page.locator(".land").getAttribute("data-art"), "glacier");
         const glacier = await page.locator(".print canvas").elementHandle();
         const turn = async (id) => {
@@ -1006,8 +1011,8 @@ for (const engine of [chromium, webkit]) {
         );
         assert.equal(new Set(requests).size, requests.length);
         assert.deepEqual([...requests].sort(), [
-          "/photos/glacier.jpg",
-          "/photos/water.jpg",
+          "/photos/glacier-small.webp",
+          "/photos/water-small.webp",
           "/scenes/glacier.png",
           "/scenes/water.png",
         ]);
@@ -1018,7 +1023,7 @@ for (const engine of [chromium, webkit]) {
     await suite.test("An immediate selection survives a theme switch and slow photo", async (t) => {
       const page = await visit(browser, t, { width: 1088 });
       const photo = Promise.withResolvers();
-      await page.route("**/photos/water.jpg", async (route) => {
+      await page.route("**/photos/water-small.webp", async (route) => {
         await photo.promise;
         await route.fallback();
       });
@@ -1092,6 +1097,93 @@ for (const engine of [chromium, webkit]) {
       await page.locator(".motion").click();
       assert.equal(await page.locator(".land").getAttribute("data-paused"), "true");
       assert.equal(await page.locator(".land[data-fallback]").count(), 0);
+    });
+
+    await suite.test("The cover fits the phone and still scrolls with enlarged text", async (t) => {
+      const page = await visit(browser, t, { width: 430 });
+      await page.setViewportSize({ width: 430, height: 739 });
+      await page.goto(host + "/?scene=water");
+      await page.locator(".land[data-ready]").waitFor();
+      await settleType(page);
+      assert.deepEqual(
+        await page.evaluate(() => {
+          const html = document.documentElement;
+          scrollTo(0, 100);
+          return [
+            scrollY,
+            html.scrollHeight - innerHeight,
+            getComputedStyle(html).overscrollBehaviorY,
+          ];
+        }),
+        [0, 0, "none"]
+      );
+      await page.addStyleTag({ content: "html { font-size: 200% }" });
+      await settleType(page);
+      assert.ok(
+        await page.evaluate(() => {
+          scrollTo(0, document.body.scrollHeight);
+          return (
+            scrollY > 0 &&
+            document.querySelector(".place").getBoundingClientRect().bottom <= innerHeight
+          );
+        })
+      );
+    });
+
+    await suite.test("Writing uses a full sky and only the circular theme reveal", async (t) => {
+      const page = await visit(browser, t, { width: 393, reducedMotion: "no-preference" });
+      await page.setViewportSize({ width: 393, height: 695 });
+      await page.goto(host + "/blog/");
+      await page.locator(".land[data-ready]:not([data-boot])").waitFor();
+      const geometry = () =>
+        page.evaluate(() =>
+          [".mast", ".posts", ".land", ".plate"].map((selector) => {
+            const { top, bottom } = document.querySelector(selector).getBoundingClientRect();
+            return [top, bottom];
+          })
+        );
+      const before = await geometry();
+      assert.deepEqual(before[2], [0, 695]);
+      await page.evaluate(() => {
+        const start = document.startViewTransition.bind(document);
+        document.startViewTransition = (callback) => {
+          const transition = start(callback);
+          transition.ready.then(() => {
+            document.documentElement.dataset.reveal = getComputedStyle(
+              document.documentElement,
+              "::view-transition-new(root)"
+            ).animationName;
+          });
+          return transition;
+        };
+      });
+      await page.click(".tone");
+      await page.locator('html[data-theme="light"]:not([data-switching])').waitFor();
+      assert.equal(await page.locator("html").getAttribute("data-reveal"), "reveal-paper");
+      assert.deepEqual(await geometry(), before);
+    });
+
+    await suite.test("The phone trail eases toward the current reading percentage", async (t) => {
+      const page = await visit(browser, t, { width: 390, reducedMotion: "no-preference" });
+      await page.goto(host + post);
+      await settleType(page);
+      const result = await page.evaluate(async () => {
+        const figure = document.querySelector(".meter .figure");
+        const percent = document.querySelector(".meter .percent");
+        const start = figure.style.transform;
+        scrollTo(0, (document.documentElement.scrollHeight - innerHeight) * 0.125);
+        const positions = new Set();
+        const end = performance.now() + 500;
+        do {
+          // Sample successive frames of the same scroll gesture.
+          // oxlint-disable-next-line no-await-in-loop
+          await new Promise(requestAnimationFrame);
+          if (percent.textContent === "12%") positions.add(figure.style.transform);
+        } while (performance.now() < end);
+        return [positions.size, positions.has(start), percent.textContent];
+      });
+      assert.ok(result[0] > 1);
+      assert.deepEqual(result.slice(1), [false, "12%"]);
     });
 
     await suite.test("The reader carries the selected waterline", async (t) => {

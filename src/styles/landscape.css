@@ -157,8 +157,18 @@
 }
 /* Reserve the expanded view before either the preview or the live scene
    paints. Keep enough foreground for the seated and walking poses. */
-.archive .land {
-  height: min(88vw, 52svh);
+.archive {
+  --clearance: min(88vw, 52svh);
+  padding-bottom: var(--clearance);
+}
+@media (max-width: 48rem) {
+  .archive {
+    /* Reserve the seated pose, then let the sky use the remaining height. */
+    --clearance: min(88vw, max(13.5rem, 35svh));
+  }
+}
+.archive .land:not([data-ready]) .plate {
+  height: var(--clearance);
 }
 /* Let the landscape fill the space below the bio. Only the character's
    clearance contributes to page height on a short desktop. */
@@ -258,7 +268,7 @@
 }
 /* Let the sky and high peaks extend behind the page without exposing
    moving artwork outside its edges. */
-:is(.cover, .profile) .land {
+:is(.cover, .archive, .profile) .land {
   position: absolute;
   inset: 0;
   height: 100%;
@@ -271,7 +281,7 @@
     height: min(101.86vw, 30rem);
   }
 }
-:not(.cover, .profile) > .land[data-ready] {
+:not(.cover, .archive, .profile) > .land[data-ready] {
   /* Keep high peaks visible above the plate. A previous frame can be
      wider than the viewport while a resize is being developed. */
   overflow: clip visible;

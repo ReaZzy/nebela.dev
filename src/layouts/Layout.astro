@@ -28,6 +28,12 @@ const landscape = ["cover", "archive", "profile", "lost"].includes(page);
 const swatches = Object.fromEntries(
   Object.entries(skyPalette).map(([id, { green, key }]) => [id, [green, key]])
 );
+const edges = Object.entries(skyPalette)
+  .map(
+    ([id, { paper, graphite }]) =>
+      `[data-scene="${id}"]{--sky-edge:light-dark(#${paper[0]},#${graphite[0]});--land-edge:light-dark(#${paper[2]},#${graphite[2]})}`
+  )
+  .join("");
 const error = page === "lost";
 const morphable = page === "cover" || page === "archive" || page === "profile";
 const path = error ? "" : Astro.url.pathname.replace(/\/?$/, "/");
@@ -41,6 +47,8 @@ const preview = image || `/og/${path.slice(1, -1) || "home"}.png`;
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <link rel="preload" href="/fonts/text.js" as="script" />
+    {page !== "reader" && <link rel="preload" href="/fonts/pixel.js" as="script" />}
     <!-- Opt in before external stylesheets load so the browser can start the page transition. -->
     <style is:inline>
       html[data-theme="dark"] {
@@ -57,6 +65,7 @@ const preview = image || `/og/${path.slice(1, -1) || "home"}.png`;
         }
       }
     </style>
+    {landscape && <style is:inline set:html={edges} />}
     <script is:inline>
       // Match the saved theme before first paint, even if the storage API is blocked.
       (() => {
@@ -101,7 +110,7 @@ const preview = image || `/og/${path.slice(1, -1) || "home"}.png`;
           // Reuse these exact requests. Some engines download a fetch
           // preload a second time when the module requests the same URL.
           const pair = Promise.all([
-            fetch("/photos/" + id + ".jpg", { priority: "high" }),
+            fetch("/photos/" + id + "-small.webp", { priority: "high" }),
             fetch("/scenes/" + id + ".png", { priority: "high" }),
           ]);
           window.landscapeRequest = { id, pair };
@@ -109,7 +118,6 @@ const preview = image || `/og/${path.slice(1, -1) || "home"}.png`;
         }
       }
     </script>}
-    {page !== "reader" && <link rel="preload" href="/fonts/pixel.js" as="script" />}
     <script is:inline src="/fonts/text.js"></script>
     {page !== "reader" && <script is:inline src="/fonts/pixel.js"></script>}
     {morphable && <ClientRouter fallback="swap" />}

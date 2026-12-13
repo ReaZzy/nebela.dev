@@ -32,7 +32,8 @@ function project(pic, W, { H, x: x0, span, bottom }) {
 
 function composition({ cfg, pic, matte, W, altitude, crop, field }) {
   const { H, available } = crop;
-  const frame = project(pic, W, crop);
+  // The native mask defines the surveyed coordinate system, including on cached runs.
+  const frame = project(matte ?? pic, W, crop);
   const { toY, fromX, left, right } = frame;
   const ice = cfg.id === "glacier";
   // A continuous bank of mist follows the relief and dissolves towards

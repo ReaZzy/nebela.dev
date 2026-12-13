@@ -13,6 +13,8 @@ Astro generates the cover, Writing, individual posts, photo series, About and CV
 
 ## Image builds
 
+The landscape samples colour from the gallery’s 912px WebP previews. Preserve the full crop when replacing them. The original PNG masks define the projection, walking paths and water boundaries. After the opening fade, weather redraws at most 30 times per animation second while the actor follows the display refresh rate.
+
 The photo index uses responsive WebP covers. Album images and downloads keep their original URLs. Astro’s experimental incremental builds reuse generated covers and social cards when the build cache is available. The keys include hashes of files read outside Astro’s module graph. Include any new inputs in those hashes. HTML, articles and feeds regenerate on every build.
 
 Headings use native balanced wrapping and body copy uses `text-wrap: pretty`. Keep text and links in normal HTML so they reflow on resize and in print.
@@ -30,6 +32,10 @@ Use Node.js 24.15 or newer and Bun. TypeScript is pinned to 6.0.3 because Astro�
 | `bun run pdf`          | Rebuild and refresh the printable editions                                                         |
 
 The browser tests use locally installed Playwright browsers and intercept all page requests. Install any missing browsers with `bunx playwright-core install chromium webkit`. The PDF export uses Chromium and also accepts `CHROME_PATH`.
+
+## Deploying to Cloudflare
+
+From an up-to-date checkout of `main`, run `bun install --frozen-lockfile` and then `bun wrangler deploy`. Wrangler runs the Astro build before uploading `dist/`, so a previous build cannot be published by mistake. Use `bun wrangler deploy --dry-run` to check the build without publishing.
 
 ## Publishing a post
 

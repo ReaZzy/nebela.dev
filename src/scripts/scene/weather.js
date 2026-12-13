@@ -114,16 +114,14 @@ function surfaceLight({ x, y, dx, dy, night, map, bg, highlights }, mode) {
   // The positions, brightness and wave phases belong to the still image.
   // Cache only those marks, never the full decoded photograph or its mask.
   function sample() {
-    const sx = map.pic.width / (2000 * dx),
-      sy = map.pic.height / (1333 * dy);
-    const source = [(x0 - x(0)) * sx, (y0 - y(0)) * sy, width * sx, height * sy];
-    let surface;
-    if (map.matte?.width) {
-      g.drawImage(map.matte, ...source, 0, 0, w, h);
-      surface = g.getImageData(0, 0, w, h).data;
+    function sampleLayer(image) {
+      const sx = image.width / (2000 * dx);
+      const sy = image.height / (1333 * dy);
+      g.drawImage(image, (x0 - x(0)) * sx, (y0 - y(0)) * sy, width * sx, height * sy, 0, 0, w, h);
+      return g.getImageData(0, 0, w, h).data;
     }
-    g.drawImage(map.pic, ...source, 0, 0, w, h);
-    const photo = g.getImageData(0, 0, w, h).data;
+    const surface = map.matte?.width && sampleLayer(map.matte);
+    const photo = sampleLayer(map.pic);
     const taps = new Float32Array(w * h * 5);
     let count = 0;
     const column = Float32Array.from({ length: w }, (_, i) =>

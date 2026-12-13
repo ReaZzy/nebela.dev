@@ -111,11 +111,11 @@
     mix-blend-mode: normal;
     animation: arrive 195ms cubic-bezier(0.2, 0.8, 0.25, 1) both;
   }
-  :root:has(.photos)::view-transition-new(root) {
+  :root:not([data-switching]):has(.photos)::view-transition-new(root) {
     animation-duration: 120ms;
   }
   /* Move the new print and its character together beneath the stationary mast. */
-  :root:has(body:is(.archive, .profile))::view-transition-new(root) {
+  :root:not([data-switching]):has(body:is(.archive, .profile))::view-transition-new(root) {
     animation:
       arrive 195ms ease-out both,
       expand-scene 330ms var(--settle) both;

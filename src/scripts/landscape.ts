@@ -98,7 +98,7 @@ async function load(id: string) {
   delete window.landscapeRequest;
   const [photo, mask] = await (request?.id === id
     ? request.pair
-    : Promise.all([fetch("/photos/" + id + ".jpg"), fetch("/scenes/" + id + ".png")]));
+    : Promise.all([fetch("/photos/" + id + "-small.webp"), fetch("/scenes/" + id + ".png")]));
   if (!photo.ok || !mask.ok) throw new Error("Missing photograph or mask for " + id);
   return Promise.all([photo.blob(), mask.blob()]);
 }
@@ -295,7 +295,11 @@ function bindPageControls(fromNavigation = false) {
     ? sceneFor(location, history.state?.scene)
     : (document.documentElement.dataset.scene as Scene) || places[0].id;
   if (rail) initCover(rail, initial, setScene, turning, signal, fromNavigation);
-  else setScene(initial, fromNavigation);
+  else {
+    // The router replaces the root attributes while the landscape persists.
+    document.documentElement.dataset.scene = initial;
+    setScene(initial, fromNavigation);
+  }
 }
 actor.addEventListener("click", nextCharacter);
 actor.addEventListener("keydown", (event) => {

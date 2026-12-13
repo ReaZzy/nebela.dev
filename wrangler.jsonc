@@ -1,6 +1,9 @@
 {
   "name": "nebela-dev",
   "compatibility_date": "2026-01-04",
+  "build": {
+    "command": "bun run build",
+  },
   "assets": {
     "not_found_handling": "404-page",
     "directory": "./dist",
