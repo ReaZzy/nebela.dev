@@ -1,3 +1,4 @@
+import { keepPunctuation } from "./edition/punctuation.mjs";
 import { emit, markup, client, css } from "./edition/view.mjs";
 import { places } from "./places.mjs";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -133,7 +134,7 @@ function asset(file) {
   if (!type || file.includes("..")) throw new Error("Unknown asset " + file);
   return "data:" + type + ";base64," + readFileSync(join(here, file)).toString("base64");
 }
-const document = read("index.template.html")
+const document = keepPunctuation(read("index.template.html"))
   .replace(/\{\{(\w+)\}\}/g, (_, name) => {
     if (!Object.hasOwn(parts, name)) throw new Error(name);
     return parts[name];

@@ -1,3 +1,4 @@
+import { keepPunctuation } from "./punctuation.mjs";
 import { readFileSync as file } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { join, dirname } from "node:path";
@@ -126,7 +127,7 @@ export function chart(print = false) {
 }
 export function body(format = "html") {
   const content = format !== "rss" ? withFootnotes(raw, format === "epub") : raw;
-  return content
+  return (format === "html" ? keepPunctuation(content) : content)
     .replace(/@@(pipeline|testing)@@/g, (_, id) => {
       if (format === "epub") return id + ".png";
       if (format === "rss") return pictures.find((p) => p.name === id).src;

@@ -79,3 +79,13 @@ test("The essay omits back links and keeps Copy Markdown last", () => {
     assert.match(actions, /PDF<\/a>\s*<button[^>]*>Copy Markdown<\/button>/);
   }
 });
+
+test("Prose keeps punctuation attached without changing control names or code", () => {
+  const page = readOutput("index.html");
+  assert.ok(page.includes('<span class="keep-punctuation"><button data-actor="run">run marathons</button>,</span>'));
+  assert.ok(page.includes('<span class="keep-punctuation">Co-leading</span>'));
+  for (const html of [page, article, single]) {
+    assert.ok(html.includes("scared me\u00a0—"));
+    assert.doesNotMatch(html, /<code\b[^>]*>[^<]*<span class="keep-punctuation">/);
+  }
+});

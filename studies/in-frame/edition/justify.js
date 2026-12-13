@@ -71,6 +71,8 @@ export function typeset(prose) {
       )
         return;
       const layout = lines.map((line) => ({ ...line, text: getLineText(prepared, line) }));
+      // Reject a generated break before closing punctuation or a separator.
+      if (layout.some(({ text }) => /^[.,!?;:…—–·&/\p{Pe}\p{Pf}]/u.test(text))) return;
       // Leave unusual whitespace and generated breaks to the browser.
       if (
         layout.map((l) => l.text + (!l.isLast && l.endOffset == null ? " " : "")).join("") === text

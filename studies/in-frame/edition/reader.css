@@ -675,3 +675,7 @@
     break-after: avoid;
   }
 }
+
+.keep-punctuation {
+  white-space: nowrap;
+}
