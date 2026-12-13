@@ -53,51 +53,50 @@ for (const engine of [chromium, webkit]) {
     const browser = await engine.launch();
     suite.after(() => browser.close());
 
-    await suite.test("Typesetting preserves Find, selection, links and print reflow", async (t) => {
-      const page = await visit(browser, t);
-      await page.goto(host + post);
-      await settleType(page);
-      const original = readFileSync(resolve(root, "." + post, "index.html"), "utf8");
-      const text = await page.evaluate((html) => {
-        const source = new DOMParser().parseFromString(html, "text/html");
-        const prose = document.querySelector(".prose");
-        if (prose.textContent !== source.querySelector(".prose").textContent) return;
-        const p = prose.querySelector('p[data-typeset="lines"]');
-        const line = p.querySelector(".type-line");
-        const phrase = [
-          ...line.textContent.split(" ").slice(-2),
-          ...line.nextElementSibling.textContent.split(" ").slice(0, 2),
-        ].join(" ");
-        const selection = getSelection();
-        if (!window.find(phrase)) return;
-        selection.removeAllRanges();
-        const range = new Range();
-        range.selectNodeContents(p);
-        selection.addRange(range);
-        return p.textContent;
-      }, original);
-      assert.ok(text, "The original words must remain searchable across a line break");
-      await page.setViewportSize({ width: 440, height: 844 });
-      await settleType(page);
-      assert.equal(await page.evaluate(() => getSelection().toString()), text);
-      await page.evaluate(() => getSelection().removeAllRanges());
-      await page.locator("#ref-1").focus();
-      await page.setViewportSize({ width: 375, height: 844 });
-      await settleType(page);
-      assert.equal(await page.locator("#ref-1:focus").getAttribute("href"), "#note-1");
-      assert.equal(await page.locator("#ref-1").count(), 1);
-      await page.emulateMedia({ media: "print" });
-      await settleType(page);
-      assert.ok(
-        await page
-          .locator(".prose .type-line")
-          .first()
-          .evaluate((el) => {
-            const style = getComputedStyle(el);
-            return style.display === "inline" && style.whiteSpace !== "nowrap";
-          })
-      );
-    });
+    await suite.test(
+      "Native wrapping preserves Find, selection, links and print reflow",
+      async (t) => {
+        const page = await visit(browser, t);
+        await page.goto(host + post);
+        await settleType(page);
+        const original = readFileSync(resolve(root, "." + post, "index.html"), "utf8");
+        const text = await page.evaluate((html) => {
+          const source = new DOMParser().parseFromString(html, "text/html");
+          const prose = document.querySelector(".prose");
+          if (prose.textContent !== source.querySelector(".prose").textContent) return;
+          const p = prose.querySelector("p");
+          if (p.children.length || p.clientHeight <= parseFloat(getComputedStyle(p).lineHeight))
+            return;
+          const phrase = p.textContent;
+          const selection = getSelection();
+          if (!window.find(phrase)) return;
+          selection.removeAllRanges();
+          const range = new Range();
+          range.selectNodeContents(p);
+          selection.addRange(range);
+          return p.textContent;
+        }, original);
+        assert.ok(text, "The original words must remain searchable across a line break");
+        await page.setViewportSize({ width: 440, height: 844 });
+        await settleType(page);
+        assert.equal(await page.evaluate(() => getSelection().toString()), text);
+        await page.evaluate(() => getSelection().removeAllRanges());
+        await page.locator("#ref-1").focus();
+        await page.setViewportSize({ width: 375, height: 844 });
+        await settleType(page);
+        assert.equal(await page.locator("#ref-1:focus").getAttribute("href"), "#note-1");
+        assert.equal(await page.locator("#ref-1").count(), 1);
+        await page.emulateMedia({ media: "print" });
+        await settleType(page);
+        assert.ok(
+          await page
+            .locator(".prose p")
+            .evaluateAll((paragraphs) =>
+              paragraphs.every((p) => p.scrollWidth <= p.clientWidth + 1)
+            )
+        );
+      }
+    );
 
     await suite.test("Shared typography adapts to narrow screens and enlarged text", async (t) => {
       const page = await visit(browser, t);
@@ -106,9 +105,17 @@ for (const engine of [chromium, webkit]) {
         await page.goto(host + path);
         await settleType(page);
         if (selector) {
-          const lines = page.locator(selector + " > .type-line");
-          assert.ok((await lines.count()) >= 2, path);
-          assert.match((await lines.last().textContent()).trim(), /\S\s+\S/u, path);
+          assert.ok(
+            await page
+              .locator(selector)
+              .first()
+              .evaluate(
+                (el) =>
+                  getComputedStyle(el).whiteSpace !== "nowrap" &&
+                  el.scrollWidth <= el.clientWidth + 1
+              ),
+            path
+          );
         }
         await page.addStyleTag({ content: "html { font-size: 200% }" });
         await page.setViewportSize({ width: 320, height: 740 });
@@ -613,6 +620,13 @@ for (const engine of [chromium, webkit]) {
         const first = page.locator('.fold[aria-controls="sub-being-a-sdet"]');
         const second = page.locator('.fold[aria-controls="sub-coming-back"]');
         await checkSection("reduce-friction");
+        assert.equal(
+          await page
+            .locator('.outline a[aria-current][href="#reduce-friction"]')
+            .first()
+            .evaluate((el) => getComputedStyle(el).textDecorationLine),
+          "none"
+        );
         assert.equal(await first.getAttribute("aria-expanded"), "true");
         await checkSection("coming-back");
         assert.equal(await first.getAttribute("aria-expanded"), "false");

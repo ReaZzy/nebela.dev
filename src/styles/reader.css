@@ -262,21 +262,31 @@
   color: var(--ink);
   margin-bottom: 0.5em;
 }
+.prose .footnotes ol {
+  padding-left: 1.08em;
+}
 .prose .footnotes li {
   margin: 0;
 }
 .prose [role="doc-backlink"] {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  vertical-align: middle;
-  min-width: 44px;
-  min-height: 44px;
-  /* Keep the tap target without adding a full button's height to the line. */
-  margin-block: -0.6rem;
+  position: relative;
+  display: inline-block;
+  vertical-align: -0.15em;
+  margin-inline: 0.3em 0.75em;
 }
 .prose [role="doc-backlink"] svg {
-  width: 20px;
+  display: block;
+  width: 1em;
+  height: 1em;
+}
+/* Centre the touch target on the glyph without changing the text baseline. */
+.prose [role="doc-backlink"]::after {
+  content: "";
+  position: absolute;
+  inset: 50% auto auto 50%;
+  translate: -50% -50%;
+  width: 44px;
+  height: 44px;
 }
 .prose :where(.footnotes li, sup a):target {
   background: var(--tint);
@@ -351,14 +361,11 @@
   align-items: center;
   text-decoration: none;
 }
-.outline a[aria-current] {
-  color: var(--fir);
-  text-decoration: underline;
-  text-decoration-thickness: 1.5px;
-  text-underline-offset: 0.23em;
-}
+.outline a[aria-current],
 .outline a:hover {
   color: var(--fir);
+}
+.outline a:not([aria-current]):hover {
   text-decoration: underline;
 }
 .outline a:focus-visible,

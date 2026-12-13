@@ -125,26 +125,6 @@ button {
 .keep {
   white-space: nowrap;
 }
-/* Inline text remains searchable across line boundaries. Screen measurements
-   are discarded for print and while a selection defers a resize. */
-@media screen {
-  :where(main p, main li, main h1, .album strong, .series-grid strong) {
-    font-variant-ligatures: none;
-  }
-  /* The solver has chosen the breaks. Don't ask the browser to optimize the
-     same paragraph again while it contains unbreakable line fragments. */
-  main [data-typeset="lines"] {
-    text-wrap: wrap;
-  }
-  [data-typeset="lines"] > .type-line {
-    word-spacing: var(--space, inherit);
-    letter-spacing: var(--tracking, inherit);
-    text-wrap: nowrap;
-  }
-  [data-typeset="balance"] {
-    text-wrap: balance;
-  }
-}
 :where(ul, ol) {
   padding-left: 1.15em;
 }

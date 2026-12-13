@@ -247,7 +247,7 @@
   }
 }
 :not(.cover) > .land[data-ready] {
-  overflow: visible;
+  overflow: clip visible;
   clip-path: inset(calc(100% - var(--altitude)) 0 0);
 }
 
