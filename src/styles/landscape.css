@@ -5,11 +5,11 @@
   overflow: clip;
   width: 100%;
   height: min(30vw, 55svh);
-  --art: var(--wide);
+  --art: url("/scenes/cottage-wide.webp");
   --fade: 25%;
 }
 [data-theme="dark"] .land {
-  --art: var(--night);
+  --art: url("/scenes/cottage-wide-dark.webp");
 }
 .plate,
 .plate .print {
@@ -28,6 +28,7 @@
   left: 10.8%;
   top: 60.5%;
   translate: -50% -88.8%;
+  max-width: 156px;
   filter: drop-shadow(0 1px 1.6px var(--paper));
 }
 .actor:disabled {
@@ -70,11 +71,6 @@
   pointer-events: none;
   position: absolute;
 }
-.smoke i {
-  position: absolute;
-  font: 500 clamp(8px, 0.77vw, 12px)/1 var(--mono);
-  color: var(--fir);
-}
 .motion {
   position: absolute;
   bottom: max(4px, env(safe-area-inset-bottom));
@@ -111,10 +107,10 @@
     height: min(82vw, 25rem);
     --start: 20%;
     --fade: 55%;
-    --art: var(--phone);
+    --art: url("/scenes/cottage-phone.webp");
   }
   [data-theme="dark"] .land {
-    --art: var(--dim-phone);
+    --art: url("/scenes/cottage-phone-dark.webp");
   }
   .plate {
     top: auto;
@@ -133,11 +129,11 @@
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) .land {
-    --art: var(--night);
+    --art: url("/scenes/cottage-wide-dark.webp");
   }
   @media (max-width: 48rem) {
     :root:not([data-theme]) .land {
-      --art: var(--dim-phone);
+      --art: url("/scenes/cottage-phone-dark.webp");
     }
   }
 }
@@ -145,22 +141,6 @@
   .land {
     display: none !important;
   }
-}
-.smoke i::before {
-  content: attr(data-glyph);
-}
-.swimming .pose {
-  clip-path: inset(0 0 52% 0);
-}
-.swimming .wake {
-  display: block;
-  position: absolute;
-  top: 47%;
-  width: 82%;
-  left: 9%;
-  height: 4%;
-  border-block: 1.5px solid var(--ink);
-  border-radius: 50%;
 }
 .profile .actor {
   width: 10.8%;
@@ -174,164 +154,58 @@
   }
 }
 
-.ridge {
+.land .costume,
+.land .former {
+  display: block;
+  transform-origin: 50% 88%;
+}
+.land .former {
   position: absolute;
   inset: 0;
+  pointer-events: none;
+}
+.land[data-ready] .figure {
+  display: block;
+}
+.land[data-ready] .actor {
+  left: 0;
+  top: 0;
+  translate: none;
+}
+.land[data-ready] .plate {
+  top: auto;
+}
+.land[data-ready] .print {
+  background: none;
+  mask-image: none;
+}
+.land canvas,
+.land .sky {
+  position: absolute;
+  bottom: 0;
+  left: 0;
   width: 100%;
   height: 100%;
   pointer-events: none;
-  fill: none;
-  stroke: var(--fir);
-  stroke-width: 1.35;
-  stroke-dasharray: 1;
-  opacity: 0;
 }
-.weather,
-.weather::after {
-  position: absolute;
-  pointer-events: none;
-  border-radius: 50%;
+.land .sky {
+  mask-image: linear-gradient(transparent, black 55%);
 }
-.weather {
-  display: none;
+.land .smoke {
+  width: 150px;
+  height: 105px;
+  transform-origin: 102px 101px;
+  transform: scale(0.85);
 }
-[data-art="steam"] .weather {
-  display: block;
-  left: 16%;
-  bottom: 13%;
-  width: 24%;
-  height: 62%;
-  background: radial-gradient(closest-side, #fff9e579, transparent);
-  animation: plume 5.2s ease-out infinite;
+.land[data-boot] .print,
+.land[data-boot] .smoke {
+  visibility: hidden;
 }
-[data-art="steam"] .weather::after {
-  content: "";
-  inset: 0 -67% 0 70%;
-  background: inherit;
-  animation: plume 4s -2s ease-out infinite;
-}
-:is([data-art="water"], [data-art="cliff"]) .weather {
-  display: block;
-  left: 5%;
-  bottom: 2%;
-  width: 47%;
-  height: 45%;
-  background:
-    radial-gradient(ellipse 6% 1% at 27% 44%, #fff, transparent),
-    radial-gradient(ellipse 4% 1.5% at 43% 49%, #fff, transparent),
-    radial-gradient(ellipse 8% 1.2% at 54% 37%, #fff, transparent),
-    radial-gradient(ellipse 5% 1% at 66% 64%, #fff, transparent);
-  mask-image: radial-gradient(closest-side, black, transparent);
-  animation: swell 5s ease-in-out infinite alternate;
-}
-[data-art="evening"] .weather,
-[data-art="sunlight"] .weather,
-[data-art="glacier"] .weather,
-[data-art="saxer"] .weather {
-  display: block;
-  right: 6%;
-  bottom: 8%;
-  width: 63%;
-  height: 86%;
-  background: radial-gradient(closest-side, #ffba634a, transparent);
-  animation: daylight 8s ease-in-out infinite alternate;
-}
-[data-art="sunlight"] .weather {
-  right: -9%;
-}
-:is([data-art="glacier"], [data-art="saxer"]) .weather {
-  background: radial-gradient(closest-side, #d4efff47, transparent);
-  right: 27%;
-  bottom: 14%;
-}
-[data-art="glacier"] .weather {
-  animation-duration: 11s;
-  right: 4%;
-}
-
-.swimming .wake {
-  animation: ripple 1.65s ease-out infinite;
-}
-.actor .hairTail,
-.actor .pack {
-  transform-box: fill-box;
-  transform-origin: top center;
-  animation: wind 2.8s ease-in-out infinite alternate;
-}
-.actor .pack {
-  animation-duration: 1.3s;
-  transform-origin: bottom center;
-}
-@keyframes wind {
-  from {
-    rotate: -2deg;
-  }
-  to {
-    rotate: 4deg;
-  }
-}
-@keyframes ripple {
-  from {
-    scale: 0.5;
-    opacity: 0.82;
-  }
-  to {
-    scale: 1.5;
-    opacity: 0;
-  }
-}
-@keyframes plume {
-  0% {
-    translate: 0 12%;
-    opacity: 0;
-    scale: 0.55;
-  }
-  36% {
-    opacity: 0.85;
-  }
-  100% {
-    translate: 23% -40%;
-    opacity: 0;
-    scale: 1.25;
-  }
-}
-@keyframes daylight {
-  from {
-    opacity: 0.15;
-    translate: -14% 0;
-  }
-  to {
-    opacity: 0.92;
-    translate: 9% 2%;
-  }
-}
-@keyframes swell {
-  from {
-    opacity: 0.1;
-    translate: 0 0;
-  }
-  to {
-    opacity: 0.55;
-    translate: 8% 3%;
-  }
-}
-
-.canopy {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  overflow: visible;
-  transform-origin: 50% 40%;
-  opacity: 0;
-  pointer-events: none;
-}
-[data-art="water"] .ridge {
-  display: none;
-}
-.land:not([data-art="desk"])[data-running="true"] .plate {
+.land[data-ready]:not([data-art="desk"]) .plate {
   cursor: pointer;
 }
-.land:not([data-running="true"]) :is(.weather, .wake, .hairTail, .pack),
-.land:not([data-running="true"]) .weather::after {
-  animation-play-state: paused;
+@media (max-width: 48rem) {
+  .land .smoke {
+    transform: scale(0.58);
+  }
 }

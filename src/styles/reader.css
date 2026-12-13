@@ -691,3 +691,14 @@ dialog form button {
 dialog .outline {
   scroll-padding-top: 4rem;
 }
+.reader .signature {
+  display: block;
+  width: 6rem;
+  margin-top: 1.75rem;
+}
+.signature > g:first-child {
+  stroke: var(--ink);
+}
+.signature > g:last-child {
+  fill: var(--fir);
+}

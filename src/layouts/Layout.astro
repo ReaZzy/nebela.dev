@@ -34,6 +34,14 @@ const preview = image || `/og/${path.slice(1, -1) || "home"}.png`;
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <!-- Opt in before external stylesheets load so the browser can start the page transition. -->
+    <style is:inline>
+      @media screen and (prefers-reduced-motion: no-preference) {
+        @view-transition {
+          navigation: auto;
+        }
+      }
+    </style>
     <title>{title}</title>
     <meta name="description" content={description} />
     <meta name="author" content={ME.name} />

@@ -2,13 +2,14 @@
 import Icon from "@/components/Icon.astro";
 import Theme from "@/components/Theme.astro";
 import Walker from "@/assets/characters/daypack.svg";
-import trail from "@/content/reading-trail.json";
+import trails from "@/content/reading-trail.json";
 import type { Chapter } from "@/lib/article";
 import "@/styles/characters.css";
 interface Props {
   chapters: Chapter[];
 }
 const { chapters } = Astro.props;
+const trail = trails[0];
 const line = "M" + trail.ground.map((y, i) => `${i + 0.5} ${y}`).join("L");
 ---
 

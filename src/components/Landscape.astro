@@ -1,5 +1,4 @@
 ---
-import { sceneStyle } from "@/utils/scene";
 import Icon from "@/components/Icon.astro";
 import Walker from "@/assets/characters/daypack.svg";
 import Camera from "@/assets/characters/camera.svg";
@@ -17,48 +16,23 @@ const desk = character === "code";
 const scene = desk ? "desk" : "cottage";
 ---
 
-<div
-  class="land"
-  data-art={scene}
-  data-character={character}
-  data-paused="true"
-  style={sceneStyle(scene)}
->
+<div class="land" data-art={scene} data-character={character} data-paused="true">
+  <div class="sky" aria-hidden="true"></div>
   <div class="plate">
     <div class="print" aria-hidden="true"></div>
-    <div class="weather" aria-hidden="true"></div>
-    <svg class="ridge" viewBox="0 0 1000 1000" preserveAspectRatio="none" aria-hidden="true">
-      <polyline pathLength="1" vector-effect="non-scaling-stroke" />
-    </svg>
-    <div class="smoke" aria-hidden="true"></div>
+    <canvas class="smoke" aria-hidden="true" width="300" height="210" hidden></canvas>
+    <canvas class="outside" aria-hidden="true"></canvas>
     <button class="actor" type="button" aria-hidden="true" disabled>
-      <span class="pose">
-        {!desk && (
-          <>
-            <Walker />
-            <Camera />
-            <Runner />
-          </>
-        )}
-        <Coder />
+      <span class="costume">
+        <span class="pose">
+          <Walker />
+          <Camera />
+          <Runner />
+          <Coder />
+        </span>
       </span>
-      <svg
-        class="canopy"
-        viewBox="0 0 120 116"
-        aria-hidden="true"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="1.6"
-      >
-        <path d="M-9 -24 40 47 23 -34M93 -34 71 45 119 -24" />
-        <path d="M-16 -18C-5 -48 93 -60 125 -18Q67 -42 -16 -18Z" fill="var(--fir)" />
-        <path
-          d="M-2 -23Q5 -42 28 -41Q21 -38 19 -27ZM43 -45L41 -30M67 -45L69 -30M91 -39L97 -25"
-          stroke="var(--paper)"
-        />
-      </svg>
-      <span class="wake" aria-hidden="true"></span>
     </button>
+    <canvas class="inside" aria-hidden="true"></canvas>
   </div>
   <button type="button" class="motion" hidden aria-label="Play motion">
     <Icon name="play" />

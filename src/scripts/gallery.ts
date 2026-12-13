@@ -34,10 +34,10 @@ function crossfade(from: number, to: number) {
     fade.onfinish = () => ghost.remove();
     image.animate(
       [
-        { opacity: 0, translate: direction * 9 + "px 0" },
+        { opacity: 0.5, translate: direction * 10 + "px 0" },
         { opacity: 1, translate: "0 0" },
       ],
-      { duration: 175, easing: "ease-out" }
+      { duration: 160, easing: "cubic-bezier(.15,.83,.3,1)" }
     );
   };
   image.decode().then(reveal, reveal);

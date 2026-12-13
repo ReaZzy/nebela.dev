@@ -6,7 +6,7 @@ Astro generates the cover, Writing, individual posts, photo series, About and CV
 
 - `src/pages/` owns public routes. Astro components render the HTML and `src/scripts/` adds optional interactions in TypeScript. Satori renders social cards at build time using its own JSX runtime.
 - `src/utils/blog.ts` validates Markdown frontmatter with Astro’s Zod export. `src/lib/article.ts` compiles the shared article body before adding web-only controls. Keep the public section IDs stable for existing links.
-- `src/components/Landscape.astro` renders the initial scene. It shares responsive artwork paths with the scene controller through `src/utils/scene.ts`. Terrain samples live in `src/content/terrain.ts` and SVG animation lives in `src/scripts/figure.ts`.
+- `src/components/Landscape.astro` renders the initial scene. The static cottage remains visible until the photograph and its matching alpha mask decode. `src/scripts/landscape.ts` handles input, loading and the animation clock. `src/scripts/scene/` draws the sky, terrain, weather and character from the same projection. Keep the 2000 × 1333 reference coordinates in `src/content/terrain.ts` aligned with each photo and mask.
 
 ## Image builds
 

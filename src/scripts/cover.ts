@@ -14,6 +14,11 @@ function select(index: number, focus = false) {
   const frame = frames[selected];
   const id = frame.dataset.place as Scene;
   setScene(id);
+  try {
+    sessionStorage.setItem("reading-scene", id);
+  } catch {
+    /* Optional storage */
+  }
   history.replaceState({ ...history.state, scene: id }, "");
   view.href = frame.href;
   label.textContent = "View " + frame.dataset.label;
@@ -73,6 +78,9 @@ frames.forEach((frame, i) => {
 arrows
   .querySelectorAll("button")
   .forEach((el, i) => el.addEventListener("click", () => select(selected + (i ? 1 : -1))));
+document
+  .querySelector(".land")!
+  .addEventListener("travel", (event) => select(selected + (event as CustomEvent<number>).detail));
 const previous = history.state?.scene ?? new URLSearchParams(location.search).get("scene");
 select(
   Math.max(

@@ -31,7 +31,24 @@ const schema = { "@type": "WebSite", url: absolute("/"), name: ME.name, author: 
           <h1 id="latest">{latest.title}</h1>
           <p>{latest.description}</p>
           <span class="action">
-            Read <Icon name="forward" />
+            Read{" "}
+            <svg
+              class="pen-arrow"
+              aria-hidden="true"
+              viewBox="0 0 48 28"
+              fill="none"
+              stroke="currentColor"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path class="quill" pathLength="1" d="M3 16C13 13 32 13 43 14" stroke-width="3.15" />
+              <path
+                class="nib"
+                pathLength="1"
+                d="M32 4Q38 11 44 14Q37 17 31 24"
+                stroke-width="3.15"
+              />
+            </svg>
           </span>
         </a>
       </section>

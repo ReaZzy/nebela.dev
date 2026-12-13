@@ -49,31 +49,23 @@ for (const engine of [chromium, webkit]) {
         const page = await visit(browser, t, { width: 1200, reducedMotion: "no-preference" });
         await page.addInitScript(() => {
           window.pageAnimations = [];
+          window.addEventListener("animationstart", (event) =>
+            window.pageAnimations.push(event.animationName)
+          );
           window.addEventListener("pagereveal", (event) => {
             event.viewTransition?.ready.then(() => {
-              window.pageAnimations = document
-                .getAnimations()
-                .map((animation) => animation.animationName);
+              window.pageAnimations.push(
+                ...document.getAnimations().map((animation) => animation.animationName)
+              );
             });
           });
-          window.ridges = 0;
-          const observer = new MutationObserver((records) => {
-            for (const change of records) {
-              if (
-                change.target.matches(".ridge polyline") &&
-                change.target.parentNode.getAnimations().length
-              )
-                window.ridges++;
-            }
-          });
-          observer.observe(document, {
-            subtree: true,
-            attributes: true,
-            attributeFilter: ["points"],
-          });
+          window.ridgeOpened = false;
+          new MutationObserver(() => {
+            if (document.querySelector(".land[data-boot] .opening")) window.ridgeOpened = true;
+          }).observe(document, { subtree: true, childList: true });
         });
         await page.goto(host + "/");
-        await page.waitForFunction(() => window.ridges > 0);
+        await page.waitForFunction(() => window.ridgeOpened);
         await page.locator(".land[data-running=true]").waitFor();
         const initial = await page.locator(".actor").evaluate((el) => el.style.transform);
         await page.waitForFunction(
@@ -81,14 +73,25 @@ for (const engine of [chromium, webkit]) {
           initial
         );
         await page.locator("[data-place=steam]").click();
-        await page.waitForFunction(() => window.ridges > 1);
-        const running = () =>
-          page.locator(".weather").evaluate((el) => el.getAnimations()[0].playState);
-        assert.equal(await running(), "running");
+        await page.waitForFunction(
+          () => document.querySelector(".land[data-art=steam] .print canvas")?.style.height
+        );
+        await page.waitForFunction(() => !document.querySelector(".print canvas").style.height);
+        const pixels = () => page.locator(".outside").evaluate((canvas) => canvas.toDataURL());
+        const weather = await pixels();
+        await page.waitForFunction(
+          (previous) => document.querySelector(".outside").toDataURL() !== previous,
+          weather
+        );
         await page.locator(".motion").click();
-        assert.equal(await running(), "paused");
+        const paused = await pixels();
+        await page.evaluate(
+          () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+        );
+        assert.ok((await pixels()) === paused);
         await page.locator(".motion").click();
         await page.locator("#view").click();
+        await page.waitForURL("**/photos/on-the-ridge/#steam");
         await page.locator("#steam:not([hidden])").waitFor();
         await page.waitForFunction(() => window.pageAnimations.includes("arrive"));
         await page.locator("#steam .enlarge").click();
@@ -104,6 +107,26 @@ for (const engine of [chromium, webkit]) {
       }
     );
 
+    await suite.test(
+      "The reader carries the selected waterline and signs the last page",
+      async (t) => {
+        const page = await visit(browser, t, { reducedMotion: "no-preference" });
+        await page.goto(host + "/");
+        await page.locator(".land[data-ready]").waitFor();
+        await page.locator("[data-place=water]").click();
+        await page.locator(".read").click();
+        await page.waitForURL(host + post);
+        await page.locator('.meter img[src$="trail-water.webp"]').waitFor({ state: "attached" });
+        await page.waitForFunction(
+          () => document.querySelector(".cut .body").style.display === "none"
+        );
+        await page.evaluate(() => document.querySelector(".signature").scrollIntoView());
+        await page.waitForFunction(
+          () => document.querySelector(".signature").getAnimations({ subtree: true }).length > 0
+        );
+      }
+    );
+
     await suite.test("All four characters animate and respond to the motion control", async (t) => {
       const page = await visit(browser, t);
       await page.goto(host + "/");
@@ -112,7 +135,7 @@ for (const engine of [chromium, webkit]) {
       await motion.click();
       async function checkPose(character, part) {
         assert.equal(await land.getAttribute("data-character"), character);
-        const element = await land.locator(".actor .figure:visible " + part).elementHandle();
+        const element = await land.locator(".actor .pose .figure:visible " + part).elementHandle();
         const initial = await element.getAttribute("transform");
         await page.waitForFunction(
           (pose) => pose.element.getAttribute("transform") !== pose.initial,
@@ -121,7 +144,7 @@ for (const engine of [chromium, webkit]) {
         await land.locator(".actor").click();
       }
       await checkPose("walk", ".nod");
-      await checkPose("photo", ".scope");
+      await checkPose("photo", ".scope > g");
       await checkPose("run", ".nod");
       await checkPose("code", ".typeleft");
       await motion.click();

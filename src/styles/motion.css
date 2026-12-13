@@ -1,8 +1,5 @@
 /* Native document transitions preserve ordinary links, history and scroll restoration. */
 @media screen and (prefers-reduced-motion: no-preference) {
-  @view-transition {
-    navigation: auto;
-  }
   :root {
     --settle: cubic-bezier(0.18, 0.75, 0.22, 1);
   }
@@ -11,6 +8,29 @@
   }
   .land {
     view-transition-name: landscape;
+  }
+  .lead .meta time,
+  .posts li:first-child time,
+  #opening time {
+    view-transition-name: dateline;
+  }
+  .read p,
+  .posts li:first-child > p,
+  .prose > p:first-child {
+    view-transition-name: introduction;
+  }
+  ::view-transition-group(headline),
+  ::view-transition-group(dateline),
+  ::view-transition-group(introduction) {
+    animation-duration: 224ms;
+    animation-timing-function: cubic-bezier(0.15, 0.83, 0.3, 1);
+  }
+  ::view-transition-old(introduction),
+  ::view-transition-new(introduction) {
+    object-fit: contain;
+    object-position: top left;
+    width: 100%;
+    height: 100%;
   }
   .read h1,
   .posts li:first-child h2,
@@ -57,7 +77,6 @@
   .roles,
   .photo-head,
   .series-grid li,
-  .prose,
   .cv main,
   .lost main,
   .formats[open] > :not(summary),
@@ -69,6 +88,13 @@
   .posts p,
   .roles {
     animation-delay: 42ms;
+  }
+  .prose > :nth-child(2),
+  .prose > :nth-child(3),
+  .prose > h2:first-of-type,
+  .outline,
+  .way .topline {
+    animation: unfold 163ms cubic-bezier(0.15, 0.83, 0.3, 1) 74ms backwards;
   }
   .read .action {
     animation-delay: 75ms;
@@ -146,7 +172,6 @@
   .formats [role="status"]:not(:empty) {
     animation: unfold 165ms var(--settle);
   }
-  .read:is(:hover, :focus-visible) .forward,
   .posts h2 a:is(:hover, :focus-visible) .forward {
     animation: point 310ms var(--settle);
   }
@@ -219,5 +244,51 @@
   }
   to {
     transform: translateX(0);
+  }
+}
+
+.pen-arrow {
+  width: 1.55em;
+  overflow: visible;
+}
+.pen-arrow .nib {
+  transform-origin: 42px 14px;
+  transform-box: view-box;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pen-arrow {
+    transform-origin: 0 57%;
+    transition: transform 245ms cubic-bezier(0.2, 0.8, 0.25, 1);
+  }
+  .read:is(:hover, :focus-visible) .pen-arrow {
+    transform: translateX(3px) rotate(9deg);
+  }
+  .read:is(:hover, :focus-visible) .quill {
+    stroke-dasharray: 1;
+    animation: draw-shaft 268ms cubic-bezier(0.27, 0.02, 0.2, 1);
+  }
+  .read:is(:hover, :focus-visible) .nib {
+    animation: draw-tip 268ms cubic-bezier(0.27, 0.02, 0.2, 1);
+  }
+}
+@keyframes draw-shaft {
+  0%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+  26% {
+    stroke-dashoffset: 0.65;
+  }
+}
+@keyframes draw-tip {
+  0%,
+  100% {
+    transform: translateX(0) scale(1);
+  }
+  25% {
+    transform: translateX(-22px) scale(0.74);
+  }
+  74% {
+    transform: translateX(3px) scale(1.05);
   }
 }

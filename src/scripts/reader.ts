@@ -1,5 +1,5 @@
 import { attachZoom } from "./zoom";
-import trail from "@/content/reading-trail.json";
+import trails from "@/content/reading-trail.json";
 
 const bar = document.querySelector<HTMLElement>(".way")!;
 const details = bar.querySelector("details")!;
@@ -12,8 +12,8 @@ const meter = bar.querySelector<HTMLElement>(".meter")!;
 const percent = meter.querySelector<HTMLElement>(".percent")!;
 const track = meter.querySelector<SVGElement>(".line")!;
 const walker = meter.querySelector<SVGElement>(".figure")!;
-const torso = walker.querySelector(".body")!;
-const legs = walker.querySelectorAll(".back, .front");
+const torso = walker.querySelector<SVGElement>(".body")!;
+const legs = walker.querySelectorAll<SVGElement>(".back, .front");
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 const sections = [...menu.querySelectorAll("a")].map((link) => ({
   link,
@@ -26,6 +26,35 @@ let request = 0;
 let measureSections = true;
 let inset = 0;
 
+let trail = trails[0];
+try {
+  const selected = sessionStorage.getItem("reading-scene");
+  trail = trails.find((t) => t.surface === selected) ?? trail;
+} catch {
+  /* The cottage works without storage. */
+}
+const cut = meter.querySelector<HTMLElement>(".cut")!;
+if (trail !== trails[0]) {
+  const { w, h, surface, ground } = trail;
+  cut.querySelector("img")!.src = "/writing/trail-" + surface + ".webp";
+  cut.style.aspectRatio = w + "/" + h;
+  cut.style.setProperty("--walker", (16 / w) * 100 + "%");
+  cut.style.width = w + "px";
+  track.setAttribute("viewBox", "0 0 " + w + " " + h);
+  track
+    .querySelector("path")!
+    .setAttribute("d", "M" + ground.map((y, i) => i + 0.5 + " " + y).join("L"));
+}
+const swim = document.createElementNS("http://www.w3.org/2000/svg", "g");
+if (trail.water) {
+  swim.innerHTML =
+    '<path stroke="var(--fir)" stroke-width="6" fill="none" d="M7 105q11-6 22 0t22 0 22 0 22 0 22 0 22 0"/>';
+  const head = torso.querySelector(".nod")!.cloneNode(true) as SVGElement;
+  head.setAttribute("transform", "translate(-22 57) scale(1.45) rotate(18 62 25)");
+  swim.append(head);
+  walker.append(swim);
+}
+
 // The trail is a position indicator only. Scrolling the document is always native.
 function drawProgress(fraction: number) {
   const { w, h, ground } = trail;
@@ -36,6 +65,12 @@ function drawProgress(fraction: number) {
   const tilt = Math.max(-7, Math.min(7, (ground[i + 3] - ground[i - 3]) * 1.6));
   walker.style.left = (x / w) * 100 + "%";
   walker.style.top = ((y - 13.84) / h) * 100 + "%";
+  if (trail.water) {
+    const submerged = x < trail.water;
+    swim.style.display = submerged ? "" : "none";
+    torso.style.display = submerged ? "none" : "";
+    for (const leg of legs) leg.style.display = torso.style.display;
+  }
   legs.forEach((leg, j) =>
     leg.setAttribute("transform", `rotate(${(j ? -1 : 1) * (-25 + step * 17)} 59 71)`)
   );
@@ -162,3 +197,38 @@ function enhance() {
 }
 
 if (typeof dialog.showModal === "function") enhance();
+
+const ink = document.querySelector<SVGElement>(".signature")!;
+const sign = new IntersectionObserver(
+  ([entry]) => {
+    if (entry.intersectionRatio < 0.95) return;
+    sign.disconnect();
+    if (reduced.matches) return;
+    const letters = [...ink.querySelectorAll<SVGPathElement>(":scope > g:first-child path")];
+
+    const lengths = letters.map((el) => el.getTotalLength()),
+      total = lengths.reduce((n, v) => n + v, 0);
+    let delay = 0;
+    letters.forEach((letter, i) => {
+      const n = lengths[i],
+        duration = (468 * n) / total;
+      letter.animate(
+        [
+          { strokeDasharray: n + " " + n, strokeDashoffset: n, opacity: 0.08 },
+          { strokeDasharray: n + " " + n, strokeDashoffset: 0, opacity: 1 },
+        ],
+        { duration, delay, fill: "backwards", easing: "ease-out" }
+      );
+      delay += duration;
+    });
+    ink.querySelector(":scope > g:last-child")!.animate(
+      [
+        { clipPath: "inset(0 100% 0 0)", opacity: 0.1 },
+        { clipPath: "inset(0)", opacity: 1 },
+      ],
+      { duration: 236, delay: 345, fill: "backwards", easing: "cubic-bezier(.15,.55,.3,1)" }
+    );
+  },
+  { threshold: 0.95 }
+);
+sign.observe(ink);

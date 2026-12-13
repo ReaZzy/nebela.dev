@@ -261,15 +261,16 @@ test("Published section links and drawing URLs survive the site migration", () =
   }
 });
 
-test("Every cover frame has wide and phone artwork in both themes", () => {
+test("Each scene has a clean photograph and silhouette, plus a responsive first paint", () => {
   const home = pages.get("/");
   const frames = find(home, ".rail [data-place]").map((frame) => frame.dataset.place);
   assert.equal(home.querySelector(".land").dataset.art, frames[0]);
-  for (const id of [...frames, "desk"]) {
-    for (const variant of ["wide", "wide-dark", "phone", "phone-dark"]) {
-      const image = "/scenes/" + id + "-" + variant + ".webp";
-      assert.equal(read(image).toString("ascii", 8, 12), "WEBP", image);
-    }
+  for (const id of frames) {
+    assert.equal(read("/photos/" + id + ".jpg").readUInt16BE(), 0xffd8);
+    assert.equal(read("/scenes/" + id + ".png").toString("ascii", 1, 4), "PNG");
+  }
+  for (const variant of ["wide", "wide-dark", "phone", "phone-dark"]) {
+    assert.equal(read("/scenes/cottage-" + variant + ".webp").toString("ascii", 8, 12), "WEBP");
   }
 });
 

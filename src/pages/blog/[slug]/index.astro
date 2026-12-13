@@ -1,4 +1,5 @@
 ---
+import Signature from "@/assets/signature.svg";
 import Layout from "@/layouts/Layout.astro";
 import Icon from "@/components/Icon.astro";
 import ReadingTools from "@/components/blog/ReadingTools.astro";
@@ -45,6 +46,7 @@ const alternates = {
         </header>
         <div class="prose" set:html={html} />
       </article>
+      <Signature />
       <footer class="after">
         <div>
           <a class="return" href="/blog/">

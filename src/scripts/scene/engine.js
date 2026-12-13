@@ -1,0 +1,1087 @@
+import { places } from "../../content/terrain";
+import {
+  clamp,
+  mix,
+  fract,
+  draw,
+  smooth,
+  phase,
+  out,
+  beat,
+  soft,
+  round,
+  setAlpha,
+  spring,
+  wave,
+  fullTurn,
+  tr,
+  rand,
+  shift,
+  rot,
+} from "./math.js";
+import { exchangeTimes } from "./exchange.js";
+import {
+  trek,
+  roaming,
+  onLake,
+  onCoast,
+  onCourse,
+  inWater,
+  surfaceAt,
+  courseLimits,
+  trailY,
+  legLength,
+  terrainStep,
+  canopy,
+  swimPose,
+  landPose,
+  drawSpray,
+} from "./terrain.js";
+import { animatePlace, cloudStamp } from "./weather.js";
+import { crosswind, skyImpression, skyPalette } from "./sky.js";
+import { swingEye } from "./rig.js";
+import { framingFor, composition } from "./frame.js";
+import { finishPrint, inkRows } from "./print.js";
+import { boot } from "./boot.js";
+const $ = (selector, parent = document) => parent.querySelector(selector);
+const root = $(".land"),
+  vista = $(".plate", root),
+  ridgeFill = $(".print", root),
+  avatar = $(".actor", root),
+  costume = $(".costume", root),
+  flip = $(".pose", root),
+  vapor = $(".smoke", root),
+  vap = vapor.getContext("2d"),
+  bg = $(".outside", root).getContext("2d"),
+  fg = $(".inside", root).getContext("2d"),
+  airSpace = $(".sky", root);
+const photoPair = $(".rail") || root;
+const cast = [...flip.children].map((node) => node.cloneNode(true));
+const roles = ["travel", "photo", "run", "code"];
+const nightInk = () => document.documentElement.dataset.theme === "dark";
+const motionOK = () => !isPaused;
+const frozen = () => isPaused;
+const placeIndex = (i) => (i + places.length) % places.length;
+const changingPlace = () => !!handoff;
+const canTravel = document.body.classList.contains("cover");
+
+let kind = "travel",
+  rig,
+  pick = 0,
+  map = null,
+  isPaused = true;
+let startTime = 0,
+  time = 0,
+  progress = 0.165,
+  direction = 1,
+  goal = 0.36,
+  drive = 0,
+  footCycle = 0,
+  restUntil = 0.95,
+  arrive = -10,
+  trailNo = 0;
+let targetX = null,
+  lookX = 0,
+  lookY = 0,
+  focusAt = -99,
+  focusX = 0.47,
+  focusY = 0.47,
+  interest = false;
+let lift = 0,
+  lookUntil = -8,
+  cue = -10,
+  frameAim = 0;
+let typed = 0,
+  manualAt = -40,
+  typedAt = -40,
+  sourceWords = $(".read h1,.posts h2,.intro h1,h1")?.textContent.trim() || "Writing";
+let W = 0,
+  H = 0,
+  u = 1,
+  fxHeight = 0,
+  ctxTop = 0,
+  groundY = 0;
+let holdAt = -50,
+  pressed = false,
+  travelOut = 0,
+  peekLevel = 0;
+let jumpAt = -20,
+  speedUp = 0,
+  hopHeight = 0,
+  landed = -20,
+  turnStart = -5,
+  turnSign = 1,
+  coatSwap = null;
+
+let pathHeights = null,
+  rim = null;
+function groundAt(x) {
+  if (!pathHeights || !W) return 0;
+  const v = clamp(x, 0, pathHeights.length - 1);
+  return mix(pathHeights[Math.floor(v)], pathHeights[Math.ceil(v)], fract(v));
+}
+let handoff = null;
+function previousRidge() {
+  if (!map || !motionOK() || !pathHeights) return null;
+  // Carry the current air and water into the first instant of the turn.
+  const air = draw(W, fxHeight);
+  air.drawImage(bg.canvas, 0, 0, W, fxHeight);
+  if (!vapor.hidden) {
+    const rect = vapor.getBoundingClientRect(),
+      land = vista.getBoundingClientRect();
+    air.drawImage(
+      vapor,
+      rect.left - land.left,
+      rect.top - land.top + ctxTop,
+      rect.width,
+      rect.height
+    );
+  }
+  return {
+    air: air.canvas,
+    print: handoff?.ctx.canvas || map.print,
+    W,
+    H: handoff?.height || H,
+    edge: Float32Array.from(rim, (y) => H - y),
+    feet: Float32Array.from(pathHeights, (y) => H - y),
+    scale: handoff?.scale ?? u,
+    actor: progress + (handoff?.offset || 0),
+    kind,
+  };
+}
+function finishRidge() {
+  if (!handoff) return;
+  if (map === handoff.next) {
+    pathHeights = handoff.next.feet;
+    rim = handoff.next.edge;
+    ridgeFill.replaceChildren(map.print);
+  }
+  handoff = null;
+  avatar.style.width = "";
+  vapor.style.opacity = "";
+}
+function rebuildRidge(old, mode, dir = 1) {
+  if (!old || !map || old.W !== W || !motionOK()) return;
+  if (old.print === map.print) return;
+  const height = Math.max(old.H, H);
+  const density = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(1400000 / (W * height)));
+  const w = Math.ceil(W * density),
+    h = Math.ceil(height * density);
+  const ctx = draw(w, h);
+  const plane = (print, size) => {
+    ctx.clearRect(0, 0, w, h);
+    ctx.drawImage(print, 0, h - (size * h) / height, w, (size * h) / height);
+    return new Uint32Array(ctx.getImageData(0, 0, w, h).data.buffer);
+  };
+  const b = plane(map.print, H),
+    a = plane(old.print, old.H);
+  const pixels = ctx.createImageData(w, h);
+  const img = new Uint32Array(pixels.data.buffer);
+  const target = Float32Array.from(map.edge, (y) => H - y);
+
+  const across = 0.32;
+  const sheetDelay = Float32Array.from(
+    { length: W },
+    (_, x) => across * (dir > 0 ? 1 - x / W : x / W)
+  );
+  const onset = exchangeTimes(old, target, w, h, height, sheetDelay, across, a, b);
+  const fade = Float32Array.from({ length: 41 }, (_, i) => smooth(i / 40));
+  const duration = mode === "walk" ? 0.685 : 0.505;
+  timeEntry(onset, w, h, height, duration);
+  const delay = time;
+  const drift = old.actor - progress;
+  rim = new Float32Array(W);
+  pathHeights = new Float32Array(W);
+  ctx.canvas.style.cssText = "top:auto;bottom:0;height:" + height + "px";
+  ridgeFill.replaceChildren(ctx.canvas);
+  const bounds = {
+    height,
+    ctx,
+    scale: old.scale,
+    offset: drift,
+    next: map,
+    air: old.air,
+    elapsed: 0,
+    advance() {
+      const elapsed = (this.elapsed = clamp((time - delay) / duration));
+      if (elapsed >= 1 || !motionOK()) {
+        finishRidge();
+        return;
+      }
+      const blend = phase(elapsed, 0.012, 0.98);
+      this.scale = mix(old.scale, u, blend);
+      this.offset = kind === old.kind ? drift * (1 - blend) : 0;
+      if (pick === 0) vapor.style.opacity = String(phase(elapsed, 0.45, 0.96));
+      for (let x = 0; x < W; x++) {
+        const f = smooth((elapsed - sheetDelay[x]) / (1 - across));
+        pathHeights[x] = mix(H - old.feet[x], map.feet[x], f);
+        rim[x] = H - mix(old.edge[x], target[x], f);
+      }
+
+      // Only a narrow range of marks is wet at once. Preserve the colour
+      // of partially covered edge pixels against transparent paper.
+      const now = Math.round(elapsed * 255);
+      for (let n = 0; n < img.length; n++) {
+        const age = now - onset[n];
+        if (age < -20) {
+          img[n] = a[n];
+          continue;
+        }
+        if (age > 20) {
+          img[n] = b[n];
+          continue;
+        }
+        const t = fade[age + 20];
+        const va = a[n],
+          vb = b[n];
+        const front = (vb >>> 24) * t,
+          back = (va >>> 24) * (1 - t);
+        const alpha = front + back;
+        if (!alpha) {
+          img[n] = 0;
+          continue;
+        }
+        const weight = front / alpha;
+        const r = mix(va & 255, vb & 255, weight);
+        const g = mix((va >>> 8) & 255, (vb >>> 8) & 255, weight);
+        const blue = mix((va >>> 16) & 255, (vb >>> 16) & 255, weight);
+        img[n] = r | 0 | (g << 8) | (blue << 16) | (alpha << 24);
+      }
+      ctx.putImageData(pixels, 0, 0);
+    },
+  };
+  handoff = bounds;
+  handoff.advance();
+}
+
+function prepare() {
+  flip.replaceChildren(cast[roles.indexOf(kind)].cloneNode(true));
+  const get = (sel) => $(sel, flip);
+  const part = {
+    body: get(".body"),
+    head: get(".nod"),
+    eye: get(".blink"),
+    swing: get(".sway"),
+    bag: get(".pack"),
+    tug: get(".tug"),
+    top: get(".lid"),
+    keys: [get(".typeleft"), get(".typeright")],
+  };
+  part.limbs = [get(".back"), get(".front")].filter(Boolean).map((g) => ({
+    shin: g.firstElementChild,
+    shoe: g.lastElementChild,
+    sock: kind === "run" ? g.children[1] : null,
+  }));
+  part.chest = [...part.body.children];
+
+  part.hair = get(".hairTail");
+  if (kind === "photo") {
+    part.camera = [...get(".scope").children];
+    part.finger = get(".finger");
+    part.glint = get(".glint");
+    part.strap = get(".strap");
+  }
+  if (kind === "run") {
+    const watch = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    for (const [k, v] of Object.entries({
+      r: 2.9,
+      fill: "#14241a",
+      stroke: "#9ce7a2",
+      "stroke-width": 1.4,
+    }))
+      watch.setAttribute(k, v);
+    part.body.append(watch);
+    part.watch = watch;
+  }
+  rig = part;
+}
+function startTrek(crossing) {
+  const next = places[pick].id;
+  const newPlace = next !== trek.place;
+  trek.previous = newPlace ? trek.last : null;
+  trek.place = next;
+  trek.spray.length = 0;
+  const stillSwimming = trek.previous?.swimmer && roaming() && (onLake() || onCoast());
+  if (!stillSwimming) trek.stroke = 0;
+  trek.climb = trek.sail = trek.slide = 0;
+  trek.flight = null;
+  trek.landedAt = -20;
+  trek.swimming = false;
+  trek.diveAt = -10;
+  trek.entering = false;
+  jumpAt = -20;
+  hopHeight = 0;
+  if (newPlace && !crossing && onCoast() && map) progress = onCourse(map.toX(655) / W);
+  if (newPlace && !crossing && onLake()) progress = onCourse(Math.min(progress, 0.36));
+  if (onCoast() && map && !roaming() && progress * W > map.toX(1040) - 66 * u)
+    progress = onCourse(map.toX(726) / W);
+  if (!stillSwimming && roaming() && map && inWater(progress * W) && motionOK() && newPlace) {
+    trek.entering = true;
+    trek.diveAt = time + 0.12;
+  }
+}
+function timeEntry(onset, w, h, height, duration) {
+  if (
+    !trek.previous ||
+    !trek.entering ||
+    trek.previous.swimmer ||
+    !roaming() ||
+    !inWater(progress * W)
+  )
+    return;
+  const x = clamp(Math.floor(progress * w), 0, w - 1);
+  const y = clamp(Math.floor(((surfaceAt(progress * W) + height - H) * h) / height), 0, h - 1);
+  const contact = onset[y * w + x] / 255;
+  trek.diveAt = time + duration * clamp(contact - 0.08, 0.37, 0.56);
+}
+function dive() {
+  if (!motionOK() || time - trek.diveAt < 1.07) return;
+  trek.entering = false;
+  trek.diveAt = time;
+  restUntil = Math.min(time + 0.09, restUntil);
+}
+
+// Small, local splashes. A droplet remains at the point of contact after the
+// swimmer has moved past it. Neither the negative nor the print is translated.
+let moving = false,
+  awaitCross = 0,
+  lingerUntil = 0;
+function waypoints() {
+  const stops = places[pick].route;
+  if (map && onCoast()) return stops.map((n) => onCourse(map.toX(n) / W));
+  if (map && onLake()) return stops.map(onCourse);
+  const route = stops;
+  const [lo, hi] = courseLimits();
+  return route.map((p) => mix(lo, hi, clamp((p - 0.06) / 0.88)));
+}
+function edge() {
+  return Math.min(0.3, Math.max(0.052, ((kind === "run" ? 56 : 48) * u) / W));
+}
+function firstPosition(type) {
+  if (type === "code") return 0.164;
+  if (type === "photo") return 0.174;
+  if (type === "run") return 0.092;
+  return waypoints()[0];
+}
+function face(side) {
+  if (side && side !== direction) {
+    turnSign = direction;
+    direction = side;
+    turnStart = motionOK() ? time : -20;
+    drive *= 0.28;
+  }
+}
+function destination(fraction, manual = false) {
+  goal = onCourse(fraction);
+  const side = Math.sign(goal - progress);
+  face(side);
+  if (manual) {
+    lingerUntil = time + 16;
+    restUntil = time + (kind === "run" ? 0.22 : 0.092);
+    arrive = -10;
+    targetX = goal;
+    cue = time;
+  }
+  if (isPaused) {
+    if (travelOut) {
+      const dir = travelOut;
+      travelOut = 0;
+      if (canTravel) cross(dir);
+    } else progress = goal;
+    drive = 0;
+    drawFrame(0);
+  }
+}
+function initRoute(keep = false, crossing = false) {
+  const route = waypoints();
+  if (!keep) progress = firstPosition(kind);
+  startTrek(crossing);
+  // A chosen photograph gets a full visit, even after a short final leg.
+  lingerUntil = time + (keep && !crossing ? 21 : 14);
+  if (kind === "code" && !onLake() && !onCoast()) progress = flatSpot(progress);
+  progress = onCourse(progress);
+  direction = 1;
+  trailNo = 1;
+  goal = kind === "run" ? nextTurn() : route[1];
+  if (Math.abs(goal - progress) < 0.065) goal = route[2];
+  if (goal < progress) direction = -1;
+  restUntil = time + (kind === "run" ? 0.93 : kind === "travel" ? 0.72 : 0.22);
+  if (kind === "photo") direction = 1;
+  if (kind === "code") direction = progress > 0.5 ? -1 : 1;
+  arrive = -10;
+  drive = 0;
+  footCycle = 0;
+  targetX = null;
+}
+function snapshotBody() {
+  const figure = $(".figure", flip);
+  if (!figure || !motionOK() || !W || !map) return null;
+  const old = document.createElement("span");
+  old.className = "former";
+  old.appendChild(figure.cloneNode(true));
+  avatar.appendChild(old);
+  return {
+    old,
+    at: time,
+    was: kind,
+    from: direction,
+    x: progress * W,
+    y: groundY,
+    baseline: kind === "code" ? 98 : 103,
+  };
+}
+function endChange() {
+  if (coatSwap) coatSwap.old.remove();
+  coatSwap = null;
+  costume.style.opacity = costume.style.transform = "";
+}
+function dress() {
+  if (!coatSwap) return;
+  const prev = coatSwap,
+    age = time - prev.at;
+  if (age > 0.38 || !motionOK()) {
+    endChange();
+    return;
+  }
+  const { old, from } = prev;
+  const low = kind === "code",
+    wasLow = prev.was === "code";
+  const a = phase(age, 0.016, 0.171),
+    b = out((age - 0.091) / 0.24),
+    bounce = beat(age, 0.184, 0.236, 0.241, 0.358);
+  const x = prev.x - progress * W,
+    y = prev.y - groundY + ((kind === "code" ? 98 : 103) - prev.baseline) * u;
+  const roll = soft((age - 0.058) / 0.265);
+  const delta = "translate3d(" + round(x * (1 - roll)) + "px," + round(y * (1 - roll)) + "px,0) ";
+  old.style.transform =
+    delta +
+    "scale(" +
+    from * round(1 - 0.48 * a) +
+    "," +
+    round(1 - (low ? 0.31 : 0.1) * a) +
+    ") rotate(" +
+    round(a * 7) +
+    "deg)";
+  setAlpha(old, 1 - phase(age, 0.082, 0.158));
+  setAlpha(costume, phase(age, 0.103, 0.188));
+  costume.style.transform =
+    delta +
+    "scale(" +
+    round(0.5 + 0.5 * b + 0.01 * bounce) +
+    "," +
+    round(1 - (1 - b) * (wasLow ? 0.44 : 0.15) + bounce * 0.024) +
+    ") rotate(" +
+    round(direction * 5 * (b - 1)) +
+    "deg)";
+}
+function walkTo(point) {
+  const exit = !canTravel ? 0 : point < 0.085 ? -1 : point > 0.915 ? 1 : 0;
+  if (exit && (changingPlace() || travelOut === exit)) return;
+  travelOut = exit;
+  const reach = Math.min(0.21, (74 * u) / W);
+  const to = travelOut
+    ? travelOut > 0
+      ? Math.min(point, progress + reach)
+      : Math.max(point, progress - reach)
+    : point;
+  destination(to, true);
+  if (!travelOut && inWater(progress * W)) dive();
+}
+function nextTurn() {
+  const [lo, hi] = courseLimits();
+  if (progress < (lo + hi) * 0.5) return mix(lo, hi, 0.964);
+  // Stay in the open channel shared by the adjoining photographs.
+  const next = places[placeIndex(pick + 1)].id;
+  const join = next === "water" ? 0.24 : next === "cliff" ? 0.36 : 0;
+  return onCourse(Math.max(join, mix(lo, hi, 0.036)));
+}
+function hop() {
+  if (time - jumpAt < 0.73) return;
+  if (frozen()) {
+    progress = onCourse(progress + 0.12 * direction);
+    drawFrame(0);
+    return;
+  }
+  if (inWater(progress * W)) return dive();
+  jumpAt = time;
+  if (arrive > 0 || restUntil > time + 0.22) {
+    restUntil = time + 0.08;
+    if (arrive > 0) restUntil = time;
+  }
+}
+function travelStep(delta) {
+  const run = kind === "run";
+  if (!delta || isPaused) return;
+  if (kind === "travel") {
+    const looking = pressed;
+    peekLevel = spring(peekLevel, looking ? 1 : 0, looking ? 10 : 7, delta);
+    if (looking) {
+      drive = spring(drive, 0, 14, delta);
+      return;
+    }
+  }
+  if (run) {
+    speedUp = spring(speedUp, pressed && time - holdAt > 0.17 ? 1 : 0, pressed ? 4.6 : 2.9, delta);
+    if (speedUp > 0.08 && restUntil > time) restUntil = time;
+  }
+  if (restUntil === Infinity || time < restUntil) {
+    drive = spring(drive, 0, 17, delta);
+    if (arrive > 0 && travelOut && time - arrive > 0.16) {
+      const dir = travelOut;
+      travelOut = 0;
+      awaitCross = dir;
+    }
+    return;
+  }
+  if (arrive > 0) {
+    const route = waypoints();
+    const lastStop = run ? trailNo >= 2 : trailNo >= route.length - 1;
+    // Leave on a footfall, after looking around. A manual destination or
+    // an interaction with the print stack always takes priority.
+    if (lastStop && canTravel && targetX === null && time >= lingerUntil) {
+      if (
+        pressed ||
+        handoff ||
+        time - focusAt < 1.8 ||
+        photoPair.matches(":has(:focus-visible)") ||
+        (matchMedia("(hover: hover)").matches && photoPair.matches(":hover"))
+      )
+        return;
+      awaitCross = 1;
+      return;
+    }
+    targetX = null;
+    if (run) {
+      trailNo++;
+      destination(nextTurn());
+    } else {
+      trailNo = (trailNo + 1) % route.length;
+      if (Math.abs(progress - route[trailNo]) < 0.04) trailNo = (trailNo + 1) % route.length;
+      destination(route[trailNo]);
+    }
+    arrive = -10;
+  }
+  const dist = Math.abs(goal - progress) * W,
+    side = goal > progress ? 1 : -1;
+  const grade = clamp(
+    (trailY(progress * W + direction * 15 * u) - trailY(progress * W)) / (15 * u),
+    -0.6,
+    0.6
+  );
+  const wet = inWater(progress * W);
+  const vmax = wet
+    ? (run ? 101 + speedUp * 64 : 74) * (1 - 0.18 * wave(trek.stroke, 2))
+    : run
+      ? 168 + 96 * speedUp
+      : 64;
+  const speed =
+    vmax *
+    clamp(1 + 0.55 * Math.min(grade, 0) - Math.max(grade, 0) * 0.16, 0.54, 1.06) *
+    (travelOut ? 1.38 : 1) *
+    (1 + 0.85 * trek.sail + 0.24 * trek.slide - 0.19 * trek.climb);
+  const rate = clamp(Math.sqrt(dist / (u * (run ? 66 : 16))), 0.16, 1);
+  drive = spring(drive, rate, run ? 6.6 : 10, delta);
+  // A stride covers distance along the rock, including the vertical part.
+  // Some ice clefts are nearly vertical over a single screen pixel.
+  const budget = delta * u * speed * Math.max(0.13, drive);
+  const x = progress * W;
+  const y = trailY(x);
+  const distance = (dx) => Math.hypot(dx, trailY(x + side * dx) - y);
+  let dd = Math.min(dist, budget);
+  if (wet && onCoast() && side > 0 && time - trek.diveAt < 0.98) {
+    // Finish the pull under water before reaching for the bank.
+    const remain = Math.max(delta, 0.99 - (time - trek.diveAt));
+    dd = Math.min(dd, (Math.max(0, map.toX(1040) - x) * delta) / remain);
+  }
+  if (distance(dd) > budget * 1.025) {
+    let a = 0,
+      b = dd;
+    for (let i = 0; i < 11; i++) {
+      const probe = (a + b) / 2;
+      if (distance(probe) > budget) b = probe;
+      else a = probe;
+    }
+    dd = a;
+  }
+  progress += (side * dd) / W;
+  if (!wet) footCycle += (distance(dd) * (1 - trek.sail) * (1 - trek.slide)) / (u * legLength(run));
+  if (dist - dd < 0.42 && distance(dist) - distance(dd) < 0.42) {
+    progress = goal;
+    arrive = time;
+    const pause = wet ? 1.65 : trailNo % 2 ? 2.85 : 1.48;
+    restUntil = time + (targetX !== null ? 4.7 : run ? 3.15 : pause);
+  }
+}
+function pinDrop() {
+  const age = time - cue;
+  if (!targetX || age > 1.36) return;
+  const x = targetX * W,
+    y = trailY(x) - 2;
+  fg.save();
+  fg.translate(x, y);
+  fg.globalAlpha = (1 - phase(age, 0.56, 1.36)) * 0.95;
+  fg.strokeStyle = nightInk() ? "#9ce7a2" : "#167442";
+  fg.lineWidth = 1.6;
+  fg.beginPath();
+  fg.ellipse(0, 0, (3 + 7 * phase(age, 0, 0.25)) * Math.max(1, u), 3, 0, 0, fullTurn);
+  fg.stroke();
+  fg.restore();
+}
+// The photographer studies a detail, then rests the camera against his chest.
+function cameraPose(delta) {
+  const attention = pressed || (time < lookUntil && !frozen());
+  const age = (time - startTime) % 12;
+  const watching = beat(age, 3.2, 4.1, 6.4, 7.6);
+  const following = attention || interest;
+  const target = following ? focusX : map.subjectX;
+  if (Math.abs(target - progress) > 0.075) face(Math.sign(target - progress));
+  const eye = trailY(progress * W) - 74 * u;
+  const detail = H * (following ? focusY : map.subjectY);
+  const angle = clamp(
+    Math.atan2(detail - eye, Math.max(Math.abs(target - progress) * W, 95)) * 38,
+    -14,
+    11
+  );
+  frameAim = frozen() ? angle : spring(frameAim, angle, 7.5, delta);
+  lift = frozen()
+    ? Number(pressed)
+    : spring(lift, attention ? 1 : watching, attention ? 12 : 7, delta);
+}
+
+function drawFrame(delta) {
+  if (!map || !rig || !pathHeights || !W || !H || moving) return;
+  moving = true;
+
+  handoff?.advance();
+  const fullU = u;
+  if (handoff && handoff.scale !== u) {
+    u = handoff.scale;
+    avatar.style.width = round(120 * u) + "px";
+  }
+  const z = kind;
+  progress = onCourse(progress);
+  goal = onCourse(goal);
+  if (roaming()) travelStep(delta);
+  const x = (progress + (handoff?.offset || 0)) * W;
+  const launching = handoff && roaming() && trek.entering && time < trek.diveAt;
+  const wet = !launching && inWater(handoff ? progress * W : x);
+  const afloat = wet && !roaming();
+  let y = trailY(x) + (afloat ? 1.8 * wave(time, 0.49) * u : 0);
+  // Carry the actor's position across changing viewport heights. The swim
+  // line need not coincide with either photograph's skyline.
+  if (handoff && trek.previous) {
+    const { bottom } = trek.previous;
+    y = mix(H - bottom, y, phase(handoff.elapsed, 0, 0.95));
+  } else if (!handoff) trek.previous = null;
+  groundY = y;
+  const wantsLook = interest || time - focusAt < 1.6;
+  lookX = spring(lookX, wantsLook ? clamp((focusX - progress) * 4, -1, 1) : 0, 8, delta);
+  lookY = spring(lookY, wantsLook ? clamp((focusY * H - y + 64 * u) / 140, -1, 1) : 0, 8, delta);
+  for (const c of [fg, bg]) {
+    c.clearRect(0, -ctxTop, W, fxHeight);
+    c.globalAlpha = 1;
+  }
+  if (!root.dataset.boot) animatePlace();
+  if (z === "photo") cameraPose(delta);
+  let jump = terrainStep(x, y, delta, wet);
+  if (z === "run" && !wet) {
+    const n = clamp((time - jumpAt - 0.081) / 0.52);
+    const prev = hopHeight;
+    hopHeight = 4 * n * (1 - n);
+    // Ease into a shorter hop near the captions. Both feet still follow
+    // the same arc, with the full stride returning beyond the photo stack.
+    let rise = (33 + speedUp * 8) * u;
+    for (const [left, right, space] of map.room) {
+      const away = Math.max(left - x, x - right, 0);
+      rise = Math.min(rise, Math.max(3 * u, y - space - 6 * u) + away * 0.4);
+    }
+    jump = hopHeight * rise;
+    if (prev > 0.001 && hopHeight <= 0.001) {
+      landed = time;
+    }
+    if (jump > 0) {
+      bg.save();
+      bg.translate(x, y);
+      bg.scale(1 - 0.48 * hopHeight, 1);
+      bg.globalAlpha = 0.55 - 0.24 * hopHeight;
+      bg.fillStyle = nightInk() ? "#0c231b" : "#597968";
+      bg.beginPath();
+      bg.ellipse(0, 0, 13 * u, 1.8 * u, 0, 0, fullTurn);
+      bg.fill();
+      bg.restore();
+    }
+  }
+  const turn = phase(time - turnStart, 0, 0.156),
+    signX = turn === 1 ? direction : mix(turnSign, direction, turn);
+  const away = 1 - Math.abs(signX);
+  const baseY = y - (z === "code" ? 98 : 103) * u - jump;
+  if (trek.sail > 0) canopy(x, baseY, trek.sail);
+  avatar.style.transform = shiftCSS(x - 60 * u, baseY);
+  flip.style.transform =
+    "scale(" +
+    round((signX < 0 ? -1 : 1) * (0.51 + 0.49 * Math.abs(signX))) +
+    "," +
+    round(1 - 0.039 * away) +
+    ")";
+  if (trek.swimming) swimPose(x, y, delta);
+  else landPose(x, y);
+  drawSpray();
+  if (trek.place === places[pick].id) trek.last = { bottom: H - y + jump, swimmer: trek.swimming };
+  dress();
+  pinDrop();
+  smoke();
+
+  u = fullU;
+
+  moving = false;
+  if (awaitCross) {
+    const step = awaitCross;
+    awaitCross = 0;
+    if (canTravel) cross(step);
+  }
+}
+function shiftCSS(a, b) {
+  const dpi = window.devicePixelRatio || 1;
+  return "translate3d(" + Math.round(a * dpi) / dpi + "px," + Math.round(b * dpi) / dpi + "px,0)";
+}
+let paragraphAt = 0,
+  chunk = "",
+  keyPulse = -10;
+function extractLine() {
+  if (!sourceWords) return;
+  const room = Math.max(
+    6,
+    Math.floor((W * (direction > 0 ? 1 - progress : progress) - 54 * u) / Math.max(6, 7.6 * u)) - 1
+  );
+  const n = clamp(room, 6, 45);
+  if (paragraphAt >= sourceWords.length) paragraphAt = 0;
+  const slice = sourceWords.slice(paragraphAt, paragraphAt + n);
+  const cut = slice.lastIndexOf(" ");
+  const endsWord = !sourceWords[paragraphAt + n] || sourceWords[paragraphAt + n] === " ";
+  const next = !endsWord && cut > n * 0.54 ? cut : slice.length;
+  chunk = slice.slice(0, next).trim();
+  paragraphAt += next;
+  while (sourceWords[paragraphAt] === " ") paragraphAt++;
+  typed = 0;
+  typedAt = time;
+}
+function typeMore(byHand) {
+  if (!chunk || (typed >= chunk.length && byHand)) extractLine();
+  if (!chunk) return;
+  if (byHand) {
+    manualAt = time;
+    const gap = chunk.indexOf(" ", typed + 1);
+    typed = gap === -1 ? chunk.length : gap + 1;
+  } else if (typed < chunk.length) typed++;
+  else {
+    if (time - typedAt > 1.92) extractLine();
+    return;
+  }
+  keyPulse = typedAt = time;
+}
+function typing(now, x) {
+  const begin = now - startTime,
+    still = isPaused;
+  const raised = still ? 1 : phase(begin, 0.04, 0.48);
+  const nowKey = beat(time - keyPulse, 0, 0.03, 0.075, 0.19);
+  tr(
+    rig.top,
+    "translate(83 74) matrix(1 0 " +
+      round((1 - raised) * 1.37) +
+      " " +
+      round(0.12 + 0.88 * raised) +
+      " 0 0) translate(-83 -74)"
+  );
+  if (!chunk) extractLine();
+  if (!still && begin > 0.56 && time - manualAt > 0.9) {
+    const next = chunk[typed - 1],
+      delay =
+        next === " "
+          ? 0.18
+          : /[.,!?—]/.test(next)
+            ? 0.37
+            : 0.069 + rand(typed + paragraphAt) * 0.067;
+    if (now - typedAt > delay) typeMore(false);
+  }
+  const taps = now - keyPulse < 0.22;
+  const a = taps ? nowKey : 0,
+    bob = wave(now, 0.45);
+  tr(rig.body, shift(0, 0.5 * bob + a * 0.66) + " " + rot(a * 1.5, 38, 86));
+  tr(rig.head, rot((time - typedAt > 0.4 ? -8 : 1) + bob * 2 + a * 2, 60, 41));
+  tr(rig.hair, rot(-8 * crosswind(now, x), -10, 0));
+  swingEye(1.05);
+  const limbs = rig.keys;
+  tr(limbs[0], rot((typed % 2 === 0 ? a * 9 : 0) - 1.5, 42, 65));
+  tr(limbs[1], rot((typed % 2 === 1 ? a * 10 : 0) - 2, 55, 60));
+}
+let lastVapor = -50,
+  chimneyCloud;
+function smoke() {
+  if (pick !== 0 || time - lastVapor < 1 / 32) return;
+  lastVapor = time;
+  vap.clearRect(0, 0, 300, 210);
+  const dark = nightInk();
+  chimneyCloud ??= cloudStamp(15, 0xacc4b9);
+  // A loose comma of letters, sometimes splitting as the air catches it.
+  // Leave the letter big enough to read when the available gap is small.
+  const wind = (t) => 204 - t * t * 90 - 24 * t * Math.sin(9 * t - time * 0.82);
+  vap.save();
+  for (let i = 0; i < 5; i++) {
+    const t = fract(time * 0.162 + i / 5);
+    vap.globalAlpha = beat(t, 0, 0.24, 0.46, 1) * (dark ? 0.36 : 0.51);
+    const w = 30 + 111 * t;
+    vap.drawImage(chimneyCloud, wind(t) - w / 2, 195 - 170 * t - w * 0.46, w, w * 0.91);
+  }
+  vap.font = "570 20px Mono, monospace";
+  vap.fillStyle = dark ? "#b2ebbe" : "#24553d";
+  vap.textAlign = "center";
+  for (let i = 0; i < 10; i++) {
+    const n = time * 1.72 - i,
+      age = (i + fract(n)) / 10;
+    const letter = Math.floor(n) + sourceWords.length * 20;
+    const lean = wave((letter % 13) / 13 + age * 1.13);
+    const ox = wind(age) + lean * 29 * age;
+    const oy = 199 - 173 * age + age * 5 * wave(age + letter * 0.31);
+    vap.save();
+    vap.translate(ox, oy);
+    vap.rotate(-0.16 - 0.46 * age + 0.33 * lean);
+    vap.globalAlpha = beat(age, 0, 0.08, 0.23, 0.97) * 0.86;
+    vap.fillText(sourceWords[letter % sourceWords.length], 0, 0);
+    vap.restore();
+  }
+  vap.restore();
+}
+function flatSpot(x) {
+  if (!pathHeights || !W || !map) return x;
+  const span = (kind === "run" ? 24 : kind === "code" ? 43 : 54) * u;
+  const boundary = kind === "code" ? (x > 0.53 ? 0.94 : 0.43) : 0.86;
+  const last = Math.min(W - span - 6, W * boundary);
+  let best = Infinity,
+    at = x;
+  for (
+    let i = Math.max(span + 15, W * (kind === "code" && x > 0.53 ? 0.61 : 0.12));
+    i <= last;
+    i += 2
+  ) {
+    let low = Infinity,
+      hi = -Infinity,
+      cost = 0;
+    for (let px = i - span; px <= i + span; px += Math.max(1, span / 20)) {
+      const h = rim[clamp(Math.round(px), 0, rim.length - 1)];
+      low = Math.min(low, h);
+      hi = Math.max(hi, h);
+      cost += Math.abs(groundAt(i) - h);
+    }
+    cost =
+      0.85 * (hi - low) +
+      0.025 * cost +
+      0.092 * Math.abs(i - W * x) +
+      0.075 * Math.max(0, H * 0.35 - groundAt(i));
+    if (cost < best) {
+      at = i / W;
+      best = cost;
+    }
+  }
+  return at;
+}
+let opening, began, onCross;
+function cross(step) {
+  lingerUntil = time + 16;
+  onCross?.(step);
+}
+function stopOpening() {
+  opening?.finish();
+  opening = undefined;
+  delete root.dataset.boot;
+}
+function setPaused(value) {
+  isPaused = value;
+  if (value) {
+    stopOpening();
+    finishRidge();
+    endChange();
+    drawFrame(0);
+  }
+}
+function advance(delta) {
+  if (isPaused || !map) return;
+  time += delta;
+  drawFrame(delta);
+  if (opening) {
+    const t = time - began;
+    if (t > 0.666) stopOpening();
+    else opening.refresh(t);
+  }
+}
+function cycle() {
+  if (!map) return;
+  stopOpening();
+  endChange();
+  coatSwap = snapshotBody();
+  kind = roles[(roles.indexOf(kind) + 1) % roles.length];
+  pressed = false;
+  lift = speedUp = hopHeight = 0;
+  startTime = time;
+  prepare();
+  initRoute(true);
+  drawFrame(0);
+  return kind;
+}
+function aim(x, y, inside) {
+  focusX = x;
+  focusY = y;
+  interest = inside;
+}
+export function cancelPress() {
+  pressed = false;
+}
+function press(value, tap = false) {
+  stopOpening();
+  pressed = value;
+  if (value) {
+    holdAt = time;
+    return;
+  }
+  focusAt = time;
+  if (kind === "travel") walkTo(focusX);
+  if (kind === "run" && tap) hop();
+  if (kind === "photo") lookUntil = time + 1.6;
+  if (kind === "code") typeMore(true);
+  drawFrame(0);
+}
+function nudge(dir) {
+  if (map && roaming()) destination(progress + 0.11 * dir, true);
+}
+function mount(index, pic, travel, callback) {
+  const first = !map;
+  const changed = index !== pick;
+  const before = changed ? previousRidge() : null;
+  stopOpening();
+  finishRidge();
+  const dir = travel || (index > pick ? 1 : -1);
+  pick = index;
+  onCross = callback;
+  const cfg = places[pick];
+  W = root.clientWidth;
+  const altitude = Math.max(root.clientHeight, Math.min(innerHeight, root.offsetHeight * 3.1));
+  const crop = framingFor(index, W, altitude);
+  H = crop.H;
+  vista.style.height = H + "px";
+  fxHeight = Math.round(Math.min(altitude, H + 200));
+  ctxTop = fxHeight - H;
+  const dpr = Math.min(2, devicePixelRatio || 1, Math.sqrt(1650000 / (W * fxHeight)));
+  for (const c of [bg, fg]) {
+    c.canvas.style.height = fxHeight + "px";
+    c.canvas.width = W * dpr;
+    c.canvas.height = fxHeight * dpr;
+    c.setTransform(dpr, 0, 0, dpr, 0, dpr * ctxTop);
+    c.lineCap = c.lineJoin = "round";
+  }
+  u = avatar.offsetWidth / 120;
+  const frame = composition(cfg, pic, W, altitude, crop);
+  const ink = finishPrint(inkRows(frame, cfg));
+  const [tx, ty] = cfg.subject;
+  map = {
+    ...frame,
+    ...ink,
+    subjectX: clamp(frame.toX(tx) / W, 0.045, 0.955),
+    subjectY: frame.toY(ty) / H,
+  };
+  rim = map.edge;
+  pathHeights = map.feet;
+  const sky = finishPrint(skyImpression(cfg, map, altitude, skyPalette[cfg.id], nightInk()));
+  const skyCtx = draw(sky.width, sky.height);
+  skyCtx.putImageData(sky, 0, 0);
+  const last = airSpace.lastElementChild;
+  airSpace.replaceChildren(skyCtx.canvas);
+  if (last && motionOK()) {
+    airSpace.prepend(last);
+    const fade = skyCtx.canvas.animate([{ opacity: 0 }, { opacity: 1 }], {
+      duration: 505,
+      easing: "cubic-bezier(.36,.04,.22,1)",
+    });
+    fade.onfinish = () => last.remove();
+  }
+  ridgeFill.replaceChildren(map.print);
+  vapor.style.left = map.toX(1630) - 102 + "px";
+  vapor.style.top = map.toY(456) - 101 + "px";
+  vapor.hidden = index !== 0;
+  lastVapor = -50;
+  if (first) {
+    if (root.dataset.art === "desk") kind = "code";
+    prepare();
+    initRoute();
+  } else if (changed) {
+    const stride = footCycle,
+      speed = drive;
+    travelOut = awaitCross = 0;
+    initRoute(true, !!travel);
+    footCycle = stride;
+    drive = speed;
+    if (travel) {
+      goal = onCourse(progress + dir * Math.min(0.17, (38 * u) / W));
+      direction = dir;
+      restUntil = time + 0.1;
+      drive = 0.16;
+      trailNo = 0;
+    }
+  }
+  if (changed) rebuildRidge(before, travel ? "walk" : "place", dir);
+  root.dataset.ready = "true";
+  if (first && motionOK()) {
+    opening = boot();
+    began = time;
+    root.dataset.boot = "step";
+    opening.refresh(0);
+  }
+  drawFrame(0);
+}
+export { mount, setPaused, advance as step, cycle, press, aim, nudge };
+
+export {
+  root,
+  u,
+  nightInk,
+  W,
+  pick,
+  direction,
+  rig,
+  time,
+  lookX,
+  lookY,
+  kind,
+  hopHeight,
+  handoff,
+  groundY,
+  drive,
+  footCycle,
+  jumpAt,
+  landed,
+  arrive,
+  lift,
+  speedUp,
+  startTime,
+  restUntil,
+  peekLevel,
+  focusY,
+  frozen,
+  frameAim,
+  map,
+  H,
+  ctxTop,
+  groundAt,
+  edge,
+  fg,
+  $,
+  flip,
+  goal,
+  pressed,
+  progress,
+  motionOK,
+  bg,
+  typing,
+  vista,
+  vapor,
+  costume,
+  isPaused,
+};
