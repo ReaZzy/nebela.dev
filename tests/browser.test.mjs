@@ -789,6 +789,28 @@ for (const engine of [chromium, webkit]) {
     );
 
     await suite.test(
+      "Essay arrows animate inside a fixed box and honor reduced motion",
+      async (t) => {
+        const page = await visit(browser, t, { width: 1200, reducedMotion: "no-preference" });
+        async function checkArrow(path) {
+          await page.goto(host + path);
+          await settleType(page);
+          const arrow = page.locator(".pen-arrow").first();
+          const active = () => arrow.evaluate((el) => el.getAnimations({ subtree: true }).length);
+          await arrow.hover();
+          assert.ok((await active()) > 0);
+          const size = await arrow.evaluate((el) => [el.clientWidth, el.clientHeight]);
+          await page.emulateMedia({ reducedMotion: "reduce" });
+          assert.equal(await active(), 0);
+          assert.deepEqual(await arrow.evaluate((el) => [el.clientWidth, el.clientHeight]), size);
+          await page.emulateMedia({ reducedMotion: "no-preference" });
+        }
+        await checkArrow("/");
+        await checkArrow("/blog/");
+      }
+    );
+
+    await suite.test(
       "Hover leaves icons still and selected photos have no underline",
       async (t) => {
         const page = await visit(browser, t, { width: 1440, reducedMotion: "no-preference" });
