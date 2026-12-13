@@ -912,7 +912,7 @@ function advance(delta) {
   drawFrame(delta);
   if (opening) {
     const t = time - began;
-    if (t > 0.666) stopOpening();
+    if (t > 0.5) stopOpening();
     else opening.refresh(t);
   }
 }

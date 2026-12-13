@@ -495,7 +495,11 @@
 #view .icon {
   flex: none;
 }
-.place .arrows[hidden] {
-  display: flex !important;
+:root:not([data-js]) .place .arrows {
   visibility: hidden;
+}
+.arrows button:disabled {
+  color: inherit;
+  opacity: 1;
+  cursor: default;
 }

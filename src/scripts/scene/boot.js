@@ -23,8 +23,7 @@ function boot(reloading) {
     costume.style.rotate = round(direction * (7 * (fall - 1) + 3 * press)) + "deg";
   }
 
-  // A footstep refreshes the negative, then the actual ink, from the heel out.
-  let heel, impressions;
+  let impressions;
   function electronicPaper(plate, inverse) {
     const { width: w, height: h } = plate.canvas;
     const frame = plate.getImageData(0, 0, w, h),
@@ -65,52 +64,55 @@ function boot(reloading) {
     const wet = inWater(progress * W);
     land(age, wet ? 12 : 36);
     if (age < 0.016) return;
-    if (heel == null || age < 0.138) heel = Math.round(progress * W + direction * u * 9);
-    const run = Math.max(heel, W - heel);
-    const level = wet ? surfaceAt(heel) : 0;
-    const reach = wet ? Math.hypot(run, 1.8 * Math.max(level, H - level)) : run;
-    const radius = phase(age, 0.12, 0.411) * run;
-    const a = Math.max(0, Math.floor(heel - radius)),
-      b = Math.min(W - 1, Math.ceil(heel + radius));
+    const half = W / 2;
+    const level = wet ? surfaceAt(progress * W) : 0;
+    const reach = wet ? Math.hypot(half, 1.8 * Math.max(level, H - level)) : half;
+    const trace = Math.ceil(half * phase(age, 0.055, 0.326));
     ctx.save();
     // Replay the heel strike and staggered reveal on reload, but paint
     // directly in the final palette without the two e-ink exposures.
     if (!reloading) {
       impressions ??= paperPasses();
       ctx.imageSmoothingEnabled = false;
-      ctx.globalAlpha = phase(age, 0.024, 0.143) * 0.61;
-      ctx.drawImage(impressions[0], 0, 0, W, H);
-      ctx.globalAlpha = 1;
     }
     const row = Math.max(3, Math.round(H / 42));
-    const levels = reloading ? [map.print] : [impressions[1], map.print];
+    const levels = reloading ? [map.print] : [...impressions, map.print];
     for (let j = 0; j < levels.length; j++) {
       ctx.save();
       ctx.beginPath();
       for (let y = 0, i = 0; y < H; y += row, i++) {
-        // On water the two refreshes ripple out from the swimmer.
-        // Only the ink changes. Each wave stays in its original position.
-        const stagger = wet ? 0 : (y / H) * 0.091;
-        const scan = age - j * 0.134 - stagger - (i % 4) * 0.008;
-        const r = reach * phase(scan, 0.084, wet ? 0.475 : 0.394);
-        const d = wet ? (y + row * 0.5 - level) * 1.8 : 0;
-        const spread = Math.round(Math.sqrt(Math.max(0, r * r - d * d)) / 3) * 3;
-        if (spread > 0) ctx.rect(Math.floor(heel - spread) - 2, y, 2 * spread + 4, row);
+        // Reveal the same stationary print from both edges. On water the
+        // fronts curve around the waterline and meet in the middle.
+        const stagger = wet ? 0 : (y / H) * 0.055;
+        const scan = age - j * 0.064 - stagger - (i % 4) * 0.005;
+        const r = reach * phase(scan, 0, wet ? 0.34 : 0.29);
+        const d = wet ? (Math.min(H, y + row * 0.5) - level) * 1.8 : 0;
+        const spread = Math.ceil(Math.sqrt(Math.max(0, r * r - d * d)));
+        if (spread >= half) ctx.rect(0, y, W, row);
+        else if (spread > 0) {
+          ctx.rect(0, y, spread, row);
+          ctx.rect(W - spread, y, spread, row);
+        }
       }
       ctx.clip();
       ctx.clearRect(0, 0, W, H);
       ctx.imageSmoothingEnabled = levels[j] === map.print;
+      if (!reloading && j === 0) ctx.globalAlpha = 0.61;
       ctx.drawImage(levels[j], 0, 0, W, H);
       ctx.restore();
     }
-    if (!wet && b > a) {
+    if (!wet && trace > 0) {
       ctx.strokeStyle = nightInk() ? "#a4f6b6" : "#116939";
       ctx.lineWidth = 1.35;
       ctx.lineJoin = "round";
-      ctx.globalAlpha = 1 - phase(age, 0.35, 0.564);
+      ctx.globalAlpha = 1 - phase(age, 0.28, 0.46);
       ctx.beginPath();
       let tracing = false;
-      for (let x = a; x <= b; x++) {
+      for (let x = 0; x < W; x++) {
+        if (x === trace && trace < half) {
+          tracing = false;
+          x = W - trace;
+        }
         const y = map.edge[x];
         if (inWater(x) || map.strength(x, y) < 0.75 || y < 0) {
           tracing = false;

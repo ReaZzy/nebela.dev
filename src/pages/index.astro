@@ -41,13 +41,7 @@ const schema = { "@type": "WebSite", url: absolute("/"), name: ME.name, author: 
               stroke-linecap="round"
               stroke-linejoin="round"
             >
-              <path class="quill" pathLength="1" d="M3 16C13 13 32 13 43 14" stroke-width="3.15" />
-              <path
-                class="nib"
-                pathLength="1"
-                d="M32 4Q38 11 44 14Q37 17 31 24"
-                stroke-width="3.15"
-              />
+              <path d="M3 16C13 13 32 13 43 14M32 4Q38 11 44 14Q37 17 31 24" stroke-width="3.15" />
             </svg>
           </span>
         </a>
@@ -73,11 +67,11 @@ const schema = { "@type": "WebSite", url: absolute("/"), name: ME.name, author: 
             <span>View {ridge.frames[0].caption}</span>
             <Icon name="forward" />
           </a>
-          <div class="arrows" hidden>
-            <button type="button" aria-label="Previous landscape">
+          <div class="arrows">
+            <button type="button" disabled aria-label="Previous landscape">
               <Icon name="back" />
             </button>
-            <button type="button" aria-label="Next landscape">
+            <button type="button" disabled aria-label="Next landscape">
               <Icon name="forward" />
             </button>
           </div>

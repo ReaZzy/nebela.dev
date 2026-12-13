@@ -156,6 +156,13 @@ for (const engine of [chromium, webkit]) {
       await page.goto(host + "/");
       await page.addInitScript(() => {
         window.ridgeFrames = [];
+        const rect = CanvasRenderingContext2D.prototype.rect;
+        window.revealEdges = new Set();
+        CanvasRenderingContext2D.prototype.rect = function (x, y, w, h) {
+          if (this.canvas.classList.contains("opening") && w > 0 && w < innerWidth / 2)
+            window.revealEdges.add(x === 0 ? "left" : "right");
+          return rect.call(this, x, y, w, h);
+        };
         const draw = CanvasRenderingContext2D.prototype.drawImage;
         CanvasRenderingContext2D.prototype.drawImage = function (source, ...args) {
           if (this.canvas.classList.contains("opening")) {
@@ -175,6 +182,10 @@ for (const engine of [chromium, webkit]) {
         .evaluate((el) => el.getBoundingClientRect().bottom);
       const frames = await page.evaluate(() => window.ridgeFrames);
       assert.ok(frames.length > 1);
+      assert.deepEqual(await page.evaluate(() => [...window.revealEdges].sort()), [
+        "left",
+        "right",
+      ]);
       assert.ok(frames.every((frame) => frame.fullColor && Math.abs(frame.bottom - bottom) < 1));
       const pose = await page.locator(".actor").evaluate((el) => el.style.transform);
       await page.waitForFunction(
@@ -236,6 +247,12 @@ for (const engine of [chromium, webkit]) {
                 () => document.readyState !== "loading" && document.querySelector("main")
               );
               initial = await page.evaluate(measure);
+              if (path === "/") {
+                const controls = await page
+                  .locator(".pen-arrow, .place .icon")
+                  .evaluateAll((icons) => icons.map((icon) => getComputedStyle(icon).visibility));
+                assert.deepEqual(controls, Array(4).fill("visible"));
+              }
             } finally {
               resume();
             }

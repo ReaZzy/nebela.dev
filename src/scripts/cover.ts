@@ -41,7 +41,6 @@ function select(index: number, focus = false) {
 }
 
 rail.setAttribute("role", "toolbar");
-arrows.hidden = false;
 const orient = () =>
   rail.setAttribute("aria-orientation", small.matches ? "horizontal" : "vertical");
 small.addEventListener("change", orient);
@@ -76,9 +75,10 @@ frames.forEach((frame, i) => {
     }
   });
 });
-arrows
-  .querySelectorAll("button")
-  .forEach((el, i) => el.addEventListener("click", () => select(selected + (i ? 1 : -1))));
+arrows.querySelectorAll("button").forEach((el, i) => {
+  el.addEventListener("click", () => select(selected + (i ? 1 : -1)));
+  el.disabled = false;
+});
 document
   .querySelector(".land")!
   .addEventListener("travel", (event) => select(selected + (event as CustomEvent<number>).detail));
