@@ -1,7 +1,11 @@
+import { initCover } from "./cover";
+import { warmRenderer } from "./scene/renderer.js";
 import { places, type Scene } from "@/content/terrain";
 import {
   changingPlace,
-  mount,
+  prepareScene,
+  pick,
+  bindScene,
   setPaused,
   step,
   cycle,
@@ -22,18 +26,29 @@ let paused = reduce.matches;
 let visible = false;
 let frame = 0,
   last = 0;
-let version = 0;
+let field = document.querySelector<HTMLElement>(".field")!;
+let pending: AbortController | undefined;
+declare global {
+  interface Window {
+    landscapeRequest?: { id: string; pair: Promise<[Response, Response]> };
+  }
+}
+// Cache the eight pairs as compressed files. Decoded full-size images
+// can be released as soon as the renderer has sampled their colours.
+const sources = new Map<string, Promise<[Blob, Blob]>>();
 let selected = 0;
 let stamp = "";
 let crossing = 0;
+let travel = 0;
+let morph = false;
+let preparingTheme = false;
+let morphGen = 0;
+let outgoingBottom: number | undefined;
+let glide: Animation | undefined;
+let incoming: Scene | undefined;
 let changing = false;
 let lastTurn = -Infinity;
-let pendingRole: "walk" | "code" | null = desk ? "code" : "walk";
-let morphGen = 0;
-let outgoingBottom: number | null = null;
-let pendingRoute: { art: Scene; character: "walk" | "code"; isCover: boolean } | null = null;
-let currentField = document.querySelector<HTMLElement>(".field")!;
-export function turning() {
+function turning() {
   return changing || changingPlace() || performance.now() - lastTurn < 290;
 }
 const names: Record<string, string> = {
@@ -45,11 +60,10 @@ const names: Record<string, string> = {
 };
 
 function tick(now: number) {
-  const elapsed = now - last;
-  if (!last || elapsed >= 1000 / 60 - 1) {
-    step(last ? Math.min(elapsed / 1000, 0.065) : 0);
-    last = now;
-  }
+  // Use elapsed time at the display's refresh rate. A 16 ms cutoff
+  // discards every other frame on a 90 Hz display.
+  step(last ? Math.min((now - last) / 1000, 0.065) : 0);
+  last = now;
   if ((visible || changingPlace()) && !paused && !document.hidden) {
     frame = requestAnimationFrame(tick);
   } else {
@@ -58,7 +72,8 @@ function tick(now: number) {
   }
 }
 function sync() {
-  const running = (visible || changingPlace()) && !paused && !document.hidden;
+  const running =
+    (visible || changingPlace()) && !paused && !document.hidden && !!land.dataset.ready;
   land.dataset.paused = String(paused);
   land.dataset.running = String(running);
   motion.title = paused ? "Play motion" : "Pause motion";
@@ -78,46 +93,40 @@ function loadMotion() {
   setPaused(paused);
   sync();
 }
-const imageCache = new Map<string, Promise<HTMLImageElement>>();
-const preloadBag = (window as Window & { landPreload?: Record<string, Promise<HTMLImageElement>> })
-  .landPreload;
-function load(src: string, priority: "high" | "auto" = "high") {
-  let pending = imageCache.get(src);
-  if (!pending) {
-    const preloaded = preloadBag?.[src];
-    if (preloaded) {
-      delete preloadBag[src];
-      pending = preloaded;
-    } else {
-      pending = (async () => {
-        const image = new Image();
-        image.fetchPriority = priority;
-        image.decoding = "async";
-        image.src = src;
-        await image.decode();
-        return image;
-      })();
-    }
-    pending.catch(() => imageCache.delete(src));
-    imageCache.set(src, pending);
+async function load(id: string) {
+  const request = window.landscapeRequest;
+  delete window.landscapeRequest;
+  const [photo, mask] = await (request?.id === id
+    ? request.pair
+    : Promise.all([fetch("/photos/" + id + ".jpg"), fetch("/scenes/" + id + ".png")]));
+  if (!photo.ok || !mask.ok) throw new Error("Missing photograph or mask for " + id);
+  return Promise.all([photo.blob(), mask.blob()]);
+}
+function sourceFor(id: string) {
+  let pair = sources.get(id);
+  if (!pair) {
+    pair = load(id);
+    sources.set(id, pair);
+    pair.catch(() => sources.delete(id));
   }
-  return pending;
+  return pair;
 }
 let interests = document.querySelectorAll<HTMLButtonElement>(".intro [data-interest]");
 let pageControls: AbortController | undefined;
-function savedScene(): Scene {
+// Client-side navigation reuses the landscape and skips the head's
+// first-paint script. Use the same URL, history and session precedence.
+function sceneFor(url: URL | Location, historyScene?: string): Scene {
+  let stored: string | null = null;
   try {
-    const stored = sessionStorage.getItem("reading-scene");
-    if (stored && places.some((p) => p.id === stored)) return stored as Scene;
+    stored = sessionStorage.getItem("reading-scene");
   } catch {
     /* Optional storage */
   }
-  return places[0].id;
-}
-function prefetchScene(id: string) {
-  const place = places.find((p) => p.id === id)?.id ?? places[0].id;
-  void load("/photos/" + place + ".jpg", "auto").catch(() => {});
-  void load("/scenes/" + place + ".png", "auto").catch(() => {});
+  const saved =
+    url.pathname === "/"
+      ? (new URLSearchParams(url.search).get("scene") ?? historyScene ?? stored)
+      : stored;
+  return places.find((p) => p.id === saved)?.id ?? places[0].id;
 }
 function describe(name: string) {
   for (const button of interests) {
@@ -139,7 +148,7 @@ function updateActorControls() {
     actor.disabled = false;
     actor.removeAttribute("aria-hidden");
     actor.setAttribute("aria-keyshortcuts", "ArrowLeft ArrowRight");
-    describe(land.dataset.character === "code" ? "walk" : land.dataset.character || "walk");
+    describe(land.dataset.character || "walk");
   }
 }
 function cross(direction: number) {
@@ -147,76 +156,116 @@ function cross(direction: number) {
   land.dispatchEvent(new CustomEvent("travel", { detail: direction }));
   crossing = 0;
 }
-async function render(direction = 0, morph = false) {
+function retryLocally() {
+  if (pending) return;
+  stamp = "";
+  void render();
+}
+async function render(nextTheme?: string) {
+  if (preparingTheme && !nextTheme) return;
   if (!land.clientWidth || !land.clientHeight) return;
-  const field = document.querySelector<HTMLElement>(".field");
-  if (!field) return;
-  const { id } = places[selected];
+  // A palette swap must not wait on a different, still-downloading scene.
+  // The theme observer resumes the latest selection after the swap.
+  const index = nextTheme ? pick : selected;
+  const { id } = places[index];
+  const theme = nextTheme ?? document.documentElement.dataset.theme;
   const key = [
     id,
     document.body.className,
-    pendingRole ?? "",
+    innerHeight,
     land.clientWidth,
     land.clientHeight,
-    innerHeight,
+    document.body.clientHeight,
+    devicePixelRatio,
     Math.round(field.getBoundingClientRect().height),
-    document.documentElement.dataset.theme,
+    theme,
   ].join("/");
-  if (stamp === key && !morph) return;
+  if (stamp === key) return;
   stamp = key;
-  const token = ++version;
-  let pair;
+  pending?.abort();
+  pending = new AbortController();
+  const { signal } = pending;
+  warmRenderer();
+  let mount: Awaited<ReturnType<typeof prepareScene>>;
   try {
-    pair = await Promise.all([load("/photos/" + id + ".jpg"), load("/scenes/" + id + ".png")]);
-  } catch {
-    if (token === version) {
+    mount = await prepareScene({
+      index,
+      sources: sourceFor(id),
+      travel: nextTheme ? 0 : travel,
+      morph: !nextTheme && morph,
+      desk,
+      callback: cross,
+      signal,
+      retry: retryLocally,
+      dark: theme === "dark",
+    });
+  } catch (error) {
+    if (!signal.aborted) {
+      console.error("Could not display the landscape", error);
+      pending = undefined;
+      sources.delete(id);
       land.dataset.fallback = "";
       stamp = "";
       changing = false;
     }
     return;
   }
-  if (token !== version) return;
-  const [photo, mask] = pair;
-  const kind = await mount(
-    selected,
-    Object.assign(photo, { mask }),
-    direction,
-    cross,
-    () => token === version,
-    { morph, role: pendingRole }
-  );
-  if (token !== version) return;
-  changing = false;
-  if (kind) land.dataset.character = kind === "travel" ? "walk" : kind;
-  updateActorControls();
-  motion.hidden = false;
-  sync();
+  if (!mount) return;
+  const commit = () => {
+    const kind = mount();
+    if (!kind) return;
+    delete land.dataset.fallback;
+    pending = undefined;
+    if (!nextTheme) {
+      changing = morph = false;
+      travel = 0;
+    }
+    land.dataset.character = kind === "travel" ? "walk" : kind;
+    updateActorControls();
+    motion.hidden = false;
+    sync();
+  };
+  if (nextTheme) return commit;
+  commit();
 }
-export function setScene(
-  id: Scene,
-  options: { morph?: boolean; role?: "walk" | "code" | null } = {}
-) {
+// A native view transition snapshots its callback's result. Prepare while
+// the current scene is still moving, then install it in that callback.
+export interface ThemePreparation {
+  theme: string;
+  ready?: Promise<(() => void) | undefined>;
+}
+land.addEventListener("prepare-theme", (event) => {
+  const { detail } = event as CustomEvent<ThemePreparation>;
+  if (!land.dataset.ready) return;
+  preparingTheme = true;
+  detail.ready = render(detail.theme).then((commit) => () => {
+    preparingTheme = false;
+    commit?.();
+  });
+});
+
+function setScene(id: Scene, fromNavigation = false) {
   selected = Math.max(
     0,
     places.findIndex((p) => p.id === id)
   );
-  if (options.role !== undefined) pendingRole = options.role;
-  desk = id === "desk" || pendingRole === "code";
-  if (land.dataset.art !== id || options.morph) {
+  travel = crossing;
+  morph = fromNavigation;
+  if (land.dataset.ready && (land.dataset.art !== id || morph)) {
     changing = true;
     lastTurn = performance.now();
   }
   land.dataset.art = id;
-  if (options.morph) stamp = "";
-  void render(crossing, Boolean(options.morph));
+  if (morph) stamp = "";
+  void render();
 }
 function nextCharacter() {
   if (desk) return;
   const kind = cycle();
   if (kind) describe(kind === "travel" ? "walk" : kind);
 }
-function bindPageControls() {
+function bindPageControls(fromNavigation = false) {
+  bindScene(field);
   pageControls?.abort();
   pageControls = new AbortController();
   const { signal } = pageControls;
@@ -234,13 +283,19 @@ function bindPageControls() {
         { signal }
       );
     }
-    describe(land.dataset.character === "code" ? "walk" : land.dataset.character || "walk");
+    describe(land.dataset.character || "walk");
   }
   const brand = document.querySelector<HTMLButtonElement>("button.brand");
   if (!desk && brand) {
     brand.disabled = false;
     brand.addEventListener("click", nextCharacter, { signal });
   }
+  const rail = field.querySelector<HTMLElement>(".rail");
+  const initial = fromNavigation
+    ? sceneFor(location, history.state?.scene)
+    : (document.documentElement.dataset.scene as Scene) || places[0].id;
+  if (rail) initCover(rail, initial, setScene, turning, signal, fromNavigation);
+  else setScene(initial, fromNavigation);
 }
 actor.addEventListener("click", nextCharacter);
 actor.addEventListener("keydown", (event) => {
@@ -301,25 +356,29 @@ new IntersectionObserver(([entry]) => {
   sync();
 }).observe(land);
 const refresh = () => void render();
-const resize = new ResizeObserver(refresh);
+let resizeTimer = 0;
+const resize = new ResizeObserver(() => {
+  // The initial selection is requested directly. Coalesce live resizes
+  // without interrupting the character or repeatedly decoding its photo.
+  clearTimeout(resizeTimer);
+  resizeTimer = window.setTimeout(refresh, 90);
+});
 resize.observe(land);
-resize.observe(currentField);
+resize.observe(field);
 new MutationObserver(refresh).observe(document.documentElement, {
   attributes: true,
   attributeFilter: ["data-theme"],
 });
-
 const landscapeRoutes = new Set(["/", "/about/", "/blog/"]);
 document.addEventListener("astro:before-preparation", (event) => {
-  const nav = event as Event & { to?: URL };
+  const nav = event as Event & { to?: URL; navigationType?: string };
   const targetPath = nav.to?.pathname.replace(/\/?$/, "/");
-  if (!targetPath || !landscapeRoutes.has(targetPath)) return;
+  if (!nav.to || !targetPath || !landscapeRoutes.has(targetPath)) return;
   morphGen++;
   document.documentElement.dataset.landMorph = "";
-  const nextScene = new URLSearchParams(nav.to?.search).get("scene") || savedScene();
-  prefetchScene(nextScene);
+  const saved = nav.navigationType === "traverse" ? history.state?.scene : undefined;
+  void sourceFor(sceneFor(nav.to, saved));
 });
-
 document.addEventListener("astro:before-swap", (event) => {
   const swap = event as Event & {
     newDocument: Document;
@@ -335,21 +394,13 @@ document.addEventListener("astro:before-swap", (event) => {
     nextRoot.dataset.landMorph = "";
   }
   const incomingLand = swap.newDocument.querySelector<HTMLElement>(".land");
-  if (incomingLand && land.dataset.ready) {
-    // Hold the current actor width and vertical baseline across the swap so
-    // the character never snaps to the destination size before the morph starts.
-    actor.style.width = actor.offsetWidth + "px";
-    outgoingBottom = land.getBoundingClientRect().bottom;
-  } else {
-    outgoingBottom = null;
-  }
-  pendingRoute = incomingLand
-    ? {
-        art: (incomingLand.dataset.art as Scene) || "cottage",
-        character: (incomingLand.dataset.character as "walk" | "code") || "walk",
-        isCover: Boolean(swap.newDocument.querySelector(".rail")),
-      }
-    : null;
+  incoming = incomingLand?.dataset.art as Scene | undefined;
+  outgoingBottom = incoming && land.dataset.ready ? land.getBoundingClientRect().bottom : undefined;
+  pending?.abort();
+  pending = undefined;
+  preparingTheme = false;
+  clearTimeout(resizeTimer);
+  pageControls?.abort();
   const gen = morphGen;
   const clear = () => {
     if (gen === morphGen) delete document.documentElement.dataset.landMorph;
@@ -362,42 +413,32 @@ document.addEventListener("astro:before-swap", (event) => {
 });
 
 document.addEventListener("astro:after-swap", () => {
-  const nextField = document.querySelector<HTMLElement>(".field");
-  if (nextField && nextField !== currentField) {
-    resize.unobserve(currentField);
-    currentField = nextField;
-    resize.observe(currentField);
-  }
+  const next = document.querySelector<HTMLElement>(".field");
+  if (!next || !incoming || !land.isConnected) return;
+  resize.unobserve(field);
+  field = next;
+  resize.observe(field);
   land.dataset.persisted = "";
-  // Immediately stretch the sky to cover the new page height so the top of
-  // the viewport never flashes uncolored while the destination print builds.
+  glide?.cancel();
+  // Cover a taller page immediately, even while the next print is pending.
   land.style.setProperty("--altitude", document.body.clientHeight + "px");
-  const prevBottom = outgoingBottom;
-  outgoingBottom = null;
-  if (prevBottom !== null && !paused && !reduce.matches) {
-    const deltaY = prevBottom - land.getBoundingClientRect().bottom;
-    if (Math.abs(deltaY) > 2 && Math.abs(deltaY) < 260) {
-      land.getAnimations().forEach((a) => a.cancel());
-      land.animate([{ transform: `translateY(${deltaY}px)` }, { transform: "translateY(0)" }], {
-        duration: 420,
-        easing: "cubic-bezier(0.18, 0.75, 0.22, 1)",
-      });
+  if (outgoingBottom !== undefined && !paused && !reduce.matches) {
+    const delta = outgoingBottom - land.getBoundingClientRect().bottom;
+    if (Math.abs(delta) > 2 && Math.abs(delta) < 260) {
+      glide = land.animate(
+        [{ transform: `translateY(${delta}px)` }, { transform: "translateY(0)" }],
+        {
+          duration: 420,
+          easing: "cubic-bezier(0.18, 0.75, 0.22, 1)",
+        }
+      );
     }
   }
-  const route = pendingRoute;
-  pendingRoute = null;
-  if (route) {
-    desk = route.art === "desk" || route.character === "code";
-    bindPageControls();
-    if (!route.isCover) {
-      setScene(savedScene(), { morph: true, role: route.character });
-    }
-  } else {
-    bindPageControls();
-  }
+  desk = incoming === "desk";
+  land.dataset.art = incoming;
+  incoming = undefined;
+  bindPageControls(true);
 });
 
-bindPageControls();
 loadMotion();
-// The cover chooses its initial scene from history in cover.ts.
-if (!document.querySelector(".rail")) setScene(savedScene(), { role: desk ? "code" : "walk" });
+bindPageControls();

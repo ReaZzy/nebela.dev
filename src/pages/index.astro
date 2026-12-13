@@ -37,7 +37,12 @@ const schema = { "@type": "WebSite", url: absolute("/"), name: ME.name, author: 
         </a>
       </section>
       <div class="prints">
-        <div class="rail" role="group" aria-label="Landscape previews">
+        <div
+          class="rail"
+          role="group"
+          aria-label="Landscape previews"
+          style={{ "--frames": ridge.frames.length }}
+        >
           {ridge.frames.map((frame, i) => (
             <a
               class="frame"
@@ -61,6 +66,28 @@ const schema = { "@type": "WebSite", url: absolute("/"), name: ME.name, author: 
             data-astro-reload
           >
             <span>View {ridge.frames[0].caption}</span>
+            <script is:inline>
+              // Restore the caption before the inline arrow takes its position.
+              (() => {
+                if (document.querySelector(".land[data-persisted]")) return;
+                const previous = document.documentElement.dataset.scene;
+                const frames = [...document.querySelectorAll(".frame")];
+                const frame = frames.find((el) => el.dataset.place === previous) ?? frames[0];
+                frame.setAttribute("role", "button");
+                frame.setAttribute("aria-pressed", "true");
+                // The first caption and scroll position already match the HTML.
+                // Avoid forcing layout while the rest of the page is parsing.
+                if (frame === frames[0]) return;
+                const view = document.getElementById("view");
+                view.href = frame.href;
+                view.querySelector("span").textContent = "View " + frame.dataset.label;
+                // The last frame can be offscreen on short phones. Set the same
+                // scroll position as the toolbar before waiting for its module.
+                const rail = frame.parentElement;
+                if (matchMedia("(max-width:48rem)").matches && rail.scrollWidth > rail.clientWidth)
+                  rail.scrollLeft = frame.offsetLeft - (rail.offsetWidth - frame.offsetWidth) / 2;
+              })();
+            </script>
             <Icon name="forward" />
           </a>
           <div class="arrows">
@@ -74,27 +101,6 @@ const schema = { "@type": "WebSite", url: absolute("/"), name: ME.name, author: 
         </div>
       </div>
     </main>
-    <script is:inline>
-      // Match the restored thumbnail and caption before the animation module loads.
-      (() => {
-        let stored = null;
-        try {
-          stored = sessionStorage.getItem("reading-scene");
-        } catch {}
-        const previous =
-          new URLSearchParams(location.search).get("scene") ?? history.state?.scene ?? stored;
-        const frames = [...document.querySelectorAll(".frame")];
-        const frame = frames.find((el) => el.dataset.place === previous) ?? frames[0];
-        frame.setAttribute("role", "button");
-        frame.setAttribute("aria-pressed", "true");
-        const view = document.getElementById("view");
-        view.href = frame.href;
-        view.querySelector("span").textContent = "View " + frame.dataset.label;
-      })();
-    </script>
   </div>
-  <Landscape selectable />
+  <Landscape />
 </Layout>
-<script>
-  import "@/scripts/cover";
-</script>

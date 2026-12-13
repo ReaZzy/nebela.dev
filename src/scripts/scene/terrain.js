@@ -12,6 +12,7 @@ import {
   time,
   nightInk,
   fg,
+  saveForeground,
   direction,
   rig,
   $,
@@ -210,7 +211,7 @@ function splashAt(x, power) {
 function drawSpray() {
   if (!trek.spray.length) return;
   const foam = nightInk() ? "#dcefe8" : "#1d544a";
-  fg.save();
+  saveForeground();
   fg.lineCap = "round";
   for (let k = trek.spray.length - 1; k >= 0; --k) {
     const { x, at, power } = trek.spray[k];
@@ -252,7 +253,7 @@ function drawSpray() {
 function contactWake(x, y, travel, intensity) {
   const paper = !nightInk();
   const width = travel ? 42 : 62 * skiffWidth();
-  fg.save();
+  saveForeground();
   fg.translate(x, y);
   fg.scale(direction * u, u);
   fg.lineCap = "round";
@@ -429,7 +430,7 @@ function swimPose(x, y, delta) {
 }
 // The two quiet characters need somewhere dry for a camera and a laptop.
 function skiff(x, y) {
-  fg.save();
+  saveForeground();
   fg.translate(x, y);
   fg.scale(direction * u * skiffWidth(), u);
   fg.lineCap = fg.lineJoin = "round";
@@ -635,7 +636,7 @@ function canopy(x, baseY, spread) {
 function iceSkim(x, y) {
   const n = trek.slide;
   if (n < 0.04) return;
-  fg.save();
+  saveForeground();
   fg.translate(x, y);
   fg.scale(direction * u, u);
   fg.globalAlpha = n;

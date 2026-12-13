@@ -1,6 +1,7 @@
 ---
 import { ClientRouter } from "astro:transitions";
 import { ME, absolute } from "@/constants/me";
+import { skyPalette } from "@/scripts/scene/palette.js";
 import "@/styles/global.css";
 import "@/styles/motion.css";
 
@@ -23,6 +24,10 @@ interface Props {
 }
 
 const { title, description, page, schema, image, imageAlt } = Astro.props;
+const landscape = ["cover", "archive", "profile", "lost"].includes(page);
+const swatches = Object.fromEntries(
+  Object.entries(skyPalette).map(([id, { green, key }]) => [id, [green, key]])
+);
 const error = page === "lost";
 const morphable = page === "cover" || page === "archive" || page === "profile";
 const path = error ? "" : Astro.url.pathname.replace(/\/?$/, "/");
@@ -60,7 +65,7 @@ const preview = image || `/og/${path.slice(1, -1) || "home"}.png`;
         if (performance.getEntriesByType("navigation")[0]?.type === "reload")
           root.dataset.reload = "";
         window.addEventListener("pagereveal", (event) => {
-          root.toggleAttribute("data-navigation", Boolean(event.viewTransition));
+          if (event.viewTransition) root.dataset.navigation = "";
         });
         let theme;
         try {
@@ -74,7 +79,39 @@ const preview = image || `/og/${path.slice(1, -1) || "home"}.png`;
               : "light";
       })();
     </script>
-    <script is:inline src="/fonts/type.js"></script>
+    {landscape && <script is:inline define:vars={{ swatches, cover: page === "cover" }}>
+      // Discover the actual negative and mask before fonts and the landscape
+      // module finish downloading. The preview and toolbar use this same id.
+      if (!document.querySelector(".land[data-persisted]")) {
+        const root = document.documentElement;
+        let stored;
+        try {
+          stored = sessionStorage.getItem("reading-scene");
+        } catch {}
+        const saved = cover
+          ? (new URLSearchParams(location.search).get("scene") ?? history.state?.scene ?? stored)
+          : stored;
+        const id = typeof saved === "string" && Object.hasOwn(swatches, saved) ? saved : "cottage";
+        root.dataset.scene = id;
+        if (cover) {
+          root.style.setProperty("--scene-green", swatches[id][0]);
+          root.style.setProperty("--scene-key", swatches[id][1]);
+        }
+        if (!matchMedia("(forced-colors: active), print").matches) {
+          // Reuse these exact requests. Some engines download a fetch
+          // preload a second time when the module requests the same URL.
+          const pair = Promise.all([
+            fetch("/photos/" + id + ".jpg", { priority: "high" }),
+            fetch("/scenes/" + id + ".png", { priority: "high" }),
+          ]);
+          window.landscapeRequest = { id, pair };
+          pair.catch(() => {}); // The module handles a failed or unavailable network.
+        }
+      }
+    </script>}
+    {page !== "reader" && <link rel="preload" href="/fonts/pixel.js" as="script" />}
+    <script is:inline src="/fonts/text.js"></script>
+    {page !== "reader" && <script is:inline src="/fonts/pixel.js"></script>}
     {morphable && <ClientRouter fallback="swap" />}
     <title>{title}</title>
     <meta name="description" content={description} />

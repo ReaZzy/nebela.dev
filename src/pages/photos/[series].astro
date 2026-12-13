@@ -115,7 +115,7 @@ const description = named
                   style={`--ratio:${frame.ratio ?? frame.width / frame.height};--natural:${frame.width}px`}
                   src={frame.src}
                   alt={frame.alt}
-                  loading={i ? "lazy" : "eager"}
+                  loading="lazy"
                 />
               </a>
               <figcaption>
@@ -149,6 +149,18 @@ const description = named
               </figcaption>
             </figure>
           ))}
+          <script is:inline>
+            // :target may not be set until after the first paint. Start only the linked photo.
+            (() => {
+              const album = document.querySelector(".album");
+              const target = document.getElementById(location.hash.slice(1));
+              const frame = target?.parentElement === album ? target : album.firstElementChild;
+              frame.classList.add("initial");
+              const image = frame.querySelector("img");
+              image.fetchPriority = "high";
+              image.loading = "eager";
+            })();
+          </script>
         </div>
       </div>
       <nav class="series-links" aria-label="Photo series">

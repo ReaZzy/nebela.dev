@@ -10,11 +10,10 @@ import "@/styles/characters.css";
 import "@/styles/landscape.css";
 
 interface Props {
-  selectable?: boolean;
   character?: "walk" | "code";
 }
-const { character = "walk", selectable = false } = Astro.props;
-const firstPaint = await landscapePreview(selectable);
+const { character = "walk" } = Astro.props;
+const firstPaint = await landscapePreview();
 const desk = character === "code";
 const scene = desk ? "desk" : "cottage";
 ---
@@ -27,13 +26,14 @@ const scene = desk ? "desk" : "cottage";
   data-paused="true"
 >
   <div class="preview-crop" aria-hidden="true">
-    <canvas class="impression"></canvas>
+    <canvas class="impression" hidden></canvas>
   </div>
   <div class="plate">
     <div class="sky" aria-hidden="true"></div>
     <div class="print" aria-hidden="true"></div>
     <canvas class="smoke" aria-hidden="true" width="300" height="210" hidden></canvas>
     <canvas class="outside" aria-hidden="true"></canvas>
+    <canvas class="effects" aria-hidden="true"></canvas>
     <button class="actor" type="button" aria-hidden="true" disabled>
       <span class="costume">
         <span class="pose">

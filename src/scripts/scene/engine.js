@@ -19,7 +19,7 @@ import {
   shift,
   rot,
 } from "./math.js";
-import { exchangeTimes } from "./exchange.js";
+import { renderPrint } from "./renderer.js";
 import {
   trek,
   roaming,
@@ -37,14 +37,12 @@ import {
   landPose,
   drawSpray,
 } from "./terrain.js";
-import { animatePlace, cloudStamp } from "./weather.js";
-import { crosswind, skyImpression, skyPalette } from "./sky.js";
+import { crosswind as gust, skyPalette } from "./palette.js";
 import { swingEye } from "./rig.js";
-import { composition } from "./frame.js";
+import { project } from "./frame.js";
 import { framingFor } from "./crop.js";
-import { finishPrint, inkRows } from "./print.js";
+import { effectStrip } from "./effects.js";
 import { boot } from "./boot.js";
-import { readCachedLand, writeCachedLand } from "./cache.js";
 const $ = (selector, parent = document) => parent.querySelector(selector);
 const root = $(".land"),
   vista = $(".plate", root),
@@ -54,20 +52,21 @@ const root = $(".land"),
   flip = $(".pose", root),
   vapor = $(".smoke", root),
   vap = vapor.getContext("2d"),
-  bg = $(".outside", root).getContext("2d"),
+  bg = $(".effects", root).getContext("2d"),
   fg = $(".inside", root).getContext("2d"),
   airSpace = $(".sky", root);
-const expanded = root.matches(".archive > .land, .profile > .land");
+let expanded, canTravel, photoPair, field, book;
+let displayScale = 1;
+const hover = matchMedia("(hover: hover)");
+const crosswind = (t, x) => gust(t, x, places[pick].id, W, direction);
 const cast = [...flip.children].map((node) => node.cloneNode(true));
 const roles = ["travel", "photo", "run", "code"];
-const book = $("#reading-prop")?.content.querySelector(".book");
 let reading = false;
 const nightInk = () => document.documentElement.dataset.theme === "dark";
 const motionOK = () => !isPaused;
 const frozen = () => isPaused;
 const placeIndex = (i) => (i + places.length) % places.length;
 const changingPlace = () => !!handoff;
-const canTravel = () => document.body.classList.contains("cover");
 
 let kind = "travel",
   rig,
@@ -98,7 +97,7 @@ let lift = 0,
 let typed = 0,
   manualAt = -40,
   typedAt = -40,
-  sourceWords = $(".read h1,.posts h2,.intro h1,h1")?.textContent.trim() || "Writing";
+  sourceWords = "";
 let W = 0,
   H = 0,
   u = 1,
@@ -125,11 +124,24 @@ function groundAt(x) {
   return mix(pathHeights[Math.floor(v)], pathHeights[Math.ceil(v)], fract(v));
 }
 let handoff = null;
+let weatherStart;
+function animatePlace() {
+  if (handoff) {
+    // The outgoing air is a still. Fade that one layer without resampling
+    // the whole viewport into the effects buffer on every frame.
+    handoff.air.style.opacity = String(1 - phase(handoff.elapsed, 0, 0.32));
+    return;
+  }
+  weatherStart ??= isPaused ? time - 0.38 : time;
+  if (map.air.hidden) map.air.hidden = false;
+  map.paint("air", time, isPaused ? 1 : phase(time - weatherStart, 0, 0.38), isPaused);
+}
 function previousRidge() {
   if (!map || !motionOK() || !pathHeights) return null;
   // Carry the current air and water into the first instant of the turn.
-  const air = draw(W, fxHeight);
-  air.drawImage(bg.canvas, 0, 0, W, fxHeight);
+  const air = draw(W, fxHeight, false);
+  air.drawImage(map.air, 0, 0, W, fxHeight);
+  back.snapshot(air);
   if (!vapor.hidden) {
     const rect = vapor.getBoundingClientRect(),
       land = vista.getBoundingClientRect();
@@ -143,7 +155,6 @@ function previousRidge() {
   }
   return {
     air: air.canvas,
-    print: handoff?.ctx.canvas || map.print,
     W,
     H: handoff?.height || H,
     edge: Float32Array.from(rim, (y) => H - y),
@@ -155,64 +166,38 @@ function previousRidge() {
 }
 function finishRidge() {
   if (!handoff) return;
+  handoff.air.remove();
   if (map === handoff.next) {
     pathHeights = handoff.next.feet;
     rim = handoff.next.edge;
     ridgeFill.replaceChildren(map.print);
+    map.overlay = map.timing = undefined;
   }
   handoff = null;
-  avatar.style.width = "";
   vapor.style.opacity = "";
 }
-function rebuildRidge(old, mode, dir = 1) {
-  if (!old || !map || old.W !== W || !motionOK()) return;
-  if (
-    old.print === map.print &&
-    old.H === H &&
-    Math.abs(old.scale - u) < 0.005 &&
-    old.kind === kind
-  )
-    return;
-  const height = Math.max(old.H, H);
-  // Only the moving dissolve uses a lighter buffer. Its final frame is
-  // replaced with the full-resolution ink canvas.
-  const density = Math.min(devicePixelRatio || 1, 1.5, Math.sqrt(620000 / (W * height)));
-  const w = Math.ceil(W * density),
-    h = Math.ceil(height * density);
-  const ctx = draw(w, h);
-  const plane = (print, size) => {
-    ctx.clearRect(0, 0, w, h);
-    ctx.drawImage(print, 0, h - (size * h) / height, w, (size * h) / height);
-    return new Uint32Array(ctx.getImageData(0, 0, w, h).data.buffer);
-  };
-  const b = plane(map.print, H),
-    a = plane(old.print, old.H);
-  const pixels = ctx.createImageData(w, h);
-  const img = new Uint32Array(pixels.data.buffer);
-  const target = Float32Array.from(map.edge, (y) => H - y);
-
-  const sizing = mode === "size";
-  const from = old.actor;
-  const distance = Math.max(from, 1 - from) || 1;
-  const across = sizing ? 0.22 : 0.32;
-  const sheetDelay = Float32Array.from(
-    { length: W },
-    (_, x) => across * (sizing ? Math.abs(x / W - from) / distance : dir > 0 ? 1 - x / W : x / W)
-  );
-  const onset = exchangeTimes(old, target, w, h, height, sheetDelay, across, a, b);
-  const fade = Float32Array.from({ length: 41 }, (_, i) => smooth(i / 40));
-  const duration = mode === "walk" ? 0.685 : sizing ? 0.44 : 0.505;
+function rebuildRidge(old, mode) {
+  if (!old || !map.timing || !motionOK()) return;
+  const { height, w, h, sheetDelay, across, target, onset } = map.timing;
+  const overlay = map.overlay;
+  const duration = mode === "walk" ? 0.685 : mode === "size" ? 0.44 : 0.505;
+  // The same cottage can sit at different heights on two pages. Carry
+  // the last footfall across that resize just as we do between places.
+  if (mode === "size") trek.previous = trek.last;
   timeEntry(onset, w, h, height, duration);
   const delay = time;
   const drift = old.actor - progress;
   rim = new Float32Array(W);
   pathHeights = new Float32Array(W);
   // The plate already offsets taller canvases to its baseline.
-  ctx.canvas.style.height = height + "px";
-  ridgeFill.replaceChildren(ctx.canvas);
+  overlay.style.height = height + "px";
+  ridgeFill.replaceChildren(overlay);
+  old.air.className = "outgoing";
+  old.air.setAttribute("aria-hidden", "true");
+  old.air.style.height = old.air.height + "px";
+  vista.insertBefore(old.air, bg.canvas);
   const bounds = {
     height,
-    ctx,
     scale: old.scale,
     offset: drift,
     next: map,
@@ -226,7 +211,7 @@ function rebuildRidge(old, mode, dir = 1) {
       }
       const blend = phase(elapsed, 0.012, 0.98);
       this.scale = mix(old.scale, u, blend);
-      this.offset = kind === old.kind ? drift * (1 - blend) : 0;
+      this.offset = mode === "size" || kind === old.kind ? drift * (1 - blend) : 0;
       if (pick === 0) vapor.style.opacity = String(phase(elapsed, 0.45, 0.96));
       for (let x = 0; x < W; x++) {
         const f = smooth((elapsed - sheetDelay[x]) / (1 - across));
@@ -234,45 +219,35 @@ function rebuildRidge(old, mode, dir = 1) {
         rim[x] = H - mix(old.edge[x], target[x], f);
       }
 
-      // Only a narrow range of marks is wet at once. Preserve the colour
-      // of partially covered edge pixels against transparent paper.
-      const now = Math.round(elapsed * 255);
-      for (let n = 0; n < img.length; n++) {
-        const age = now - onset[n];
-        if (age < -20) {
-          img[n] = a[n];
-          continue;
-        }
-        if (age > 20) {
-          img[n] = b[n];
-          continue;
-        }
-        const t = fade[age + 20];
-        const va = a[n],
-          vb = b[n];
-        const front = (vb >>> 24) * t,
-          back = (va >>> 24) * (1 - t);
-        const alpha = front + back;
-        if (!alpha) {
-          img[n] = 0;
-          continue;
-        }
-        const weight = front / alpha;
-        const r = mix(va & 255, vb & 255, weight);
-        const g = mix((va >>> 8) & 255, (vb >>> 8) & 255, weight);
-        const blue = mix((va >>> 16) & 255, (vb >>> 16) & 255, weight);
-        img[n] = r | 0 | (g << 8) | (blue << 16) | (alpha << 24);
-      }
-      ctx.putImageData(pixels, 0, 0);
+      if (elapsed) map.paint("overlay", elapsed);
     },
   };
   handoff = bounds;
   handoff.advance();
 }
 
+// Astro persists the landscape, but replaces the page that frames it.
+export function bindScene(nextField) {
+  // The destination stylesheet has already changed the actor's box.
+  // Counter-scale its contents until the new terrain is ready to morph.
+  displayScale = avatar.offsetWidth / 120;
+  if (map && displayScale) drawFrame(0);
+  field = nextField;
+  expanded = root.matches(".archive > .land, .profile > .land");
+  canTravel = document.body.classList.contains("cover");
+  photoPair = $(".rail") || root;
+  book = $("#reading-prop")?.content.querySelector(".book");
+  const words = $(".read h1,.posts h2,.intro h1,h1")?.textContent.trim() || "Writing";
+  if (sourceWords !== words) {
+    sourceWords = words;
+    paragraphAt = 0;
+    chunk = "";
+  }
+}
+
 function prepare() {
   const figure = cast[roles.indexOf(kind)].cloneNode(true);
-  if (reading) $(".laptop", figure).replaceWith(book.cloneNode(true));
+  if (reading && book) $(".laptop", figure).replaceWith(book.cloneNode(true));
   flip.replaceChildren(figure);
   const get = (sel) => $(sel, flip);
   const part = {
@@ -361,6 +336,7 @@ function dive() {
 
 // Small, local splashes. A droplet remains at the point of contact after the
 // swimmer has moved past it. Neither the negative nor the print is translated.
+let back, front, actorX;
 let moving = false,
   awaitCross = 0,
   lingerUntil = 0;
@@ -404,7 +380,7 @@ function destination(fraction, manual = false) {
     if (travelOut) {
       const dir = travelOut;
       travelOut = 0;
-      if (canTravel()) cross(dir);
+      if (canTravel) cross(dir);
     } else progress = goal;
     drive = 0;
     drawFrame(0);
@@ -494,7 +470,7 @@ function dress() {
     "deg)";
 }
 function walkTo(point) {
-  const exit = !canTravel() ? 0 : point < 0.085 ? -1 : point > 0.915 ? 1 : 0;
+  const exit = !canTravel ? 0 : point < 0.085 ? -1 : point > 0.915 ? 1 : 0;
   if (exit && (changingPlace() || travelOut === exit)) return;
   travelOut = exit;
   const reach = Math.min(0.21, (74 * u) / W);
@@ -557,14 +533,13 @@ function travelStep(delta) {
     const lastStop = run ? trailNo >= 2 : trailNo >= route.length - 1;
     // Leave on a footfall, after looking around. A manual destination or
     // an interaction with the print stack always takes priority.
-    if (lastStop && canTravel() && targetX === null && time >= lingerUntil) {
-      const pair = $(".rail") || root;
+    if (lastStop && canTravel && targetX === null && time >= lingerUntil) {
       if (
         pressed ||
         handoff ||
         time - focusAt < 1.8 ||
-        pair.matches(":has(:focus-visible)") ||
-        (matchMedia("(hover: hover)").matches && pair.matches(":hover"))
+        photoPair.matches(":has(:focus-visible)") ||
+        (hover.matches && photoPair.matches(":hover"))
       )
         return;
       awaitCross = 1;
@@ -632,12 +607,27 @@ function travelStep(delta) {
     restUntil = time + (targetX !== null ? 4.7 : run ? 3.15 : pause);
   }
 }
+// Do not invalidate the transparent foreground when nothing drew on it.
+function saveForeground() {
+  let lo = actorX,
+    hi = actorX;
+  for (const { x } of trek.spray) {
+    lo = Math.min(lo, x);
+    hi = Math.max(hi, x);
+  }
+  if (targetX && time - cue <= 1.36) {
+    lo = Math.min(lo, targetX * W);
+    hi = Math.max(hi, targetX * W);
+  }
+  front.begin(lo, hi);
+  fg.save();
+}
 function pinDrop() {
   const age = time - cue;
   if (!targetX || age > 1.36) return;
   const x = targetX * W,
     y = trailY(x) - 2;
-  fg.save();
+  saveForeground();
   fg.translate(x, y);
   fg.globalAlpha = (1 - phase(age, 0.56, 1.36)) * 0.95;
   fg.strokeStyle = nightInk() ? "#9ce7a2" : "#167442";
@@ -676,7 +666,6 @@ function drawFrame(delta) {
   const fullU = u;
   if (handoff && handoff.scale !== u) {
     u = handoff.scale;
-    avatar.style.width = round(120 * u) + "px";
   }
   const z = kind;
   progress = onCourse(progress);
@@ -697,10 +686,9 @@ function drawFrame(delta) {
   const wantsLook = interest || time - focusAt < 1.6;
   lookX = spring(lookX, wantsLook ? clamp((focusX - progress) * 4, -1, 1) : 0, 8, delta);
   lookY = spring(lookY, wantsLook ? clamp((focusY * H - y + 64 * u) / 140, -1, 1) : 0, 8, delta);
-  for (const c of [fg, bg]) {
-    c.clearRect(0, -ctxTop, W, fxHeight);
-    c.globalAlpha = 1;
-  }
+  actorX = x;
+  back.clear();
+  front.clear();
   if (!root.dataset.boot) animatePlace();
   if (z === "photo") cameraPose(delta);
   let jump = terrainStep(x, y, delta, wet);
@@ -720,6 +708,7 @@ function drawFrame(delta) {
       landed = time;
     }
     if (jump > 0) {
+      back.begin(x);
       bg.save();
       bg.translate(x, y);
       bg.scale(1 - 0.48 * hopHeight, 1);
@@ -735,8 +724,12 @@ function drawFrame(delta) {
     signX = turn === 1 ? direction : mix(turnSign, direction, turn);
   const away = 1 - Math.abs(signX);
   const baseY = y - (z === "code" ? 98 : 103) * u - jump;
-  if (trek.sail > 0) canopy(x, baseY, trek.sail);
-  avatar.style.transform = shiftCSS(x - 60 * u, baseY);
+  if (trek.sail > 0) {
+    back.begin(x);
+    canopy(x, baseY, trek.sail);
+  }
+  avatar.style.transform =
+    shiftCSS(x - 60 * u, baseY) + (u === displayScale ? "" : ` scale(${u / displayScale})`);
   flip.style.transform =
     "scale(" +
     round((signX < 0 ? -1 : 1) * (0.51 + 0.49 * Math.abs(signX))) +
@@ -751,13 +744,18 @@ function drawFrame(delta) {
   pinDrop();
   smoke();
 
+  // A transparent full-width canvas still costs a layer blend. Leave it
+  // out of the compositor until a shadow, canopy or splash needs it.
+  back.finish();
+  front.finish();
+
   u = fullU;
 
   moving = false;
   if (awaitCross) {
     const step = awaitCross;
     awaitCross = 0;
-    if (canTravel()) cross(step);
+    if (canTravel) cross(step);
   }
 }
 function shiftCSS(a, b) {
@@ -849,7 +847,6 @@ function smoke() {
   lastVapor = time;
   vap.clearRect(0, 0, 300, 210);
   const dark = nightInk();
-  chimneyCloud ??= cloudStamp(15, 0xacc4b9);
   // A loose comma of letters, sometimes splitting as the air catches it.
   // Leave the letter big enough to read when the available gap is small.
   const wind = (t) => 204 - t * t * 90 - 24 * t * Math.sin(9 * t - time * 0.82);
@@ -937,12 +934,8 @@ function advance(delta) {
   drawFrame(delta);
   if (opening) {
     const t = time - began;
-    if (t >= 0.4) {
-      opening.refresh(0.4);
-      stopOpening();
-    } else {
-      opening.refresh(t);
-    }
+    opening.refresh(Math.min(t, 0.4));
+    if (t >= 0.4) stopOpening();
   }
 }
 function cycle() {
@@ -994,9 +987,10 @@ function press(value, tap = false) {
 function nudge(dir) {
   if (map && roaming()) destination(progress + 0.11 * dir, true);
 }
-function exposeSky(skyCtx, changed) {
-  const next = skyCtx.canvas;
+function exposeSky(next, changed, altitude) {
+  next.style.height = altitude + "px";
   let prev = airSpace.lastElementChild;
+  if (next === prev) return;
   if (!prev || !changed || !motionOK()) {
     airSpace.replaceChildren(next);
     return;
@@ -1006,7 +1000,10 @@ function exposeSky(skyCtx, changed) {
   if (prev.previousElementSibling) {
     const { width, height } = prev;
     const mixed = draw(width, height);
-    mixed.drawImage(prev.previousElementSibling, 0, 0, width, height);
+    mixed.canvas.style.height = prev.style.height;
+    const first = prev.previousElementSibling;
+    const oldHeight = (height * parseFloat(first.style.height)) / parseFloat(prev.style.height);
+    mixed.drawImage(first, 0, height - oldHeight, width, oldHeight);
     mixed.globalAlpha = Number(getComputedStyle(prev).opacity);
     mixed.drawImage(prev, 0, 0);
     prev.getAnimations().forEach((a) => a.cancel());
@@ -1018,197 +1015,208 @@ function exposeSky(skyCtx, changed) {
     easing: "cubic-bezier(.36,.04,.22,1)",
     fill: "backwards",
   });
-  const finish = () => prev.remove();
+  // Back can reuse either canvas while this fade is still finishing.
+  const finish = () => {
+    if (next === airSpace.lastElementChild && next.previousElementSibling === prev) prev.remove();
+  };
   fade.finished.then(finish, finish);
 }
 
-const cachedLand = new Map();
-const printBudget = 10_400_000;
-let cachedArea = 0;
-function shelve(token, entry) {
-  if (cachedLand.has(token)) return;
-  const area = entry.ink.print.width * entry.ink.print.height;
-  if (area > printBudget) return;
-  while (cachedLand.size && (cachedLand.size >= places.length || cachedArea + area > printBudget)) {
-    const [key, old] = cachedLand.entries().next().value;
-    cachedArea -= old.ink.print.width * old.ink.print.height;
-    cachedLand.delete(key);
-  }
-  cachedLand.set(token, entry);
-  cachedArea += area;
+// Character clearances use the actual text and controls, separately
+// from the soft mist over the full column of type.
+function clearances(height, scale, land) {
+  const obstacles = canTravel
+    ? [...field.querySelectorAll(".read, .place, .rail")]
+    : [field.querySelector(".profile-footer") || field.querySelector("main")].filter(Boolean);
+  return obstacles
+    .map((el) => el.getBoundingClientRect())
+    .filter((r) => r.width > 0 && r.height > 0)
+    .map((r) => [
+      Math.floor(r.left - land.left - 24 * scale),
+      Math.ceil(r.right - land.left + 24 * scale),
+      Math.ceil(r.bottom - land.bottom + height + 103 * scale),
+    ]);
 }
 
-async function mount(index, pic, travel, callback, current, options = {}) {
-  // Leave the live scene running until both new layers are complete.
-  const { morph = false, role = null } = options;
+async function prepareScene({
+  index,
+  sources,
+  travel,
+  morph,
+  desk,
+  callback,
+  signal,
+  retry,
+  dark,
+}) {
+  // Take all layout measurements before starting any asynchronous work.
   const cfg = places[index];
   const width = root.clientWidth;
   const altitude = document.body.clientHeight;
-  const savedWidth = avatar.style.width;
-  if (savedWidth) avatar.style.width = "";
   const scale = avatar.offsetWidth / 120;
-  if (savedWidth) avatar.style.width = savedWidth;
-  const crop = framingFor(root, cfg, width, altitude);
-  const frame = composition(cfg, pic, width, altitude, crop, scale);
-  const cacheKey = [
-    index,
-    document.body.className,
-    width,
-    crop.H,
-    altitude,
-    Math.round(crop.available),
-    Math.round(scale * 100),
-    nightInk(),
-  ].join("|");
+  const { left, right } = field.getBoundingClientRect();
+  // getBoundingClientRect includes the in-flight glide. Compute the crop
+  // and walking limits in the destination's layout coordinates.
+  const land = root.getBoundingClientRect();
+  const transform = getComputedStyle(root).transform;
+  if (transform !== "none") land.y -= new DOMMatrixReadOnly(transform).m42;
+  const crop = framingFor(root, cfg, width, altitude, land.bottom);
+  const room = clearances(crop.H, scale, land);
+  const height = Math.round(Math.min(altitude, crop.H + scale * 194 + 47));
+  const dpr = devicePixelRatio || 1;
+  const density = Math.min(2, dpr, Math.sqrt(1650000 / (width * height)));
   const first = !map;
-  let cached = cachedLand.get(cacheKey);
-  if (!cached) {
-    cached = await readCachedLand(cacheKey);
-    if (!current()) return;
-    if (cached) {
-      shelve(cacheKey, cached);
-    } else {
-      const budget = document.documentElement.hasAttribute("data-land-morph") ? 4 : first ? 14 : 7;
-      const ink = await finishPrint(inkRows(frame, cfg), current, budget, first);
-      if (!ink || !current()) return;
-      const sky = await finishPrint(
-        skyImpression(cfg, frame, altitude, skyPalette[cfg.id], nightInk()),
-        current,
-        budget,
-        first
-      );
-      if (!sky || !current()) return;
-      cached = { ink, sky };
-      shelve(cacheKey, cached);
-      void writeCachedLand(cacheKey, cached);
-    }
-  }
-  const { ink, sky } = cached;
-  const targetKind = first
-    ? root.dataset.art === "desk" || role === "code"
-      ? "code"
-      : "travel"
-    : role === "code"
-      ? "code"
-      : role === "walk"
-        ? kind === "code"
-          ? "travel"
-          : kind
-        : kind;
-  const roleChanged = !first && targetKind !== kind;
   const changed = index !== pick;
-  const visualChanged =
-    !first &&
-    (changed ||
-      roleChanged ||
-      crop.H !== H ||
-      width !== W ||
-      Math.abs(scale - u) > 0.005 ||
-      map.print !== ink.print);
-  const shouldMorph = !first && (changed || (morph && visualChanged));
-  const before = shouldMorph ? previousRidge() : null;
-  const nextSwap = roleChanged ? snapshotBody() : null;
-  stopOpening();
-  finishRidge();
   const dir = travel || (index > pick ? 1 : -1);
-  pick = index;
-  onCross = callback;
-  W = width;
-  root.style.setProperty("--altitude", altitude + "px");
-  document.body.style.setProperty("--scene-green", skyPalette[cfg.id].green);
-  document.body.style.setProperty("--scene-key", skyPalette[cfg.id].key);
-  const nextWords = $(".read h1,.posts h2,.intro h1,h1")?.textContent.trim() || "Writing";
-  if (nextWords !== sourceWords) {
-    sourceWords = nextWords;
-    paragraphAt = 0;
-    chunk = "";
-  }
-
-  H = crop.H;
-  vista.style.height = H + "px";
-  vista.style.setProperty("--plate-height", H + "px");
-  u = scale;
-  fxHeight = Math.round(Math.min(altitude, H + u * 194 + 47));
-  ctxTop = fxHeight - H;
-  const dpr = Math.min(2, devicePixelRatio || 1, Math.sqrt(1650000 / (W * fxHeight)));
-  for (const c of [bg, fg]) {
-    c.canvas.style.height = fxHeight + "px";
-    c.canvas.width = W * dpr;
-    c.canvas.height = fxHeight * dpr;
-    c.setTransform(dpr, 0, 0, dpr, 0, dpr * ctxTop);
-    c.lineCap = c.lineJoin = "round";
-  }
-
-  const [tx, ty] = cfg.subject;
-  map = {
-    ...frame,
-    ...ink,
-    subjectX: clamp(frame.toX(tx) / W, 0.045, 0.955),
-    subjectY: frame.toY(ty) / H,
+  const enter = first && motionOK() && !document.documentElement.hasAttribute("data-navigation");
+  const input = {
+    cfg,
+    sources,
+    chimney: index === 0 && !chimneyCloud,
+    W: width,
+    altitude,
+    crop,
+    field: { left, right },
+    fxHeight: height,
+    dark,
+    dpr,
+    density,
+    first,
+    opening: enter,
+    morph,
+    dir,
+    time,
+    previous:
+      (changed || morph) && map && W === width && motionOK()
+        ? {
+            H,
+            print: map.print,
+            edge: Float32Array.from(rim, (y) => H - y),
+            // A page resize opens outwards from the actor's current position.
+            origin: morph && !changed ? progress + (handoff?.offset || 0) : undefined,
+          }
+        : null,
   };
-  rim = map.edge;
-  pathHeights = map.feet;
+  const rendered = await renderPrint(input, signal, retry);
+  if (!rendered || signal.aborted) {
+    rendered?.dispose?.();
+    return;
+  }
+  const { sky, screen, size, chimney, ...layers } = rendered;
+  const frame = project(size, width, crop);
+  return () => {
+    if (signal.aborted || nightInk() !== dark) {
+      rendered.dispose?.();
+      return false;
+    }
+    chimneyCloud ??= chimney;
+    // Outside Writing the programmer returns to walking with a new print.
+    // The reader shares that rig but keeps the book while still on About.
+    const leaveDesk = !first && kind === "code" && (!reading || morph);
+    const targetKind = desk ? "code" : leaveDesk ? "travel" : kind;
+    const roleChanged = !first && (kind !== targetKind || (morph && reading));
+    const before = rendered.timing ? previousRidge() : null;
+    const nextSwap = roleChanged ? snapshotBody() : null;
+    stopOpening();
+    finishRidge();
+    map?.dispose?.();
+    weatherStart = undefined;
+    pick = index;
+    onCross = callback;
+    W = width;
+    root.style.setProperty("--altitude", altitude + "px");
+    if (canTravel && document.documentElement.dataset.scene !== cfg.id) {
+      document.documentElement.dataset.scene = cfg.id;
+      document.documentElement.style.setProperty("--scene-green", skyPalette[cfg.id].green);
+      document.documentElement.style.setProperty("--scene-key", skyPalette[cfg.id].key);
+    }
 
-  const skyCtx = draw(sky.width, sky.height);
-  skyCtx.putImageData(sky, 0, 0);
-  root.dataset.exposure = document.documentElement.dataset.theme;
-  exposeSky(skyCtx, shouldMorph);
-  ridgeFill.replaceChildren(map.print);
-  vapor.style.left = map.toX(1630) - 102 + "px";
-  vapor.style.top = map.toY(456) - 101 + "px";
-  // Keep the chimney anchored while shortening the plume under low controls.
-  vapor.style.scale = clamp((map.toY(456) - H + crop.available - 6) / 101, 0.35, 1);
-  vapor.hidden = index !== 0;
-  lastVapor = -50;
-  if (first) {
-    kind = targetKind;
-    prepare();
-    initRoute();
-  } else {
-    if (roleChanged) {
-      endChange();
-      coatSwap = nextSwap;
+    H = crop.H;
+    vista.style.height = H + "px";
+    vista.style.setProperty("--plate-height", H + "px");
+    u = displayScale = scale;
+    fxHeight = height;
+    ctxTop = fxHeight - H;
+    const { air } = layers;
+    air.className = "outside";
+    air.hidden = true;
+    air.setAttribute("aria-hidden", "true");
+    air.style.height = fxHeight + "px";
+    $(".outside", root).replaceWith(air);
+    back = effectStrip(bg, W, fxHeight, ctxTop, density, u);
+    front = effectStrip(fg, W, fxHeight, ctxTop, density, u);
+
+    const [tx, ty] = cfg.subject;
+    map = {
+      ...frame,
+      ...layers,
+      room,
+      subjectX: clamp(frame.toX(tx) / W, 0.045, 0.955),
+      subjectY: frame.toY(ty) / H,
+    };
+    rim = map.edge;
+    pathHeights = map.feet;
+
+    root.dataset.exposure = document.documentElement.dataset.theme;
+    exposeSky(sky, changed || morph, altitude);
+    ridgeFill.replaceChildren(map.print);
+    vapor.style.left = `calc(${(map.toX(1630) / W) * 100}% - 102px)`;
+    vapor.style.top = map.toY(456) - 101 + "px";
+    // Keep the chimney anchored while shortening the plume under low controls.
+    vapor.style.scale = clamp((map.toY(456) - H + crop.available - 6) / 101, 0.35, 1);
+    vapor.hidden = index !== 0;
+    lastVapor = -50;
+    if (first) {
       kind = targetKind;
-      pressed = false;
-      lift = speedUp = hopHeight = 0;
-      startTime = time;
       prepare();
-    }
-    if (changed || roleChanged || morph) {
-      const stride = footCycle,
-        speed = drive;
-      travelOut = awaitCross = 0;
-      initRoute(true, !!travel);
-      if (!roleChanged) {
-        footCycle = stride;
-        drive = speed;
+      initRoute();
+    } else {
+      if (roleChanged) {
+        endChange();
+        coatSwap = nextSwap;
+        kind = targetKind;
+        pressed = reading = false;
+        lift = speedUp = hopHeight = 0;
+        startTime = time;
+        prepare();
       }
-      if (travel) {
-        goal = onCourse(progress + dir * Math.min(0.17, (38 * u) / W));
-        direction = dir;
-        restUntil = time + 0.1;
-        drive = 0.16;
-        trailNo = 0;
+      if (changed || roleChanged || morph) {
+        const stride = footCycle,
+          speed = drive;
+        travelOut = awaitCross = 0;
+        initRoute(true, !!travel);
+        if (!roleChanged) {
+          footCycle = stride;
+          drive = speed;
+        }
+        if (travel) {
+          goal = onCourse(progress + dir * Math.min(0.17, (38 * u) / W));
+          direction = dir;
+          restUntil = time + 0.1;
+          drive = 0.16;
+          trailNo = 0;
+        }
       }
     }
-  }
-  if (shouldMorph && before)
-    rebuildRidge(before, travel ? "walk" : changed ? "place" : "size", dir);
-  if (!handoff) avatar.style.width = "";
-  root.dataset.ready = "true";
-  if (first && motionOK() && !document.documentElement.hasAttribute("data-navigation")) {
-    opening = boot();
-    began = time;
-    root.dataset.boot = "step";
-    opening.refresh(0);
-  }
-  drawFrame(0);
-  return kind;
+    if (before) rebuildRidge(before, travel ? "walk" : changed ? "place" : "size");
+    root.dataset.ready = "true";
+    // pagereveal may have started a document transition during development.
+    if (screen && motionOK() && !document.documentElement.hasAttribute("data-navigation")) {
+      opening = boot(screen);
+      began = time;
+      root.dataset.boot = "step";
+      opening.refresh(0);
+    }
+    drawFrame(0);
+    return reading ? "read" : kind;
+  };
 }
-export { changingPlace, mount, setPaused, advance as step, cycle, press, aim, nudge };
+export { changingPlace, prepareScene, setPaused, advance as step, cycle, press, aim, nudge };
 
 export {
   root,
+  crosswind,
+  saveForeground,
   u,
   nightInk,
   W,

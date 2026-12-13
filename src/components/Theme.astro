@@ -7,13 +7,15 @@ import Icon from "./Icon.astro";
   <Icon name="sun" />
 </button>
 <script>
+  import type { ThemePreparation } from "@/scripts/landscape";
   const preference = matchMedia("(prefers-color-scheme: dark)");
   let chosen: string | null = null;
   function refreshTheme() {
     const root = document.documentElement;
     const toggle = document.querySelector<HTMLButtonElement>(".tone");
     const dark = chosen === "light" || chosen === "dark" ? chosen === "dark" : preference.matches;
-    root.dataset.theme = dark ? "dark" : "light";
+    const theme = dark ? "dark" : "light";
+    if (root.dataset.theme !== theme) root.dataset.theme = theme;
     if (toggle) {
       toggle.title = dark ? "Switch to light theme" : "Switch to dark theme";
       toggle.setAttribute("aria-label", toggle.title);
@@ -27,26 +29,34 @@ import Icon from "./Icon.astro";
     }
     refreshTheme();
   }
-  function handleClick(toggle: HTMLButtonElement) {
+  async function handleClick(toggle: HTMLButtonElement) {
     const root = document.documentElement;
     if (root.hasAttribute("data-switching") || root.hasAttribute("data-land-morph")) return;
     chosen = root.dataset.theme === "dark" ? "light" : "dark";
     root.dataset.switching = "";
-    const finish = () => delete root.dataset.switching;
-    if (document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      const box = toggle.getBoundingClientRect();
-      root.style.setProperty("--switch-x", box.left + box.width / 2 + "px");
-      root.style.setProperty("--switch-y", box.top + box.height / 2 + "px");
-      const change = document.startViewTransition(refreshTheme);
-      change.finished.then(finish, finish);
-    } else {
-      refreshTheme();
-      requestAnimationFrame(() => requestAnimationFrame(finish));
-    }
     try {
       localStorage.setItem("theme", chosen);
     } catch {
       /* Keep this choice for the current page. */
+    }
+    const detail: ThemePreparation = { theme: chosen };
+    document.querySelector(".land")?.dispatchEvent(new CustomEvent("prepare-theme", { detail }));
+    const mount = detail.ready && (await detail.ready);
+    const apply = () => {
+      refreshTheme();
+      mount?.();
+    };
+    const finish = () => delete root.dataset.switching;
+    if (!toggle.isConnected) return finish();
+    if (document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      const box = toggle.getBoundingClientRect();
+      root.style.setProperty("--switch-x", box.left + box.width / 2 + "px");
+      root.style.setProperty("--switch-y", box.top + box.height / 2 + "px");
+      const change = document.startViewTransition(apply);
+      change.finished.then(finish, finish);
+    } else {
+      apply();
+      requestAnimationFrame(() => requestAnimationFrame(finish));
     }
   }
   document.addEventListener("click", (event) => {

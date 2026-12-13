@@ -17,7 +17,7 @@ const fract = (x) => x - Math.floor(x),
   rand = (k) => fract(Math.sin(k * 614.717 + 1.492) * 15473.75),
   round = (n) => Math.round(n * 100) / 100;
 const setSVG = (el, attr, val) => {
-  if (el) el.setAttribute(attr, val);
+  if (el && el.getAttribute(attr) !== String(val)) el.setAttribute(attr, val);
 };
 const tr = (el, t) => setSVG(el, "transform", t);
 const xy = (x, y) => round(x) + " " + round(y);
@@ -26,11 +26,13 @@ const rot = (a, x, y) => "rotate(" + round(a) + " " + x + " " + y + ")";
 const setAlpha = (node, n) => {
   node.style.opacity = String(Math.round(n * 1000) / 1000);
 };
-function draw(internalW, internalH) {
+function draw(internalW, internalH, willReadFrequently = true) {
+  if (typeof document === "undefined")
+    return new OffscreenCanvas(internalW, internalH).getContext("2d", { willReadFrequently });
   const el = document.createElement("canvas");
   el.width = internalW;
   el.height = internalH;
-  return el.getContext("2d", { willReadFrequently: true });
+  return el.getContext("2d", { willReadFrequently });
 }
 const clamp = (x, low = 0, high = 1) => Math.min(high, Math.max(low, x));
 function interp(r, x) {

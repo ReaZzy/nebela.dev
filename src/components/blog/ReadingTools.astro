@@ -10,10 +10,27 @@ interface Props {
 }
 const { chapters } = Astro.props;
 const trail = trails[0];
+const sizes = trails.map(({ surface, w, h }) => [surface, w, h]);
 const line = "M" + trail.ground.map((y, i) => `${i + 0.5} ${y}`).join("L");
 ---
 
 <aside class="way" aria-label="Reading controls">
+  <script is:inline define:vars={{ sizes }}>
+    // Reserve the selected trail before even the first row is parsed.
+    try {
+      const scene = sessionStorage.getItem("reading-scene");
+      const selected = sizes.find(([id]) => id === scene);
+      if (selected && selected !== sizes[0]) {
+        const [surface, w, h] = selected;
+        const bar = document.querySelector(".way");
+        bar.dataset.surface = surface;
+        bar.style.setProperty("--trail-ratio", w / h);
+        bar.style.setProperty("--trail-width", w + "px");
+      }
+    } catch {
+      // The cottage works without storage.
+    }
+  </script>
   <div class="topline">
     <a class="return" href="/blog/">
       <Icon name="back" /> Writing
@@ -28,6 +45,14 @@ const line = "M" + trail.ground.map((y, i) => `${i + 0.5} ${y}`).join("L");
           width={trail.w}
           height={trail.h}
         />
+        <script is:inline>
+          (() => {
+            const scene = document.querySelector(".way").dataset.surface;
+            if (scene)
+              document.currentScript.previousElementSibling.src =
+                "/writing/trail-" + scene + ".webp";
+          })();
+        </script>
         <svg
           class="line"
           aria-hidden="true"

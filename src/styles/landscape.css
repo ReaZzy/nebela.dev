@@ -197,9 +197,7 @@
 }
 .land[data-ready] .actor {
   translate: none;
-}
-.land[data-ready] .actor[style*="width"] {
-  max-width: none;
+  transform-origin: 0 0;
 }
 
 .land[data-ready] .print {
@@ -233,15 +231,25 @@
 :root:not([data-js]) :is(.preview-crop, .impression) {
   display: none;
 }
-.land .sky {
-  height: var(--altitude, 100%);
+/* Keep the outgoing sky at least as tall as the destination page. Both
+   sheets start at the baseline, just like the two ridges. */
+.land .sky canvas {
+  top: 100%;
+  bottom: auto;
+  translate: 0 -100%;
+  min-height: var(--altitude);
 }
 .land .smoke {
   width: 150px;
   height: 105px;
   transform-origin: 102px 101px;
 }
-.land[data-boot] .print,
+.land[data-boot] .print {
+  isolation: isolate;
+}
+.land .opening {
+  mix-blend-mode: plus-lighter;
+}
 .land[data-boot] .smoke {
   visibility: hidden;
 }
@@ -264,11 +272,16 @@
   }
 }
 :not(.cover, .profile) > .land[data-ready] {
+  /* Keep high peaks visible above the plate. A previous frame can be
+     wider than the viewport while a resize is being developed. */
   overflow: clip visible;
   clip-path: inset(calc(100% - var(--altitude)) 0 0);
 }
 
-.land .plate :is(.inside, .outside, .print canvas, .opening) {
+.land .outgoing {
+  will-change: opacity;
+}
+.land .plate :is(.inside, .outside, .effects, .outgoing, .print canvas, .opening) {
   top: 0;
   bottom: auto;
   translate: 0 calc(var(--plate-height, 100%) - 100%);

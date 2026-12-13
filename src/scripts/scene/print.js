@@ -1,9 +1,6 @@
 import { mix, phase, interp, draw, clamp, beat } from "./math.js";
-import { nightInk } from "./engine.js";
+import { grain } from "./texture.js";
 import { palette, plateWeight } from "./palette.js";
-// One stationary halftone screen, also used to develop the stack and the opening.
-const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-const grain = Float32Array.from(bayer, (n) => (n - 7.5) / 15);
 
 // The matte carries the full Select Landscape silhouette, including
 // overhangs and gaps between branches. Only the walker needs a single path.
@@ -44,40 +41,22 @@ function traceTerrain(cfg, frame, pixels, w, h) {
   return edge;
 }
 
-// A single source rectangle. The browser clips at the true edges of the file.
-function exposePaper(plate, photo, region) {
-  plate.drawImage(photo, ...region, 0, 0, plate.canvas.width, plate.canvas.height);
+// Tall crops can start above the file. Clip the source explicitly so the
+// HTML image and bitmap paths keep the preview's scale and waterline.
+function exposePaper(plate, photo, [x, y, w, h]) {
+  const { width, height } = plate.canvas;
+  const top = Math.max(0, -y);
+  const offset = (top * height) / h;
+  plate.drawImage(photo, x, y + top, w, h - top, 0, offset, width, height - offset);
 }
-function yieldTask() {
-  if (typeof globalThis.scheduler?.yield === "function") return globalThis.scheduler.yield();
-  return new Promise((resolve) => {
-    const channel = new MessageChannel();
-    channel.port1.onmessage = () => resolve();
-    channel.port2.postMessage(null);
-  });
-}
-// Yield between scanline batches. Never commit a partial plate or finish
-// work superseded by a resize, a theme change or a new selection.
-async function finishPrint(job, current, budget = 7, cooperative = false) {
-  let start = performance.now();
-  while (current()) {
-    const step = job.next();
-    if (step.done) return step.value;
-    if (performance.now() - start < budget) continue;
-    // First mount yields cooperatively between tasks instead of waiting for VSync.
-    // oxlint-disable-next-line no-await-in-loop
-    await (cooperative ? yieldTask() : new Promise(requestAnimationFrame));
-    start = performance.now();
-  }
-}
-function* inkRows(frame, cfg) {
+function* inkRows(frame, cfg, dark, dpr) {
   const { pic: photo, sx, sy, sw, sh, W, H } = frame;
   const region = [sx, sy, sw, sh];
   const factor = Math.min(
     2.5,
     3640 / W,
     Math.sqrt(3_300_000 / (W * H)),
-    W > 720 ? Math.max(1.65, window.devicePixelRatio || 1) : 2.5
+    W > 720 ? Math.max(1.65, dpr) : 2.5
   );
   // The colour wash needs at most
   // one sample per original pixel, even on a large Retina display.
@@ -106,7 +85,7 @@ function* inkRows(frame, cfg) {
   // canvas after reading it. Alpha is coverage. Grey is the local material
   // (water, vegetation, snow or rock), used to place the light.
   let selection;
-  if (frame.matte?.naturalWidth) {
+  if (frame.matte?.width) {
     soft.clearRect(0, 0, w, h);
     soft.imageSmoothingQuality = "high";
     exposePaper(soft, frame.matte, region);
@@ -122,14 +101,14 @@ function* inkRows(frame, cfg) {
   const [black, white] = cfg.levels;
   const id = cfg.id,
     [base, highlight] = palette[id],
-    light = !nightInk();
+    light = !dark;
   const X = Float32Array.from(
     { length: w },
-    (_, x) => ((region[0] + ((x + 0.5) / w) * region[2]) * 2000) / photo.naturalWidth
+    (_, x) => ((region[0] + ((x + 0.5) / w) * region[2]) * 2000) / photo.width
   );
   const Y = Float32Array.from(
     { length: h },
-    (_, y) => ((region[1] + ((y + 0.5) / h) * region[3]) * 1333) / photo.naturalHeight
+    (_, y) => ((region[1] + ((y + 0.5) / h) * region[3]) * 1333) / photo.height
   );
   const detail = {
     cottage: 0.54,
@@ -145,10 +124,35 @@ function* inkRows(frame, cfg) {
   // of glyphs. The pattern stays fixed while weather moves above it.
   const pitch = clamp(W * 0.0057, 4.35, 6.12) * washScale;
   const columns = Float32Array.from(X, (_, i) => (i + 0.5) / (pitch * 0.602));
-  for (let y = 0; y < h; y++) {
+  const cliff = id === "cliff",
+    water = id === "water";
+  const inks = base.table,
+    second = highlight.table;
+  // The shoreline, hull and fog depend on just one axis. Prepare their
+  // profiles once, retaining full precision at the edges of the photograph.
+  const west = cliff ? Float64Array.from(X, (x) => 1 - phase(x, 1025, 1120)) : null;
+  const east = cliff ? Float64Array.from(X, (x) => phase(x, 1120, 1420)) : null;
+  const boat = cliff ? Float64Array.from(X, (x) => beat(x, 306, 348, 454, 501)) : null;
+  const inlet = cliff ? Float64Array.from(X, (x) => 1 - phase(x, 1017, 1140)) : null;
+  const haze = water ? Float64Array.from(X, (x) => 0.83 - 0.37 * phase(x, 1198, 1623)) : null;
+  const accentStrength = id === "steam" || cliff ? 0.14 : 0.05;
+  const glacier = id === "glacier",
+    saxer = id === "saxer",
+    warm = id === "cottage" || id === "sunlight";
+
+  function printRow(y) {
+    const sourceY = Y[y];
+    const channel = 1 - phase(sourceY, 508, 565);
+    const lakeFog = 1 - phase(sourceY, 499, 683);
+    const near = cliff ? 0.69 + 0.31 * phase(sourceY, 799, 871) : 0;
+    const far = cliff ? phase(sourceY, 1050, 1160) : 0;
+    const hullHeight = cliff ? beat(sourceY, 797, 819, 873, 897) : 0;
+    const seaFade = cliff
+      ? 0.74 * (1 - phase(sourceY, 803, 861)) + 0.095 * (1 - phase(sourceY, 834, 943))
+      : 0;
+    const py = ((y + 0.5) * H) / h;
     const line = (y + 0.5) / (pitch * 1.04);
     const dy = line % 1;
-    if (!(y % 12)) yield;
     const row = (y & 3) * 4;
     for (let x = 0; x < w; x++) {
       const n = y * w + x,
@@ -166,69 +170,79 @@ function* inkRows(frame, cfg) {
         g = local[k + 1],
         b = local[k + 2],
         avg = 0.25 * r + 0.64 * g + 0.11 * b;
-      const weight = plateWeight(id, r, g, b, avg, X[x], Y[y]);
+      const weight = water
+        ? channel
+        : cliff
+          ? near * west[x] + east[x] * far
+          : plateWeight(id, r, g, b, avg, X[x], sourceY);
       let stock = weight;
       if (selection) {
-        if (id === "glacier") stock = mix(weight, material, 0.29);
-        if (id === "saxer") stock *= material;
-        if (id === "cottage" || id === "sunlight") stock *= 0.88 + 0.12 * material;
+        if (glacier) stock = mix(weight, material, 0.29);
+        else if (saxer) stock *= material;
+        else if (warm) stock *= 0.88 + 0.12 * material;
       }
-      const hull =
-        id === "cliff" ? beat(X[x], 306, 348, 454, 501) * beat(Y[y], 797, 819, 873, 897) : 0;
+      const hull = cliff ? boat[x] * hullHeight : 0;
       const exposure = clamp((l - black + detail * (l - avg)) / (white - black));
       const lift = hull ? mix(exposure, clamp((l - 64 + 0.48 * (l - avg)) / 84), hull) : exposure;
-      const t = clamp(lift + (id === "cliff" || id === "steam" ? 0.14 : 0.05) * lift * (1 - lift));
+      const t = clamp(lift + accentStrength * lift * (1 - lift));
       const stepped = Math.round(t * 14 + halftone * 0.84) / 14;
       const value = mix(t, stepped, 0.71);
       const at = 3 * Math.round(255 * clamp(value * 0.91));
-      const inks = base.table,
-        second = highlight.table;
       let opacity = light ? 0.97 - 0.28 * value : 1;
       // The inlet and the lake each have two horizons. Keep the distant
       // bank in the air behind the boat and the near chop, with the darkest
       // feathers printed at full density across the fog.
-      if (id === "cliff" && X[x] < 1140 && Y[y] < 943) {
-        const sea = (1 - phase(X[x], 1017, 1140)) * (1 - hull * phase(l, 142, 57));
-        opacity *=
-          1 - sea * (0.74 * (1 - phase(Y[y], 803, 861)) + 0.095 * (1 - phase(Y[y], 834, 943)));
+      if (cliff && X[x] < 1140 && sourceY < 943) {
+        const sea = inlet[x] * (1 - hull * phase(l, 142, 57));
+        opacity *= 1 - sea * seaFade;
       }
-      if (id === "water" && Y[y] < 683) {
-        const fog = phase(l, 54, 112) * (1 - phase(Y[y], 499, 683));
-        opacity *= 1 - fog * (0.83 - 0.37 * phase(X[x], 1198, 1623));
+      if (water && sourceY < 683) {
+        const fog = phase(l, 54, 112) * lakeFog;
+        opacity *= 1 - fog * haze[x];
       }
-      if (id === "saxer" && selection && material < 1) {
-        opacity *= mix(phase(Y[y], 259, 420), 1, material);
+      if (saxer && selection && material < 1) {
+        opacity *= mix(phase(sourceY, 259, 420), 1, material);
       }
-      const margin = frame.strength(((x + 0.5) * W) / w, ((y + 0.5) * H) / h);
+      const margin = frame.strength(((x + 0.5) * W) / w, py);
       const col = columns[x];
       const seed = Math.imul((col | 0) + 173 * (line | 0), 0x9e3779b1) >>> 24;
-      const dx = col % 1;
+      const dx = col - Math.floor(col);
       const stroke =
         dy > 0.16 &&
         dy < 0.8 &&
         seed > 24 &&
         (Math.abs(dx - 0.5 + (dy - 0.5) * ((seed & 3) - 1.5)) < 0.17 ||
           (dy > 0.52 && dy < 0.74 && dx > 0.1 && dx < 0.88 && seed & 4));
-      const glint = (stock > 0.5 ? highlight : base).glint;
-      const darkMark = light && t >= 0.32;
-      const accent = darkMark ? 0x0d1f1a : glint;
-      const strokeStrength = light
-        ? darkMark
-          ? 0.36 + 0.44 * phase(t, 0.32, 0.9)
-          : 0.28 + 0.34 * (1 - t / 0.32)
-        : 0.22 + 0.62 * t;
-      const alpha = stroke ? strokeStrength * (id === "water" ? 0.82 : 1) : 0;
+      const tint = 0.05 + 0.24 * value;
+      // Most samples carry no stroke. Only mix an accent where a mark
+      // actually crosses this row of the screen.
+      let alpha = 0,
+        accent = 0;
+      if (stroke) {
+        const darkMark = light && t >= 0.32;
+        accent = darkMark ? 0x0d1f1a : (stock > 0.5 ? highlight : base).glint;
+        const strength = light
+          ? darkMark
+            ? 0.36 + 0.44 * phase(t, 0.32, 0.9)
+            : 0.28 + 0.34 * (1 - t / 0.32)
+          : 0.22 + 0.62 * t;
+        alpha = strength * (water ? 0.82 : 1);
+      }
       for (let c = 0; c < 3; c++) {
         const inkColor = mix(inks[at + c], second[at + c], stock);
-        const baseColor = light ? mix(inkColor, paper[c], 0.05 + 0.24 * value) : inkColor;
-        a[k + c] = mix(baseColor, (accent >> (16 - 8 * c)) & 255, alpha);
+        const baseColor = light ? mix(inkColor, paper[c], tint) : inkColor;
+        a[k + c] = alpha ? mix(baseColor, (accent >> (16 - 8 * c)) & 255, alpha) : baseColor;
       }
       a[k + 3] *= opacity * coverage * margin;
     }
   }
+  for (let y = 0; y < h; y++) {
+    if (!(y % 12)) yield;
+    printRow(y);
+  }
   yield;
   wash.putImageData(src, 0, 0);
-  return { print: wash.canvas, edge: raw, feet };
+  return { print: wash.canvas, pixels: src, edge: raw, feet };
 }
 function ground(raw, w, h) {
   const result = new Float32Array(w),
@@ -248,4 +262,48 @@ function ground(raw, w, h) {
   return result;
 }
 
-export { finishPrint, inkRows, grain };
+function* paperScreen(print, W, H, dark) {
+  // One fixed screen for the whole ridge. Keep the photograph's alpha
+  // intact so even the first grey impression has the final silhouette.
+  const w = Math.min(W, 800, Math.round(Math.sqrt((320000 * W) / H)));
+  const h = Math.max(1, Math.ceil((w * H) / W));
+  const plate = draw(w, h);
+  plate.drawImage(print, 0, 0, w, h);
+  const frame = plate.getImageData(0, 0, w, h);
+  const pixels = frame.data;
+  const paper = dark ? 24 : 247;
+  const ink = dark ? 219 : 32;
+  const tone = new Uint8ClampedArray(w * h);
+  const timing = new Uint8Array(w * h);
+  const offsets = new Uint32Array(17);
+  for (let y = 0; y < h; y++) {
+    if (!(y % 32)) yield;
+    for (let x = 0; x < w; x++) {
+      const i = y * w + x;
+      const k = i * 4;
+      if (!pixels[k + 3]) continue;
+      const luma = pixels[k] * 0.26 + pixels[k + 1] * 0.64 + pixels[k + 2] * 0.1;
+      const density = clamp((luma - paper) / (ink - paper));
+      const dot = grain[(x & 3) + 4 * (y & 3)];
+      // Strong marks settle first, followed by finer, interleaved dots.
+      timing[i] = Math.round(10 * (0.5 + dot) + 5 * (1 - density));
+      offsets[timing[i] + 1]++;
+      const grey = Math.round(paper + (ink - paper) * (0.1 + 0.45 * density));
+      const depth = Math.round(clamp(density + dot / 4) * 4) / 4;
+      tone[i] = Math.round(paper + (ink - paper) * depth);
+      pixels[k] = pixels[k + 1] = pixels[k + 2] = grey;
+    }
+  }
+
+  // Bucket the marks by ink step so the animation never has to scan the
+  // whole plate. Each entry packs a pixel index and its final grey level.
+  for (let i = 1; i < offsets.length; i++) offsets[i] += offsets[i - 1];
+  const next = offsets.slice();
+  const marks = new Uint32Array(offsets[16]);
+  for (let i = 0; i < timing.length; i++) {
+    if (pixels[i * 4 + 3]) marks[next[timing[i]]++] = (i << 8) | tone[i];
+  }
+  return { frame, offsets, marks };
+}
+
+export { inkRows, paperScreen };

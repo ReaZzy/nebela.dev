@@ -1,68 +1,64 @@
-import { handoff, bg, H, map, time, pick, nightInk, isPaused, W, ctxTop } from "./engine.js";
-import { phase, draw, rand, smooth, fract, mix, wave, beat, out, clamp } from "./math.js";
-import { places } from "../../content/terrain";
-import { grain } from "./print.js";
+import { phase, draw, rand, smooth, fract, wave, beat, out, clamp } from "./math.js";
+import { cloudStamp } from "./texture.js";
 // All locations refer to the same 2000 x 1333 negative as terrain.ts.
 // Tie moving ink to the photographed features, even when the crop changes.
-let environment;
-function animatePlace() {
-  if (handoff) {
-    const alpha = 1 - phase(handoff.elapsed, 0, 0.32);
-    if (alpha > 0) {
-      bg.save();
-      bg.globalAlpha = alpha;
-      bg.drawImage(handoff.air, 0, H - handoff.air.height);
-      bg.restore();
-    }
-    if (environment?.plate === map) environment.start = time;
-    return;
-  }
-  if (environment?.plate !== map) {
-    const { toX: x, toY: y } = map;
-    const dx = (x(2000) - x(0)) / 2000,
-      dy = (y(1333) - y(0)) / 1333;
-    const make = {
-      cottage: fieldWind,
-      saxer: passes,
-      steam: fumaroles,
-      evening: afterglow,
-      water: lake,
-      cliff: breakers,
-      sunlight: grazingLight,
-      glacier: spindrift,
-    }[places[pick].id];
-    environment = {
-      plate: map,
-      paint: make({ x, y, dx, dy, night: nightInk() }),
-      mask: weatherMask(),
-      start: isPaused ? time - 0.38 : time,
-    };
-  }
-  bg.save();
-  bg.globalAlpha = isPaused ? 1 : phase(time - environment.start, 0, 0.38);
-  environment.paint(time);
-
-  // The weather is the first pass on the cleared canvas. Feather it to the
-  // same margins as the ink before drawing the figure and its interactions.
-  bg.globalAlpha = 1;
-  bg.globalCompositeOperation = "destination-in";
-  bg.drawImage(environment.mask, 0, 0, W, H);
-  bg.restore();
+function weather(map, id, bg, ctxTop, night, highlights) {
+  const { W, H, toX: x, toY: y } = map;
+  const dx = (x(2000) - x(0)) / 2000;
+  const dy = (y(1333) - y(0)) / 1333;
+  const make = {
+    cottage: fieldWind,
+    saxer: passes,
+    steam: fumaroles,
+    evening: afterglow,
+    water: lake,
+    cliff: breakers,
+    sunlight: grazingLight,
+    glacier: spindrift,
+  }[id];
+  const paint = make({
+    map,
+    highlights,
+    x,
+    y,
+    dx,
+    dy,
+    night,
+    bg,
+    stamp: stampAt.bind(null, bg, W, H, ctxTop),
+    glow: glowAt.bind(null, bg),
+  });
+  // Resample the stationary mask just once at the scene's pixel density.
+  const mask = draw(bg.canvas.width, bg.canvas.height, false);
+  mask.setTransform(bg.getTransform());
+  mask.drawImage(weatherMask(map), 0, 0, W, H);
+  return (time, alpha) => {
+    bg.clearRect(0, -ctxTop, W, H + ctxTop);
+    bg.save();
+    bg.globalAlpha = alpha;
+    paint(time);
+    bg.globalAlpha = 1;
+    bg.globalCompositeOperation = "destination-in";
+    bg.resetTransform();
+    bg.drawImage(mask.canvas, 0, 0);
+    bg.restore();
+  };
 }
 
-function weatherMask() {
+function weatherMask(map) {
+  const { W, H } = map;
   const w = Math.ceil(W / 4),
     h = Math.ceil(H / 4),
     g = draw(w, h);
   const mask = g.createImageData(w, h);
   const falloff = Math.min(42, W * 0.06);
+  const top = Math.max(0, map.toY(0));
   for (let j = 0; j < h; j++) {
     const py = ((j + 0.5) * H) / h;
+    const strength = phase(py, top, top + falloff);
     for (let i = 0; i < w; i++) {
       const px = ((i + 0.5) * W) / w;
-      const edge =
-        phase(Math.min(px, W - px), 5, falloff) *
-        phase(py, Math.max(0, map.toY(0)), Math.max(0, map.toY(0)) + falloff);
+      const edge = phase(Math.min(px, W - px), 5, falloff) * strength;
       mask.data[(j * w + i) * 4 + 3] = 255 * edge * map.strength(px, py);
     }
   }
@@ -70,48 +66,7 @@ function weatherMask() {
   return g.canvas;
 }
 
-// Soft, irregular ink stamps. Their texture is fixed in the stamp's own
-// coordinates so the edges don't sparkle as the air moves.
-function cloudStamp(seed, color) {
-  const w = 168,
-    h = 98,
-    g = draw(w, h);
-  const texture = g.createImageData(w, h),
-    data = texture.data;
-  const noise = Float32Array.from({ length: 4096 }, (_, i) => rand(seed * 912 + i));
-  function sample(x, y) {
-    const i = Math.floor(x),
-      j = Math.floor(y) * 64,
-      a = smooth(fract(x)),
-      b = smooth(fract(y));
-    return mix(
-      mix(noise[i + j], noise[i + j + 1], a),
-      mix(noise[i + j + 64], noise[i + j + 65], a),
-      b
-    );
-  }
-  for (let j = 0; j < h; j++)
-    for (let i = 0; i < w; i++) {
-      const u = i / w,
-        v = j / h,
-        p = 4 * (j * w + i);
-      const n =
-        sample(2 + u * 5, v * 3) * 0.51 +
-        sample(3 + u * 11, 7 + v * 7) * 0.29 +
-        sample(u * 25, v * 15) * 0.14 +
-        sample(u * 57, v * 34) * 0.06;
-      const r = (2 * u - 1) ** 2 + (2 * v - 1) ** 2;
-      const density = phase(n - 0.4 * r, 0.18, 0.72) * phase(r, 1, 0.42);
-      data[p] = color >> 16;
-      data[p + 1] = (color >> 8) & 255;
-      data[p + 2] = color & 255;
-      data[p + 3] = 255 * density * (0.94 + 0.12 * grain[(i & 3) + 4 * (j & 3)]);
-    }
-  g.putImageData(texture, 0, 0);
-  return g.canvas;
-}
-
-function stamp(image, x, y, w, h, opacity, angle = 0) {
+function stampAt(bg, W, H, ctxTop, image, x, y, w, h, opacity, angle = 0) {
   if (opacity <= 0.002 || x + w < 0 || x - w > W || y + h < -ctxTop || y - h > H) return;
   bg.save();
   bg.globalAlpha *= opacity;
@@ -120,7 +75,7 @@ function stamp(image, x, y, w, h, opacity, angle = 0) {
   bg.drawImage(image, -w * 0.5, -h * 0.5, w, h);
   bg.restore();
 }
-function glow(x, y, w, h, color, amount) {
+function glowAt(bg, x, y, w, h, color, amount) {
   bg.save();
   bg.translate(x, y);
   bg.scale(w, h);
@@ -136,7 +91,8 @@ function glow(x, y, w, h, color, amount) {
 
 // Find the highlights once on the selected negative. Only the strength
 // of light on a grass tip or wave crest changes. No moving image patches.
-function surfaceLight({ x, y, dx, dy, night }, mode) {
+function surfaceLight({ x, y, dx, dy, night, map, bg, highlights }, mode) {
+  const { H } = map;
   const sea = mode === "cliff",
     water = sea || mode === "water",
     sunset = mode === "sunlight";
@@ -149,87 +105,99 @@ function surfaceLight({ x, y, dx, dy, night }, mode) {
   const w = Math.min(1500, Math.round(width)),
     h = Math.min(400, Math.round(height));
   const g = draw(w, h);
-  const sx = map.pic.naturalWidth / (2000 * dx),
-    sy = map.pic.naturalHeight / (1333 * dy);
-  const source = [(x0 - x(0)) * sx, (y0 - y(0)) * sy, width * sx, height * sy];
-  let surface;
-  if (map.matte?.naturalWidth) {
-    g.drawImage(map.matte, ...source, 0, 0, w, h);
-    surface = g.getImageData(0, 0, w, h).data;
-  }
-  g.drawImage(map.pic, ...source, 0, 0, w, h);
-  const photo = g.getImageData(0, 0, w, h).data;
-  const ink = g.createImageData(w, h);
-  const taps = new Float32Array(w * h * 5);
-  let count = 0;
   // Phase lookup keeps both the initial sample and the live shimmer cheap.
   const sine = Float32Array.from({ length: 1024 }, (_, i) => wave(i / 1024));
   const index = (value) => Math.round(value * 1024);
   const sin = (angle) => sine[index(angle) & 1023];
   const tint = water ? (night ? 0xc3f0ef : 0xe7fff9) : night ? 0xffdf8d : 0xffefbc;
-  const column = Float32Array.from({ length: w }, (_, i) =>
-    map.fromX(x0 + ((i + 0.5) * width) / w)
-  );
-  const row = Float32Array.from({ length: h }, (_, j) => map.fromY(y0 + ((j + 0.5) * height) / h));
-  function openWater(u, v) {
-    if (!sea) {
-      // Keep every photographed bird, reflection and marker still.
+
+  // The positions, brightness and wave phases belong to the still image.
+  // Cache only those marks, never the full decoded photograph or its mask.
+  function sample() {
+    const sx = map.pic.width / (2000 * dx),
+      sy = map.pic.height / (1333 * dy);
+    const source = [(x0 - x(0)) * sx, (y0 - y(0)) * sy, width * sx, height * sy];
+    let surface;
+    if (map.matte?.width) {
+      g.drawImage(map.matte, ...source, 0, 0, w, h);
+      surface = g.getImageData(0, 0, w, h).data;
+    }
+    g.drawImage(map.pic, ...source, 0, 0, w, h);
+    const photo = g.getImageData(0, 0, w, h).data;
+    const taps = new Float32Array(w * h * 5);
+    let count = 0;
+    const column = Float32Array.from({ length: w }, (_, i) =>
+      map.fromX(x0 + ((i + 0.5) * width) / w)
+    );
+    const row = Float32Array.from({ length: h }, (_, j) =>
+      map.fromY(y0 + ((j + 0.5) * height) / h)
+    );
+    function openWater(u, v) {
+      if (!sea) {
+        // Keep every photographed bird, reflection and marker still.
+        return (
+          (1 - phase(u, 341, 285) * phase(v, 614, 564)) *
+          (1 - beat(u, 1098, 1148, 1383, 1443) * beat(v, 746, 786, 940, 987)) *
+          (1 - beat(u, 1526, 1536, 1558, 1576) * beat(v, 552, 570, 642, 672))
+        );
+      }
+      // Leave the launch, buoy, skerries and the rock face untouched.
       return (
-        (1 - phase(u, 341, 285) * phase(v, 614, 564)) *
-        (1 - beat(u, 1098, 1148, 1383, 1443) * beat(v, 746, 786, 940, 987)) *
-        (1 - beat(u, 1526, 1536, 1558, 1576) * beat(v, 552, 570, 642, 672))
+        (1 - beat(u, 275, 318, 528, 569) * phase(v, 931, 902)) *
+        (1 - beat(u, 249, 262, 294, 308) * beat(v, 936, 952, 982, 996)) *
+        (1 - beat(u, 612, 644, 817, 836) * beat(v, 877, 892, 937, 959)) *
+        phase(u, 1040 - 92 * beat(v, 868, 946, 993, 1067), 889)
       );
     }
-    // Leave the launch, buoy, skerries and the rock face untouched.
-    return (
-      (1 - beat(u, 275, 318, 528, 569) * phase(v, 931, 902)) *
-      (1 - beat(u, 249, 262, 294, 308) * beat(v, 936, 952, 982, 996)) *
-      (1 - beat(u, 612, 644, 817, 836) * beat(v, 877, 892, 937, 959)) *
-      phase(u, 1040 - 92 * beat(v, 868, 946, 993, 1067), 889)
-    );
-  }
-  for (let j = 2; j < h - 2; j++) {
-    const fade = phase(j, 1, 11) * phase(h - j, 2, 12);
-    for (let i = 2; i < w - 2; i++) {
-      const k = (j * w + i) * 4 + 1;
-      const l = photo[k];
-      const contrast = l - (photo[k - w * 8] + photo[k + w * 8]) * 0.5;
-      const tip = water
-        ? contrast
-        : (l - (photo[k - 8] + photo[k + 8]) * 0.5) * 0.67 + contrast * 0.33;
-      let power = phase(tip, 1, sea ? 27 : 21) * phase(l, water ? 67 : 28, water ? 143 : 107);
-      if (power < 0.04) continue;
-      // Lightroom identifies the actual surface. Leave a small buffer
-      // for reflections, spray and the buoy that the water mask includes.
-      if (surface) power *= phase(surface[k], water ? 216 : 66, water ? 251 : 239);
-      if (water) power *= openWater(column[i], row[j]);
-      else if (!sunset) power *= phase(row[j], 720 - column[i] * 0.026, 781 - column[i] * 0.028);
-      else power *= phase(column[i], 1690, 918) * phase(row[j], 1024, 937);
-      power *= fade * phase(Math.min(i, w - i), 1, 14);
-      if (power < 0.04) continue;
-      ink.data[k - 1] = tint >> 16;
-      ink.data[k] = (tint >> 8) & 255;
-      ink.data[k + 1] = tint & 255;
-      // Interference between oblique wave trains breaks up the
-      // light without hard-edged bands travelling over the print.
-      const u = column[i],
-        v = row[j];
-      const distance = v - (sea ? 820 : 531);
-      const a = water
-        ? 0.46 * Math.sqrt(distance + 18) + u / 861 + 0.14 * sin(u / 405 - v / 226)
-        : x(u) / 430 + v / 611 + 0.19 * sin(u / 617 + v / 303);
-      const b = water
-        ? v / 91 - u / 307 + 0.18 * sin(u / 531 + v / 196)
-        : u / 233 - v / 175 + 0.18 * sin(u / 421);
-      const c = water ? u / 154 + v / 42 : v / 109 + u / 178;
-      taps[count++] = k + 2;
-      taps[count++] = power * (water ? 167 : sunset ? 184 : 117);
-      taps[count++] = index(a);
-      taps[count++] = index(b);
-      taps[count++] = index(c);
+    for (let j = 2; j < h - 2; j++) {
+      const fade = phase(j, 1, 11) * phase(h - j, 2, 12);
+      for (let i = 2; i < w - 2; i++) {
+        const k = (j * w + i) * 4 + 1;
+        const l = photo[k];
+        const contrast = l - (photo[k - w * 8] + photo[k + w * 8]) * 0.5;
+        const tip = water
+          ? contrast
+          : (l - (photo[k - 8] + photo[k + 8]) * 0.5) * 0.67 + contrast * 0.33;
+        let power = phase(tip, 1, sea ? 27 : 21) * phase(l, water ? 67 : 28, water ? 143 : 107);
+        if (power < 0.04) continue;
+        // Lightroom identifies the actual surface. Leave a small buffer
+        // for reflections, spray and the buoy that the water mask includes.
+        if (surface) power *= phase(surface[k], water ? 216 : 66, water ? 251 : 239);
+        if (water) power *= openWater(column[i], row[j]);
+        else if (!sunset) power *= phase(row[j], 720 - column[i] * 0.026, 781 - column[i] * 0.028);
+        else power *= phase(column[i], 1690, 918) * phase(row[j], 1024, 937);
+        power *= fade * phase(Math.min(i, w - i), 1, 14);
+        if (power < 0.04) continue;
+        // Interference between oblique wave trains breaks up the
+        // light without hard-edged bands travelling over the print.
+        const u = column[i],
+          v = row[j];
+        const distance = v - (sea ? 820 : 531);
+        const a = water
+          ? 0.46 * Math.sqrt(distance + 18) + u / 861 + 0.14 * sin(u / 405 - v / 226)
+          : x(u) / 430 + v / 611 + 0.19 * sin(u / 617 + v / 303);
+        const b = water
+          ? v / 91 - u / 307 + 0.18 * sin(u / 531 + v / 196)
+          : u / 233 - v / 175 + 0.18 * sin(u / 421);
+        const c = water ? u / 154 + v / 42 : v / 109 + u / 178;
+        taps[count++] = k + 2;
+        taps[count++] = power * (water ? 167 : sunset ? 184 : 117);
+        taps[count++] = index(a);
+        taps[count++] = index(b);
+        taps[count++] = index(c);
+      }
     }
-  }
 
+    return taps.slice(0, count);
+  }
+  const taps = (highlights.taps ??= sample());
+  const ink = g.createImageData(w, h);
+  for (let i = 0; i < taps.length; i += 5) {
+    const k = taps[i];
+    ink.data[k - 3] = tint >> 16;
+    ink.data[k - 2] = (tint >> 8) & 255;
+    ink.data[k - 1] = tint & 255;
+  }
   // A low swell carries finer capillary waves. Their crests are closer
   // near the horizon. A much broader, slower gust rolls over grass.
   const speed = sea ? 0.47 : water ? 0.315 : 0.39;
@@ -241,7 +209,7 @@ function surfaceLight({ x, y, dx, dy, night }, mode) {
       const a = index(t * speed),
         b = index(t * speed * 0.74),
         c = index(t * speed * 1.48);
-      for (let i = 0; i < count; i += 5) {
+      for (let i = 0; i < taps.length; i += 5) {
         const level =
           sine[(a - taps[i + 2]) & 1023] +
           0.71 * sine[(b - taps[i + 3]) & 1023] +
@@ -255,7 +223,7 @@ function surfaceLight({ x, y, dx, dy, night }, mode) {
 }
 
 function fieldWind(s) {
-  const { x, y, dx, dy, night } = s;
+  const { x, y, dx, dy, night, bg, glow } = s;
   const wind = surfaceLight(s, "cottage");
   return (t) => {
     wind(t);
@@ -284,7 +252,7 @@ function fieldWind(s) {
 
 // Cloud wells up in the notches, then thins across the face of the towers.
 // The western rock face catches a second, lower layer in front of it.
-function passes({ x, y, dx, dy, night }) {
+function passes({ x, y, dx, dy, night, stamp }) {
   const rim = cloudStamp(3, night ? 0xc6deec : 0xe9f3f5);
   const cloud = cloudStamp(17, night ? 0x95b8cc : 0x88a8b2);
   const notches = [
@@ -336,7 +304,7 @@ function passes({ x, y, dx, dy, night }) {
 // Five vents, each with a different period and crosswind. A puff leaves the
 // vent narrow, rolls back on itself, then spreads as it clears the tree line.
 function fumaroles(s) {
-  const { x, y, dx, dy, night } = s;
+  const { x, y, dx, dy, night, stamp } = s;
   const mist = [cloudStamp(8, 0xffefd8), cloudStamp(18, 0xf1dfc8), cloudStamp(55, 0xdedbcf)];
   const vents = [
     [190, 689, 260, 293, 7.8],
@@ -369,7 +337,7 @@ function fumaroles(s) {
   };
 }
 
-function afterglow({ x, y, dx, dy, night }) {
+function afterglow({ x, y, dx, dy, night, stamp, glow }) {
   const gold = cloudStamp(14, 0xffb073);
   const blue = cloudStamp(12, night ? 0xa999c2 : 0x998ba8);
   const rose = cloudStamp(77, 0xffbd99);
@@ -409,7 +377,7 @@ function afterglow({ x, y, dx, dy, night }) {
 }
 
 function lake(s) {
-  const { dx, dy, x, y, night } = s;
+  const { dx, dy, x, y, night, stamp } = s;
   const reflections = surfaceLight(s, "water");
   const haze = cloudStamp(31, night ? 0xb5dfd9 : 0x84a8ab);
   const veil = cloudStamp(25, night ? 0xd1eee1 : 0xe6eee4);
@@ -442,7 +410,7 @@ function lake(s) {
 }
 
 function breakers(s) {
-  const { x, y, dx, dy, night } = s;
+  const { x, y, dx, dy, night, stamp } = s;
   const light = surfaceLight(s, "cliff");
   const foam = cloudStamp(1, 0xe2f6ec);
   const spray = cloudStamp(21, night ? 0xc0e5e9 : 0xd4e6e9);
@@ -498,7 +466,7 @@ function breakers(s) {
 }
 
 function grazingLight(s) {
-  const { x, y, dx, dy } = s;
+  const { x, y, dx, dy, stamp, glow } = s;
   const wind = surfaceLight(s, "sunlight");
   const bank = cloudStamp(109, 0xffcf80);
   const veil = cloudStamp(37, s.night ? 0x594c52 : 0xbf956f);
@@ -516,7 +484,7 @@ function grazingLight(s) {
     stamp(bank, x(1065 + drift * 42), y(690), 820 * dx, 95 * dy, 0.22, 0.08);
   };
 }
-function spindrift({ x, y, dx, dy, night }) {
+function spindrift({ x, y, dx, dy, night, bg, stamp }) {
   const snow = cloudStamp(64, night ? 0xc0e7f7 : 0x96bfd2);
   const loose = cloudStamp(11, night ? 0xe8f9ff : 0x91bed3);
   const shroud = cloudStamp(28, night ? 0x91b8cb : 0x80a5b6);
@@ -591,4 +559,4 @@ function spindrift({ x, y, dx, dy, night }) {
   };
 }
 
-export { animatePlace, cloudStamp };
+export { weather };

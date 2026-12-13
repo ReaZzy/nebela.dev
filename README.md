@@ -6,7 +6,10 @@ Astro generates the cover, Writing, individual posts, photo series, About and CV
 
 - `src/pages/` owns public routes. Astro components render the HTML and `src/scripts/` adds optional interactions in TypeScript. Satori renders social cards at build time using its own JSX runtime.
 - `src/utils/blog.ts` validates Markdown frontmatter with Astro’s Zod export. `src/lib/article.ts` compiles the shared article body before adding web-only controls. Keep the public section IDs stable for existing links.
-- `src/components/Landscape.astro` renders the initial scene. The static cottage remains visible until the photograph and its matching alpha mask decode. `src/scripts/landscape.ts` handles input, loading and the animation clock. `src/scripts/scene/` draws the sky, terrain, weather and character from the same projection. Keep the 2000 × 1333 reference coordinates in `src/content/terrain.ts` aligned with each photo and mask.
+- `src/components/Landscape.astro` shows an inline impression of the selected scene while its photograph and mask load. The script-free page uses a static cottage. `src/scripts/landscape.ts` handles input, loading and the animation clock.
+- Home, About and Writing share one landscape through Astro’s client router. After a swap, bind controls to the incoming page and measure the final layout before starting a new print. The outgoing sky, ridge and character stay visible while the next scene develops.
+- In `src/scripts/scene/`, `renderer.worker.js` prepares the print and draws weather and dissolves while the character keeps moving on the main thread. Both the worker and the incremental fallback use `develop.js`. Keep the 2000 × 1333 reference coordinates in `src/content/terrain.ts` aligned with each photo and mask.
+- The renderer reuses finished prints and skies in memory. IndexedDB keeps up to twelve recent scenes with a 48 MiB limit on their pixel and path data. A reload still plays the opening and starts live weather. Bump `VERSION` in `src/scripts/scene/cache.js` when changing the source images, static ink, sampling or palette.
 
 ## Image builds
 

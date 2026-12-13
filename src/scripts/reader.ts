@@ -39,9 +39,13 @@ const groups = [...menu.querySelectorAll<HTMLButtonElement>(".fold")].map((butto
 // Keep the article and the top-level rows in their original layout slots.
 // Only the sections after an open branch need a visual offset.
 const rows = [...menu.querySelectorAll<HTMLElement>(":scope > ol > li")];
+const branchHeights = new WeakMap<Element, number>();
 function arrangeOutline() {
   const heights = new Map(
-    groups.map(({ row, branch }) => [row, branch.inert ? 0 : branch.offsetHeight])
+    groups.map(({ row, branch }) => [
+      row,
+      branch.inert ? 0 : (branchHeights.get(branch) ?? branch.offsetHeight),
+    ])
   );
   let offset = 0;
   for (const row of rows) {
@@ -62,21 +66,14 @@ let compact: boolean | undefined;
 let request = 0;
 let measureSections = true;
 let inset = 0;
+let distance = 0;
+let previousFraction = -1;
 
-let trail = trails[0];
-try {
-  const selected = sessionStorage.getItem("reading-scene");
-  trail = trails.find((t) => t.surface === selected) ?? trail;
-} catch {
-  /* The cottage works without storage. */
-}
 const cut = meter.querySelector<HTMLElement>(".cut")!;
+const trail = trails.find((t) => t.surface === bar.dataset.surface) ?? trails[0];
 if (trail !== trails[0]) {
-  const { w, h, surface, ground } = trail;
-  cut.querySelector("img")!.src = "/writing/trail-" + surface + ".webp";
-  cut.style.aspectRatio = w + "/" + h;
+  const { w, h, ground } = trail;
   cut.style.setProperty("--walker", (16 / w) * 100 + "%");
-  cut.style.setProperty("--trail-width", w + "px");
   track.setAttribute("viewBox", "0 0 " + w + " " + h);
   track
     .querySelector("path")!
@@ -94,6 +91,8 @@ if (trail.water) {
 
 // The trail is a position indicator only. Scrolling the document is always native.
 function drawProgress(fraction: number) {
+  if (fraction === previousFraction) return;
+  previousFraction = fraction;
   const { w, ground } = trail;
   const x = 8 + (w - 16) * fraction;
   const i = Math.floor(x - 0.5);
@@ -125,11 +124,11 @@ function refresh() {
   // Measure document offsets after reflow, never for every heading on every scroll.
   const position = scrollY;
   if (measureSections) {
+    distance = document.documentElement.scrollHeight - innerHeight;
     for (const section of sections)
       section.top = section.heading.getBoundingClientRect().top + position;
     measureSections = false;
   }
-  const distance = document.documentElement.scrollHeight - innerHeight;
   const done = distance - position < 2;
   // Track the anchor just below the sticky bar. A viewport percentage
   // skips a chapter when its first subheading immediately follows it.
@@ -150,7 +149,8 @@ function refresh() {
     current.link.setAttribute("aria-current", "location");
     active = current;
     arrangeOutline();
-    revealCurrent();
+    // Let the browser lay out the newly expanded row before reading the pane.
+    if (!compact) requestAnimationFrame(revealCurrent);
   }
   drawProgress(done ? 1 : Math.max(0, position / Math.max(1, distance)));
 }
@@ -180,8 +180,9 @@ function resize() {
     active?.link.removeAttribute("aria-current");
     active = undefined;
   }
-  bar.classList.toggle("tall", small && bar.offsetHeight > Math.max(74, innerHeight * 0.22));
-  inset = small && getComputedStyle(bar).position === "sticky" ? bar.offsetHeight : 0;
+  const height = small ? bar.offsetHeight : 0;
+  bar.classList.toggle("tall", height > Math.max(74, innerHeight * 0.22));
+  inset = small && getComputedStyle(bar).position === "sticky" ? height : 0;
   document.documentElement.style.setProperty("--bar", inset + "px");
   remeasure();
 }
@@ -232,7 +233,13 @@ function enhance() {
       dialog.close();
   });
   menu.classList.add("folding");
-  const observeBranches = new ResizeObserver(arrangeOutline);
+  const observeBranches = new ResizeObserver((entries) => {
+    for (const { target, contentRect } of entries) {
+      if (contentRect.height) branchHeights.set(target, Math.round(contentRect.height));
+      else branchHeights.delete(target);
+    }
+    arrangeOutline();
+  });
   for (const { branch } of groups) observeBranches.observe(branch);
   menu.addEventListener("transitionend", (event) => {
     if (event.propertyName === "transform") revealCurrent();
@@ -241,11 +248,19 @@ function enhance() {
   requestAnimationFrame(() => menu.classList.add("following"));
   if (compact && location.hash === "#contents") trigger.click();
   new ResizeObserver(resize).observe(bar);
-  new ResizeObserver(remeasure).observe(document.querySelector("article")!);
+  const measure = new ResizeObserver(remeasure);
+  measure.observe(document.querySelector("article")!);
+  measure.observe(document.querySelector(".spread")!);
+  document
+    .querySelector(".prose > h2")
+    ?.addEventListener("animationend", remeasure, { once: true });
   window.addEventListener("resize", resize);
   window.addEventListener("scroll", queue, { passive: true });
   window.addEventListener("pageshow", remeasure);
-  reduced.addEventListener("change", queue);
+  reduced.addEventListener("change", () => {
+    previousFraction = -1;
+    queue();
+  });
   document.fonts.ready.then(remeasure);
 }
 

@@ -17,16 +17,34 @@
   max-inline-size: 100%;
   hyphens: auto;
 }
+.photo-head {
+  --pager-gap: 0.42rem;
+}
 .pager {
-  gap: 0.42rem;
+  gap: var(--pager-gap);
   color: var(--fir);
+}
+.pager,
+.enhanced .photo-head::after {
   margin-inline-end: -10px;
 }
-.pager span {
+.pager span,
+.enhanced .photo-head::after {
   font: 450 0.9rem var(--mono);
+}
+.pager span {
+  width: 7ch;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   color: var(--dim);
+}
+/* The title may share a line with the first arrow but wrap above the
+   full pager. Reserve both targets and the count from the first byte. */
+.enhanced .photo-head:not(:has(.pager:not([hidden])))::after {
+  content: "";
+  visibility: hidden;
+  width: calc(7ch + 2 * (44px + var(--pager-gap)));
+  height: 44px;
 }
 .photo-main {
   display: grid;
@@ -147,16 +165,22 @@
   .enhanced .album {
     order: -1;
   }
+  /* The index comes first for keyboard navigation. On a narrow screen
+     its position depends on the tallest caption, which parses after it. */
+  .enhanced .photo-main:not(:has(.album .initial)) .photo-index {
+    visibility: hidden;
+  }
   .enhanced .album figure {
     margin-bottom: 0;
   }
   .photo-head h1 {
     font-size: min(15vw, clamp(1.85rem, 7.25vw, 2.55rem));
   }
-  .pager {
-    gap: 0.15rem;
+  .photo-head {
+    --pager-gap: 0.15rem;
   }
-  .pager span {
+  .pager span,
+  .enhanced .photo-head::after {
     font-size: 0.8rem;
   }
   .save {
@@ -425,10 +449,6 @@
 
 /* Share a stage and caption row across the series. Inactive captions
    participate in sizing only. Their full-size photos stay lazy. */
-.enhanced .pager[hidden] {
-  display: flex !important;
-  visibility: hidden;
-}
 .enhanced .album {
   display: grid;
   grid-template-columns: minmax(0, 1fr) max-content;
@@ -465,12 +485,12 @@
 }
 /* Until gallery.ts connects, show the URL fragment or the first frame. */
 .enhanced .album:not(:has([hidden])):has(figure:target) figure:not(:target),
-.enhanced .album:not(:has([hidden], figure:target)) figure:not(:first-child),
+.enhanced .album:not(:has([hidden], figure:target)) figure:not(.initial),
 .enhanced .album figure[hidden] {
   display: grid !important;
   visibility: hidden;
   pointer-events: none;
-  /* Keep offscreen originals lazy before gallery.ts assigns hidden. */
+  /* Visibility alone still loads every lazy image in the overlapping grid. */
   &:not([data-outgoing]) img {
     display: none;
   }
@@ -492,11 +512,6 @@
   .enhanced.collection .album .enlarge {
     height: min(100cqi / var(--stage-ratio), min(65svh, 42rem));
   }
-}
-.pager span {
-  width: 7ch;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
 }
 @media (prefers-reduced-motion: no-preference) {
   .enhanced .album:has([data-outgoing]) figure:not([hidden]) figcaption > div:first-child {

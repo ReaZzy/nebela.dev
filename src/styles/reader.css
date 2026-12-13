@@ -403,7 +403,7 @@
   flex-shrink: 0;
   display: block;
   width: var(--trail-width, 146px);
-  aspect-ratio: 150 / 40;
+  aspect-ratio: var(--trail-ratio, 3.75);
   --walker: 10.667%;
   position: relative;
 }
@@ -632,7 +632,8 @@ dialog form button {
   }
   .topline {
     gap: 0 0.45rem;
-    min-height: 3.37rem;
+    --cut-width: clamp(50px, 16vw, 112px);
+    min-height: max(3.37rem, var(--cut-width) / var(--trail-ratio, 3.75));
     padding-top: env(safe-area-inset-top);
     font-size: 0.95rem;
   }
@@ -690,7 +691,7 @@ dialog form button {
     font-size: 0.8rem;
   }
   .meter .cut {
-    width: clamp(50px, 16vw, 112px);
+    width: var(--cut-width);
     height: auto;
   }
   .reader main {

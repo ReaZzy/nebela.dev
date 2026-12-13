@@ -17,7 +17,7 @@ export function attachZoom(dialog: HTMLDialogElement, selector: string) {
         { opacity: 0, transform: "scale(0.975)" },
         { opacity: 1, transform: "none" },
       ],
-      { duration: 180, easing: "cubic-bezier(.22,.7,.25,1)" }
+      { duration: 180, easing: "cubic-bezier(.22,.7,.25,1)", fill: "both" }
     );
     return zoom;
   }
@@ -53,6 +53,7 @@ export function attachZoom(dialog: HTMLDialogElement, selector: string) {
     if (dialog.hasAttribute("data-closing")) return;
     dialog.dataset.closing = "";
     const finish = () => {
+      zoom?.cancel();
       zoom = undefined;
       dialog.close();
       delete dialog.dataset.closing;

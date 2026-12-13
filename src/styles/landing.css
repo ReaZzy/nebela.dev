@@ -130,13 +130,15 @@
   color: var(--fir);
 }
 .place {
+  --arrow-gap: 3px;
   grid-column: 2;
   grid-row: 3;
-  display: flex;
+  display: grid;
+  /* Always reserve the caption and both targets, even in a partial response. */
+  grid-template-columns: minmax(0, 10rem) calc(2 * 44px + var(--arrow-gap) - 10px);
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  flex-wrap: wrap;
   font-size: 1rem;
 }
 .place a {
@@ -146,7 +148,7 @@
 }
 .arrows {
   display: flex;
-  gap: 3px;
+  gap: var(--arrow-gap);
   margin-right: -10px;
 }
 .arrows button,
@@ -308,7 +310,8 @@
   .frame {
     padding: 0 3px;
     min-width: 44px;
-    flex: 1 0 44px;
+    /* Each thumbnail has its final share of the row even in a partial response. */
+    flex: 0 0 calc(100% / var(--frames));
     justify-content: center;
     margin: 0;
     scroll-snap-align: start;
@@ -361,8 +364,8 @@
   .lead {
     margin-top: clamp(2rem, 6.1svh, 3.8rem);
   }
-  .place .arrows {
-    gap: 0 0.25rem;
+  .place {
+    --arrow-gap: 0.25rem;
   }
   .place #view {
     justify-content: flex-start;
@@ -407,11 +410,9 @@
   }
 }
 
-/* The longest label reserves its own footprint, including before JS. */
 #view {
   justify-content: space-between;
-  width: 10rem;
-  max-width: calc(100% - 5.5rem);
+  min-width: 0;
 }
 @media (min-width: 48.001rem) {
   .cover .place {

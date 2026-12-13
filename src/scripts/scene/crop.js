@@ -1,6 +1,12 @@
 // Source-space framing. Leave space for the subject below the waterline.
 // The tall walls on the coast and glacier are allowed to rise beside the text.
-export function framingFor(root, place, W, altitude) {
+export function framingFor(
+  root,
+  place,
+  W,
+  altitude,
+  baseline = root.getBoundingClientRect().bottom
+) {
   const clamp = (n, low, high) => Math.min(high, Math.max(low, n));
   const {
     id,
@@ -25,7 +31,7 @@ export function framingFor(root, place, W, altitude) {
   const available = Math.max(
     90,
     Math.min(
-      root.getBoundingClientRect().bottom - field.getBoundingClientRect().bottom,
+      baseline - field.getBoundingClientRect().bottom,
       field.querySelector(".rail") ? altitude - measure : altitude
     )
   );

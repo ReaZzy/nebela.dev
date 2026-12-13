@@ -1,4 +1,4 @@
-import { mix, smooth, phase } from "./math.js";
+import { mix, smooth, phase, beat, fract, wave } from "./math.js";
 
 // Each negative has two inks. The first describes relief, the second is
 // reserved for its subject.
@@ -151,4 +151,15 @@ const skyPalette = {
   },
 };
 
-export { palette, plateWeight, skyPalette };
+function crosswind(t, x, id, W, direction) {
+  let gust;
+  if (id === "glacier")
+    gust = phase(wave(t * 0.084 - Math.round((2 * x) / W) * 0.082), -0.89, 0.85);
+  else if (id === "cliff") gust = beat(fract(t / 5.4 + 0.15), 0.02, 0.28, 0.435, 0.916);
+  else if (id === "water") gust = 0.5 + 0.5 * wave(t * 0.315);
+  else if (id === "steam") gust = 0.5 + 0.5 * wave(t * 0.12);
+  else gust = 0.5 + 0.5 * wave(0.39 * t - x / 430);
+  return skyPalette[id].wind * direction * (0.23 + 0.72 * gust + 0.1 * wave(1.6 * t - x / 280));
+}
+
+export { palette, plateWeight, skyPalette, crosswind };

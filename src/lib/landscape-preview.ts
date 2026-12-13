@@ -86,29 +86,8 @@ type Preview = Awaited<ReturnType<typeof preview>>;
 // self-contained so Astro can inline it along with the exact scene crop.
 function paint(previews: Preview[], crop: typeof framingFor) {
   const land = document.querySelector<HTMLElement>(".land")!;
-  let stored: string | null = null;
-  try {
-    stored = sessionStorage.getItem("reading-scene");
-  } catch {}
-  const selected =
-    document.querySelector<HTMLElement>(".frame[aria-pressed=true]")?.dataset.place ?? stored;
+  const selected = document.documentElement.dataset.scene;
   const item = previews.find((p) => p.id === selected) ?? previews[0];
-  const win = window as Window & { landPreload?: Record<string, Promise<HTMLImageElement>> };
-  if (!win.landPreload) {
-    const preload = (src: string) => {
-      const img = new Image();
-      img.fetchPriority = "high";
-      img.decoding = "async";
-      img.src = src;
-      const done = img.decode().then(() => img);
-      done.catch(() => {});
-      return done;
-    };
-    win.landPreload = {
-      ["/photos/" + item.id + ".jpg"]: preload("/photos/" + item.id + ".jpg"),
-      ["/scenes/" + item.id + ".png"]: preload("/scenes/" + item.id + ".png"),
-    };
-  }
   const W = land.clientWidth;
   if (!W || land.dataset.ready) return;
   const { x, span, bottom, available } = crop(land, item, W, document.body.clientHeight);
@@ -154,10 +133,11 @@ function paint(previews: Preview[], crop: typeof framingFor) {
   const start = foreground + available + feather * 0.195;
   canvas.style.maskImage =
     "linear-gradient(to top, black " + (start - feather) + "px, transparent " + start + "px)";
+  canvas.hidden = false;
 }
 
 const previews = places.map(preview);
-export async function landscapePreview(_selectable?: boolean) {
+export async function landscapePreview() {
   const data = await Promise.all(previews);
   return `(${paint})(${JSON.stringify(data)}, ${framingFor});`;
 }

@@ -23,6 +23,8 @@ async function visit(browser, t, { width = 390, script = true, reducedMotion = "
   page.on("pageerror", (error) => errors.push(error.message));
   await page.route("**/*", (route) => {
     const url = new URL(route.request().url());
+    // WebKit exposes its internal createImageBitmap(blob) reads as requests.
+    if (url.protocol === "blob:" && url.origin === host) return route.continue();
     const path = decodeURIComponent(url.pathname);
     const file = resolve(root, "." + path + (path.endsWith("/") ? "index.html" : ""));
     if (url.origin !== host || !file.startsWith(root + sep) || !existsSync(file)) {
@@ -36,6 +38,26 @@ async function visit(browser, t, { width = 390, script = true, reducedMotion = "
     assert.deepEqual(errors, []);
   });
   return page;
+}
+
+// A parser-blocking resource lets us check the actual partial layout even
+// on a fast local build. Always resume parsing, including on assertion failure.
+async function interruptHTML(page, path, before, inspect) {
+  const pause = Promise.withResolvers();
+  const document = readFileSync(resolve(root, "." + path, "index.html"), "utf8");
+  assert.ok(document.includes(before));
+  const body = document.replace(before, '<script src="/next-chunk.js"></script>' + before);
+  await page.route(host + path, (route) => route.fulfill({ contentType: "text/html", body }));
+  await page.route("**/next-chunk.js", async (route) => {
+    await pause.promise;
+    await route.fulfill({ contentType: "text/javascript", body: "" });
+  });
+  try {
+    await page.goto(host + path, { waitUntil: "commit" });
+    return await inspect();
+  } finally {
+    pause.resolve();
+  }
 }
 
 // Allow font loading, ResizeObserver delivery and the batched layout to finish.
@@ -291,6 +313,18 @@ for (const engine of [chromium, webkit]) {
       await page.locator(".land[data-ready]:not([data-boot])").waitFor();
       await page.evaluate(() => {
         window.initialLand = document.querySelector(".land");
+        window.initialSky = document.querySelector(".sky canvas");
+        window.skyShifts = [];
+        if (PerformanceObserver.supportedEntryTypes.includes("layout-shift")) {
+          const sky = document.querySelector(".sky");
+          new PerformanceObserver((list) => {
+            for (const entry of list.getEntries()) {
+              if (entry.sources.some(({ node }) => sky.contains(node))) {
+                window.skyShifts.push(entry.value);
+              }
+            }
+          }).observe({ type: "layout-shift" });
+        }
       });
 
       await page.click('.mast a[href="/about/"]');
@@ -344,13 +378,36 @@ for (const engine of [chromium, webkit]) {
       assert.deepEqual(
         await page.evaluate(() => ({
           sameNode: document.querySelector(".land") === window.initialLand,
+          sameSky: document.querySelector(".sky canvas") === window.initialSky,
           hasRail: Boolean(document.querySelector(".rail")),
           art: document.querySelector(".land").dataset.art,
           pressed: document.querySelector(".frame[aria-pressed=true]")?.dataset.place,
           character: document.querySelector(".land").dataset.character,
         })),
-        { sameNode: true, hasRail: true, art: "saxer", pressed: "saxer", character: "walk" }
+        {
+          sameNode: true,
+          sameSky: true,
+          hasRail: true,
+          art: "saxer",
+          pressed: "saxer",
+          character: "walk",
+        }
       );
+      const traverse = async (direction, path, character) => {
+        await page.evaluate((method) => history[method](), direction);
+        await page.waitForURL(host + path);
+        await page.waitForFunction(
+          (role) =>
+            window.initialLand.dataset.character === role &&
+            !document.documentElement.hasAttribute("data-land-morph") &&
+            !document.querySelector(".outgoing") &&
+            document.querySelector(".sky")?.children.length === 1,
+          character
+        );
+      };
+      await traverse("back", "/blog/", "code");
+      await traverse("forward", "/", "walk");
+      assert.deepEqual(await page.evaluate(() => window.skyShifts), []);
     });
 
     await suite.test("The footer blends a delayed landscape into the page", async (t) => {
@@ -401,31 +458,77 @@ for (const engine of [chromium, webkit]) {
     await suite.test("Reload replays the grounded ridge and keeps the footer alive", async (t) => {
       const page = await visit(browser, t, { reducedMotion: "no-preference" });
       await page.goto(host + "/");
+      await page.locator(".land[data-ready]:not([data-boot])").waitFor();
+      // Saving the image layers is asynchronous and can finish after the animation.
+      await page.waitForFunction(() => {
+        if (window.printSaved) return true;
+        const open = indexedDB.open("landscape-cache");
+        open.onsuccess = () => {
+          const db = open.result;
+          const count = db.transaction("prints").objectStore("prints").count();
+          count.onsuccess = () => (window.printSaved = count.result > 0);
+          db.close();
+        };
+        return false;
+      });
+      const readLayers = () =>
+        page.evaluate(() => {
+          const canvas = document.createElement("canvas");
+          canvas.width = canvas.height = 32;
+          const ctx = canvas.getContext("2d");
+          return [".sky canvas", ".print canvas"].map((selector) => {
+            ctx.clearRect(0, 0, 32, 32);
+            ctx.drawImage(document.querySelector(selector), 0, 0, 32, 32);
+            return canvas.toDataURL();
+          });
+        });
+      const original = await readLayers();
       await page.addInitScript(() => {
         window.ridgeFrames = [];
-        const draw = CanvasRenderingContext2D.prototype.drawImage;
-        CanvasRenderingContext2D.prototype.drawImage = function (source, ...args) {
-          if (this.canvas.classList.contains("opening")) {
-            const ink = source === document.querySelector(".print canvas");
+        // Sample the painted layers so the assertion covers the actual blend
+        // and placement, independently of how often the canvas is redrawn.
+        function sample() {
+          const opening = document.querySelector(".land[data-boot] .opening");
+          if (opening) {
+            const ink = document.querySelector(".print canvas:not(.opening)");
             if (!window.ridgeFrames.length) {
-              const { width, height } = source;
-              const row = source.getContext("2d").getImageData(0, height - 2, width, 1).data;
+              const { width, height } = opening;
+              const strip = document.createElement("canvas");
+              strip.width = width;
+              strip.height = 1;
+              const ctx = strip.getContext("2d");
+              ctx.drawImage(opening, 0, height - 2, width, 1, 0, 0, width, 1);
+              const row = ctx.getImageData(0, 0, width, 1).data;
               window.firstInk = [0.1, 0.5, 0.9].map((fraction) => {
                 const k = Math.floor(width * fraction) * 4;
                 return row[k] === row[k + 1] && row[k] === row[k + 2] && row[k + 3] > 0;
               });
             }
             window.ridgeFrames.push({
-              ink,
-              opacity: this.globalAlpha,
-              bottom: this.canvas.getBoundingClientRect().bottom,
+              ink: Number(getComputedStyle(ink).opacity),
+              opacity: Number(getComputedStyle(opening).opacity),
+              bottom: opening.getBoundingClientRect().bottom,
+              inkBottom: ink.getBoundingClientRect().bottom,
             });
-          }
-          return draw.call(this, source, ...args);
-        };
+          } else if (window.ridgeFrames.length) return;
+          requestAnimationFrame(sample);
+        }
+        requestAnimationFrame(sample);
       });
-      await page.reload();
-      await page.locator(".land[data-ready]:not([data-boot])").waitFor();
+      // The persisted layers can replay the full opening while both
+      // originals are still in flight, even when the network is stalled.
+      const gate = Promise.withResolvers();
+      await page.route(/\/(photos|scenes)\/cottage\.(jpg|png)$/, async (route) => {
+        await gate.promise;
+        await route.fallback();
+      });
+      try {
+        await page.reload({ waitUntil: "commit" });
+        await page.locator(".land[data-ready]:not([data-boot])").waitFor();
+        assert.deepEqual(await readLayers(), original);
+      } finally {
+        gate.resolve();
+      }
       const bottom = await page
         .locator(".land")
         .evaluate((el) => el.getBoundingClientRect().bottom);
@@ -433,8 +536,15 @@ for (const engine of [chromium, webkit]) {
       assert.ok(frames.length > 1);
       assert.deepEqual(await page.evaluate(() => window.firstInk), [true, true, true]);
       assert.equal(frames[0].opacity, 1);
-      assert.ok(frames.some((frame) => frame.ink && frame.opacity > 0.9));
-      assert.ok(frames.every((frame) => Math.abs(frame.bottom - bottom) < 1));
+      assert.equal(frames[0].ink, 0);
+      assert.ok(frames.some(({ ink }) => ink > 0 && ink < 1));
+      assert.ok(frames.at(-1).ink > 0.9);
+      assert.ok(frames.every(({ ink, opacity }) => Math.abs(ink + opacity - 1) < 0.001));
+      assert.ok(
+        frames.every(
+          (frame) => Math.abs(frame.bottom - bottom) < 1 && Math.abs(frame.inkBottom - bottom) < 1
+        )
+      );
       const pose = await page.locator(".actor").evaluate((el) => el.style.transform);
       await page.waitForFunction(
         (initial) => document.querySelector(".actor").style.transform !== initial,
@@ -488,13 +598,16 @@ for (const engine of [chromium, webkit]) {
       await Promise.all(
         [390, 1440].map(async (width) => {
           const page = await visit(browser, t, { width, reducedMotion: "no-preference" });
-          await page.addInitScript(() => {
+          const scene = width === 390 ? "glacier" : "cottage";
+          let firstImpression;
+          await page.addInitScript((saved) => {
+            sessionStorage.setItem("reading-scene", saved);
             window.entries = [];
             document.addEventListener("animationstart", (event) => {
               if (["unfold", "chapter-in"].includes(event.animationName))
                 window.entries.push(event.target.className);
             });
-          });
+          }, scene);
           // The same tab must finish each reload before visiting the next URL.
           /* oxlint-disable no-await-in-loop */
           for (const path of paths) {
@@ -514,12 +627,17 @@ for (const engine of [chromium, webkit]) {
               initial = await page.evaluate(measure);
               const preview = page.locator(".land .impression");
               if (await preview.count()) {
-                const painted = await preview.evaluate((canvas) => {
+                const impression = await preview.evaluate((canvas) => {
                   const { width: w, height } = canvas;
                   const { data } = canvas.getContext("2d").getImageData(0, 0, w, height);
-                  return canvas.checkVisibility() && data.some((value, i) => i % 4 === 3 && value);
+                  if (!canvas.checkVisibility() || !data.some((value, i) => i % 4 === 3 && value))
+                    return null;
+                  return canvas.toDataURL();
                 });
-                assert.ok(painted, "Landscape before module load on " + path);
+                assert.ok(impression, "Landscape before module load on " + path);
+                firstImpression ??= impression;
+                assert.ok(impression === firstImpression, "Same saved landscape on " + path);
+                assert.equal(await page.evaluate(() => window.landscapeRequest?.id), scene);
               }
               if (path === "/") {
                 const controls = await page
@@ -533,7 +651,7 @@ for (const engine of [chromium, webkit]) {
             await page.waitForLoadState("load");
             await page.unroute("**/_astro/*.js", hold);
             if (await page.locator(".land").count()) {
-              await page.locator(".land[data-ready]").waitFor();
+              await page.locator(`.land[data-ready][data-art="${scene}"]`).waitFor();
               await page.locator(".impression").waitFor({ state: "hidden" });
             }
             await page.evaluate(
@@ -683,6 +801,299 @@ for (const engine of [chromium, webkit]) {
       }
     );
 
+    await suite.test(
+      "The short phone roll reserves thumbnails that have not arrived yet",
+      async (t) => {
+        const page = await visit(browser, t, { width: 320 });
+        const second = page.locator(".frame").nth(1);
+        const initial = await interruptHTML(
+          page,
+          "/",
+          '<a class="frame" style="--index:2"',
+          async () => {
+            await second.waitFor();
+            return second.boundingBox();
+          }
+        );
+        await page.locator(".arrows button:enabled").first().waitFor();
+        await settleType(page);
+        assert.deepEqual(await second.boundingBox(), initial);
+      }
+    );
+
+    await suite.test("A restored thumbnail is in view before the toolbar loads", async (t) => {
+      const page = await visit(browser, t, { width: 320 });
+      const modules = Promise.withResolvers();
+      await page.route("**/_astro/*.js", async (route) => {
+        await modules.promise;
+        await route.fallback();
+      });
+      const selected = page.locator('.frame[data-place="glacier"][aria-pressed="true"]');
+      let box;
+      try {
+        await page.goto(host + "/?scene=glacier", { waitUntil: "commit" });
+        await selected.waitFor();
+        box = await selected.boundingBox();
+        assert.ok(box.x >= 0 && box.x + box.width <= 320);
+      } finally {
+        modules.resolve();
+      }
+      await page.locator(".arrows button:enabled").first().waitFor();
+      assert.deepEqual(await selected.boundingBox(), box);
+    });
+
+    await suite.test("The cover caption stays anchored while its arrows arrive", async (t) => {
+      const page = await visit(browser, t, { width: 1088 });
+      const caption = page.locator("#view");
+      const initial = await interruptHTML(page, "/", '<div class="arrows"', async () => {
+        await caption.waitFor();
+        return caption.boundingBox();
+      });
+      await page.locator(".arrows button:enabled").first().waitFor();
+      await settleType(page);
+      assert.deepEqual(await caption.boundingBox(), initial);
+    });
+
+    await suite.test("The album title stays put while the pager arrives", async (t) => {
+      await Promise.all(
+        [
+          [320, '<span role="status"'],
+          [390, '<div class="pager"'],
+        ].map(async ([width, before]) => {
+          const page = await visit(browser, t, { width });
+          const title = page.locator(".photo-head h1");
+          const initial = await interruptHTML(page, "/photos/coast-and-city/", before, async () => {
+            await title.waitFor();
+            return title.boundingBox();
+          });
+          await page.locator(".pager").waitFor();
+          assert.deepEqual(await title.boundingBox(), initial, width + "px");
+        })
+      );
+    });
+
+    await suite.test(
+      "A partially parsed album never paints its index above the photo",
+      async (t) => {
+        const page = await visit(browser, t);
+        const index = page.locator(".photo-index");
+        await interruptHTML(page, "/photos/on-the-ridge/", '<div class="album"', async () => {
+          await index.waitFor({ state: "attached" });
+          assert.equal(await index.isVisible(), false);
+        });
+        await index.waitFor();
+        const stage = await page.locator(".album").boundingBox();
+        assert.ok((await index.boundingBox()).y >= stage.y + stage.height);
+      }
+    );
+
+    await suite.test(
+      "A linked photo loads before its neighbors and keeps its zoom box during a slow download",
+      async (t) => {
+        const page = await visit(browser, t, { width: 1440, reducedMotion: "no-preference" });
+        const previews = [];
+        page.on("request", (request) => {
+          const path = new URL(request.url()).pathname;
+          if (path.endsWith("-small.webp")) previews.push(path);
+        });
+        const preview = Promise.withResolvers();
+        await page.route("**/photos/steam-small.webp", async (route) => {
+          await preview.promise;
+          await route.fallback();
+        });
+        const original = Promise.withResolvers();
+        await page.route("**/photos/steam.jpg", async (route) => {
+          await original.promise;
+          await route.fallback();
+        });
+        const image = page.locator("#lightbox[open] img");
+        const box = (el) => [el.offsetLeft, el.offsetTop, el.offsetWidth, el.offsetHeight];
+        let before;
+        try {
+          await page.goto(host + "/photos/on-the-ridge/#steam", { waitUntil: "domcontentloaded" });
+          await page.locator(".album figure[hidden]").first().waitFor({ state: "attached" });
+          assert.deepEqual(previews, ["/photos/steam-small.webp"]);
+          preview.resolve();
+          await page.locator("#steam img").evaluate((el) => el.decode());
+          await page.locator("#steam .enlarge").click();
+          await image.evaluate((el) => el.decode());
+          before = await image.evaluate(box);
+          assert.ok(before[2] > 912, "The preview should occupy the full zoom width");
+        } finally {
+          preview.resolve();
+          original.resolve();
+        }
+        await page.waitForFunction(() => {
+          const photo = document.querySelector("#lightbox img");
+          return photo.complete && photo.currentSrc.endsWith("/steam.jpg");
+        });
+        assert.deepEqual(await image.evaluate(box), before);
+        await page.keyboard.press("Escape");
+        await page.locator("#steam .enlarge:focus").waitFor();
+      }
+    );
+
+    await suite.test(
+      "A restored tablet trail reserves its height before reader scripts arrive",
+      async (t) => {
+        const page = await visit(browser, t, { width: 768 });
+        await page.addInitScript(() => sessionStorage.setItem("reading-scene", "steam"));
+        const modules = Promise.withResolvers();
+        await page.route("**/_astro/*.js", async (route) => {
+          await modules.promise;
+          await route.fallback();
+        });
+        const geometry = () => [
+          document.querySelector(".topline").offsetHeight,
+          document.querySelector("#opening").offsetTop,
+          document.querySelector(".meter .cut").offsetWidth,
+        ];
+        let initial;
+        try {
+          await page.goto(host + post, { waitUntil: "commit" });
+          await page.waitForFunction(() => document.readyState !== "loading");
+          await page.locator('.meter img[src$="trail-steam.webp"]').waitFor({ state: "attached" });
+          initial = await page.evaluate(geometry);
+        } finally {
+          modules.resolve();
+        }
+        await page.locator(".reader.ready").waitFor();
+        await page.waitForLoadState("load");
+        assert.deepEqual(await page.evaluate(geometry), initial);
+      }
+    );
+
+    await suite.test(
+      "The selected negative is fetched once and the palette changes as a unit",
+      async (t) => {
+        const page = await visit(browser, t, { width: 1200, reducedMotion: "no-preference" });
+        const requests = [];
+        page.on("request", (request) => {
+          const path = new URL(request.url()).pathname;
+          if (/^\/(photos\/[^/]+\.jpg|scenes\/[^/]+\.png)$/.test(path)) requests.push(path);
+        });
+        await page.goto(host + "/?scene=glacier");
+        await page.locator(".land[data-ready]:not([data-boot])").waitFor();
+        assert.equal(
+          page.workers().length,
+          1,
+          "The renderer should be running off the main thread"
+        );
+        await page.evaluate(() => {
+          window.paletteGaps = [];
+          const land = document.querySelector(".land");
+          const html = document.documentElement;
+          new MutationObserver(() => {
+            if (html.dataset.theme !== land.dataset.exposure)
+              window.paletteGaps.push([html.dataset.theme, land.dataset.exposure]);
+          }).observe(html, { attributes: true, attributeFilter: ["data-theme"] });
+        });
+        await page.locator(".tone").click();
+        await page.locator('html[data-theme="dark"]:not([data-switching])').waitFor();
+        assert.deepEqual(await page.evaluate(() => window.paletteGaps), []);
+        assert.deepEqual([...requests].sort(), ["/photos/glacier.jpg", "/scenes/glacier.png"]);
+        assert.equal(await page.locator(".land").getAttribute("data-art"), "glacier");
+        const glacier = await page.locator(".print canvas").elementHandle();
+        const turn = async (id) => {
+          await page.locator(`[data-place="${id}"]`).click();
+          await page.locator(`html[data-scene="${id}"] .outgoing`).waitFor({ state: "attached" });
+          await page.locator(".outgoing").waitFor({ state: "detached" });
+        };
+        await turn("water");
+        await turn("glacier");
+        assert.ok(
+          await glacier.evaluate((node) => node === document.querySelector(".print canvas"))
+        );
+        assert.equal(new Set(requests).size, requests.length);
+        assert.deepEqual([...requests].sort(), [
+          "/photos/glacier.jpg",
+          "/photos/water.jpg",
+          "/scenes/glacier.png",
+          "/scenes/water.png",
+        ]);
+        assert.ok(page.workers().length <= 2);
+      }
+    );
+
+    await suite.test("An immediate selection survives a theme switch and slow photo", async (t) => {
+      const page = await visit(browser, t, { width: 1088 });
+      const photo = Promise.withResolvers();
+      await page.route("**/photos/water.jpg", async (route) => {
+        await photo.promise;
+        await route.fallback();
+      });
+      try {
+        await page.goto(host + "/?scene=saxer");
+        await page.locator(".land[data-ready]").waitFor();
+        await page.locator("[data-place=water]").click();
+        assert.equal(await page.locator(".land").getAttribute("data-art"), "water");
+        await page.locator(".tone").click();
+        await page
+          .locator('html[data-theme="dark"]:not([data-switching]) .land[data-exposure="dark"]')
+          .waitFor();
+        assert.equal(await page.locator("html").getAttribute("data-scene"), "saxer");
+      } finally {
+        photo.resolve();
+      }
+      await page
+        .locator('html[data-scene="water"] .land[data-paused="true"][data-exposure="dark"]')
+        .waitFor();
+      assert.equal(await page.locator("[data-place=water]").getAttribute("aria-pressed"), "true");
+    });
+
+    await suite.test(
+      "Pausing the first ink step leaves the weather visible and still",
+      async (t) => {
+        const page = await visit(browser, t, { reducedMotion: "no-preference" });
+        await page.addInitScript(() => {
+          const observer = new MutationObserver(() => {
+            const pause = document.querySelector(".land[data-boot] .motion");
+            if (!pause) return;
+            observer.disconnect();
+            pause.click();
+          });
+          observer.observe(document, {
+            subtree: true,
+            attributes: true,
+            attributeFilter: ["data-boot"],
+          });
+        });
+        await page.goto(host + "/?scene=steam");
+        await page.locator('.land[data-ready][data-paused="true"]:not([data-boot])').waitFor();
+        await page.waitForFunction(() => {
+          const canvas = document.createElement("canvas");
+          canvas.width = canvas.height = 64;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(document.querySelector(".outside"), 0, 0, 64, 64);
+          return ctx.getImageData(0, 0, 64, 64).data.some((v, i) => i % 4 === 3 && v);
+        });
+        const weather = () => page.locator(".outside").evaluate((canvas) => canvas.toDataURL());
+        const paused = await weather();
+        await settleType(page);
+        assert.ok((await weather()) === paused);
+        await page.locator(".motion").click();
+        await page.locator(".land[data-running=true]").waitFor();
+      }
+    );
+
+    await suite.test("The same landscape and motion controls work without a worker", async (t) => {
+      const page = await visit(browser, t);
+      await page.addInitScript(() => Object.defineProperty(window, "Worker", { value: undefined }));
+      await page.goto(host + "/?scene=cliff");
+      await page.locator('.land[data-ready][data-paused="true"]').waitFor();
+      await page.locator(".motion").click();
+      await page.locator(".land[data-running=true]").waitFor();
+      const actor = page.locator(".actor");
+      const initial = await actor.evaluate((el) => el.style.transform);
+      await page.waitForFunction(
+        (pose) => document.querySelector(".actor").style.transform !== pose,
+        initial
+      );
+      await page.locator(".motion").click();
+      assert.equal(await page.locator(".land").getAttribute("data-paused"), "true");
+      assert.equal(await page.locator(".land[data-fallback]").count(), 0);
+    });
+
     await suite.test("The reader carries the selected waterline", async (t) => {
       const page = await visit(browser, t, { reducedMotion: "no-preference" });
       await page.goto(host + "/");
@@ -759,6 +1170,11 @@ for (const engine of [chromium, webkit]) {
         await page.locator("[data-interest=read]").press("Enter");
         assert.equal(await land.getAttribute("data-character"), "read");
         assert.equal(await land.getAttribute("data-paused"), "true");
+        await page.locator(".tone").click();
+        await page.locator('.land[data-exposure="light"]').waitFor();
+        assert.equal(await land.getAttribute("data-character"), "read");
+        assert.equal(await land.locator(".pose .book").count(), 1);
+        assert.equal(await land.locator(".pose .laptop").count(), 0);
       }
     );
 
@@ -902,6 +1318,11 @@ for (const engine of [chromium, webkit]) {
       await checkPose("code", ".typeleft");
       await motion.click();
       assert.equal(await land.getAttribute("data-paused"), "true");
+      await page.locator("button.brand").click({ clickCount: 3 });
+      assert.equal(await land.getAttribute("data-character"), "code");
+      await page.locator("[data-place=water]").click();
+      await page.locator('.land[data-art="water"][data-character="walk"]').waitFor();
+      assert.equal(await land.locator(".pose .pack").count(), 1);
     });
 
     await suite.test(

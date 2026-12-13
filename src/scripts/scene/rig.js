@@ -24,6 +24,7 @@ import {
   nightInk,
   frozen,
   frameAim,
+  crosswind,
 } from "./engine.js";
 import {
   fract,
@@ -41,7 +42,6 @@ import {
   rot,
 } from "./math.js";
 import { legLength, trek, trailY, roaming, climbingArm, travelGrip } from "./terrain.js";
-import { crosswind } from "./sky.js";
 function swingEye(blinkOffset = 0) {
   if (!rig.eye) return;
   const p = fract((time + blinkOffset) / 4.3);
