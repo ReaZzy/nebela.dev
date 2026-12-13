@@ -1,0 +1,131 @@
+/* Keep the chosen type treatment when opening the writing list, essay
+   and photo viewer. The original comparison uses its own typography. */
+:root {
+  --pixels: "Geist Pixel", GMono, monospace;
+  --display-face: var(--pixels);
+}
+:root[data-lettering="paired"] {
+  --display-face: Michelangelus, GSans, sans-serif;
+}
+:is(#edition, #all-writing) {
+  --book: GSans, Arial, sans-serif;
+  --text-size: clamp(1.075rem, 1.42vw, 1.265rem);
+}
+:is(#edition, #all-writing) .by .signature,
+#draft:is(.browsing, .profile, .closeup) .mast .sign .signature {
+  display: none;
+}
+:is(#edition, #all-writing) .by::before,
+#draft:is(.browsing, .profile, .closeup) .mast .sign::before {
+  content: "Nebela";
+  display: block;
+  font: 400 clamp(22px, 2.4vw, 31px)/1 var(--pixels);
+  letter-spacing: -0.065em;
+  color: currentColor;
+}
+#edition .by {
+  text-decoration: none;
+}
+#edition .front h1 {
+  font: 400 clamp(2.05rem, 3.8vw, 3.36rem)/1.07 var(--display-face);
+  letter-spacing: -0.045em;
+  text-wrap: balance;
+}
+#edition .front h1 span {
+  display: inline;
+}
+#edition .prose {
+  letter-spacing: -0.013em;
+}
+#draft #photos :is(.albumTitle, .nextEnd strong),
+#draft .studioHead #sceneName {
+  font-family: var(--display-face);
+  font-weight: 400;
+}
+#draft #photos :is(#photoCaption, #photoIndex button) {
+  font-family: GSans, Arial, sans-serif;
+}
+#all-writing {
+  --column: min(74rem, 100% - clamp(40px, 10vw, 160px));
+}
+#all-writing .folio-mast {
+  padding-top: clamp(1rem, 4svh, 3.25rem);
+}
+#all-writing .folio-mast nav {
+  text-transform: capitalize;
+}
+#all-writing main {
+  display: grid;
+  grid-template-columns: minmax(0, 0.88fr) minmax(0, 1.65fr);
+  column-gap: 5%;
+  margin-top: clamp(40px, 10svh, 120px);
+}
+#all-writing h1 {
+  font: 400 clamp(3rem, 6.8vw, 6.8rem)/0.93 var(--pixels);
+  font-variation-settings: "ELSH" 1;
+  letter-spacing: -0.072em;
+  text-wrap: balance;
+  color: var(--fir);
+  margin: 0;
+}
+#all-writing .entries {
+  display: grid;
+  align-content: start;
+  row-gap: clamp(1.5rem, 5svh, 3.5rem);
+}
+#all-writing .entry {
+  grid-template-columns: minmax(0, 1fr);
+  border: none;
+  padding: 0;
+  row-gap: clamp(0.65rem, 1.6svh, 1rem);
+}
+#all-writing .entry + .entry {
+  border-top: 1px solid var(--hairline);
+  padding-top: 2rem;
+}
+#all-writing .entry .when {
+  display: flex;
+  flex-flow: row wrap;
+  column-gap: 0.85em;
+  padding-top: 0;
+}
+#all-writing .when span::before {
+  content: "·";
+  margin-right: 0.85em;
+}
+#all-writing .entry h2 {
+  font: 400 clamp(2.15rem, 4.35vw, 4.35rem)/1.04 var(--display-face);
+  letter-spacing: -0.054em;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+#all-writing .entry .summary p {
+  font:
+    410 clamp(1rem, 1.42vw, 1.25rem)/1.42 GSans,
+    sans-serif;
+  letter-spacing: -0.02em;
+  margin-top: 1rem;
+}
+#all-writing .formats {
+  margin-top: 0.7rem;
+  column-gap: clamp(12px, 2vw, 24px);
+}
+@media (max-width: 760px) {
+  #all-writing {
+    --column: min(37rem, 100% - 40px);
+  }
+  #all-writing main {
+    grid-template-columns: minmax(0, 1fr);
+    gap: clamp(2rem, 7svh, 4rem);
+    margin-top: clamp(28px, 6svh, 56px);
+  }
+  #all-writing h1 {
+    font-size: clamp(2.3rem, 11.3vw, 4rem);
+  }
+  #all-writing .entry h2 {
+    font-size: clamp(1.65rem, 7.8vw, 2.75rem);
+  }
+  #all-writing .folio-mast nav {
+    gap: clamp(12px, 4vw, 28px);
+  }
+}

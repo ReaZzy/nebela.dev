@@ -1,0 +1,218 @@
+/*
+ * Keep the original bottom edge, photo targets and hit geometry in flow.
+ * The landscape uses all three to compute its crop and the character path.
+ * Only the new design is focusable or visible here. The other views still
+ * use the study's own masthead.
+ */
+#draft:not(.profile, .closeup, .browsing) #scroll > .leaf {
+  align-self: start;
+  margin-top: var(--landing-start, 10px);
+}
+#draft:not(.profile, .closeup, .browsing) #scroll > .leaf > :is(.mast, footer),
+#draft:not(.profile, .closeup, .browsing) #scroll > .leaf > :is(.mast, footer) :not(.skip-main) {
+  pointer-events: none !important;
+  visibility: hidden !important;
+}
+#draft:not(.profile, .closeup, .browsing) #scroll .mast .skip-main {
+  visibility: visible;
+  pointer-events: auto;
+  z-index: 20;
+}
+#draft:not(.profile, .closeup, .browsing) #scroll .leaf #writing {
+  position: absolute;
+  z-index: 3;
+  top: calc(-1 * var(--landing-start, 10px));
+  left: calc((100% - var(--landing-width, 100vw)) / 2 + var(--slope-room, 0px));
+  width: calc(var(--landing-width, 100vw) - var(--slope-room, 0px));
+  height: var(--landing-height, 58dvh);
+  padding: 0;
+  margin: 0;
+  container-type: size;
+  /* Rotated prints and their shadows stop at the edge of the landscape. */
+  overflow: clip;
+  font:
+    430 16px/1.35 GSans,
+    Arial,
+    sans-serif;
+  letter-spacing: -0.025em;
+  color: var(--text);
+  text-align: left;
+  text-wrap: wrap;
+  overflow-wrap: anywhere;
+  -webkit-tap-highlight-color: transparent;
+
+  /* A high ridge can put the walker inside this box. The paper around
+     the controls must let clicks and gestures reach the landscape. */
+  pointer-events: none;
+  & :where(a, button, input, time, p, [data-swipe], .lens) {
+    pointer-events: auto;
+  }
+
+  & :where(button, a, nav, time, small, h1, .pull, .headline, p, figure, figcaption, ul, li) {
+    font: inherit;
+    letter-spacing: inherit;
+    font-variation-settings: inherit;
+    margin: 0;
+    padding: 0;
+    color: inherit;
+    text-decoration: none;
+    text-wrap: inherit;
+    text-align: inherit;
+  }
+  & :where(.pull, .headline, h1) {
+    height: auto;
+    max-width: none;
+    overflow: visible;
+    vertical-align: baseline;
+    white-space: normal;
+    text-overflow: clip;
+  }
+  & :where(.headline, time) {
+    display: inline;
+  }
+  & :where(nav) {
+    gap: 0;
+  }
+  & :where(button, a, input) {
+    cursor: pointer;
+  }
+  & :where(a, button):where(:hover, :focus-visible) {
+    color: var(--fresh);
+  }
+  & :where(a, button, input):focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 3px;
+  }
+  & :where(.theme-toggle) {
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+  }
+  & :where(img[data-photo], img[data-frame]) {
+    display: block;
+    object-fit: cover;
+    user-select: none;
+    -webkit-user-drag: none;
+  }
+  & :where([data-swipe]) {
+    touch-action: pan-y pinch-zoom;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-user-drag: none;
+  }
+  & :where([data-swipe]) :is(a, button) {
+    touch-action: pan-y pinch-zoom;
+    -webkit-user-drag: none;
+  }
+
+  & .miniature {
+    position: relative;
+    display: block;
+    pointer-events: none;
+    color: var(--fresh);
+    --print-paper: color-mix(in srgb, var(--fresh) 7%, var(--sheet));
+    background: var(--print-paper);
+  }
+  & .miniature :is(svg, img) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    position: absolute;
+    inset: 0;
+  }
+  & .miniature img {
+    opacity: 0.76;
+    filter: saturate(0.6);
+    transition:
+      filter 0.2s,
+      opacity 0.2s;
+  }
+  & [data-pick]:is(:focus-visible, :hover) .miniature img {
+    opacity: 1;
+    filter: none;
+  }
+  & [data-pick][aria-pressed="true"] .miniature img,
+  & [data-pick]:not([aria-pressed="true"]) .miniature svg {
+    visibility: hidden;
+  }
+  & [data-pick][aria-pressed="true"] .miniature svg {
+    animation: develop-icon 0.24s steps(5, end);
+  }
+
+  /* design */
+}
+#draft.paused #writing :is(*, *::before, *::after) {
+  animation: none !important;
+  transition: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  #draft #writing *,
+  #draft #writing *::before,
+  #draft #writing *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+@keyframes develop-icon {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0);
+  }
+}
+
+/* Don't swallow a gesture on the controls just after switching themes. */
+::view-transition {
+  pointer-events: none;
+}
+/* A few of these places have tall ridges close to the controls. */
+#draft:is([data-place="steam"], [data-place="glacier"], [data-place="cliff"])
+  #scroll
+  #writing
+  :is(.n3-portal-row, .n5-place, .n4-caption),
+#draft:is([data-place="evening"], [data-place="glacier"])
+  #scroll
+  #writing
+  :is(.n1-foot, .n2-vernier, .n3-matrix, .n5-roll) {
+  filter: drop-shadow(0 0 1px var(--sheet)) drop-shadow(0 0 3px var(--sheet));
+}
+
+/* The path comes up the left side in these two photographs. Give its
+   upper bend some room without moving the controller while it is dragged. */
+@container (min-width: 760px) and (aspect-ratio > 2.15) {
+  #draft #scroll .leaf #writing .n2-vernier {
+    padding-inline-start: clamp(0px, 48cqw - 98cqh, 10.5cqw);
+  }
+  #draft:is([data-place="evening"], [data-place="steam"]) #scroll .leaf #writing > div {
+    --bend: clamp(0px, 52cqw - 100cqh, 14cqw);
+    & .n1-essay,
+    & .n3-deck-col {
+      margin-inline-start: var(--bend);
+    }
+  }
+  #draft[data-place="steam"] #scroll .leaf #writing .phototype .issue {
+    translate: calc(15.5cqw - 100%) 0;
+  }
+  #draft #scroll .leaf #writing .n3-deck-col {
+    transition: margin-inline-start 0.32s cubic-bezier(0.16, 0.76, 0.26, 1);
+  }
+}
+
+/* A panoramic crop brings both high paths above the midpoint of the
+   cover. Move the entire composition out of the way there. */
+@media (min-width: 910px) and (min-aspect-ratio: 1.86) {
+  :root:not([data-design="n2"], [data-design="n4"], [data-design="n5"], [data-design="a5"])
+    #draft:is([data-place="evening"], [data-place="steam"])
+    #scroll
+    .leaf
+    #writing {
+    --slope-room: clamp(13vw, 100vw - 169dvh, 23vw);
+  }
+  #draft:is([data-place="evening"], [data-place="steam"]) #scroll .leaf #writing > div {
+    --bend: 0px;
+  }
+}
