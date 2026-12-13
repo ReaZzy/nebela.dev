@@ -222,6 +222,9 @@ export const fontCSS = read("style/layout.css")
   .map((s) => "@font-face" + s)
   .join("")
   .replace(/\{\{(fonts\/.*?\.woff2)\}\}/g, (_, k) => uri("font/woff2", bytes(k)));
+// The N5 design uses Geist Sans and Mono for text. Newsreader is
+// still available to the separate print build and the older comparisons.
+export const screenFonts = fontCSS.slice(0, fontCSS.lastIndexOf("@font-face"));
 export const signature = read("art/marks/L1-field-notes.svg")
   .trim()
   .replace('role="img" aria-label="Maksym Nebela"', 'aria-hidden="true" focusable="false"');

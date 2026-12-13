@@ -28,19 +28,19 @@ function inkScale(colors) {
 const palette = {
   cottage: [
     "0e1618 1a2b2c 405653 708684 b9ccbf e8ffdf",
-    "0e1a15 203927 526437 9f965d dac48b ffeccc",
+    "0b1c16 173c25 486c34 959654 dcc785 ffeccb",
   ],
-  saxer: ["0b131e 1b3044 405e78 788e97 cbcfc5 f0f3db", "0c1917 173b2c 48723d 88a951 c8db85 eff5ba"],
-  steam: ["0b1616 1d302d 3c5143 687a61 a6ae83 def0bc", "181c20 313638 6d6c65 ab9e8e dccbb3 fff2dc"],
+  saxer: ["091620 1a304a 446387 839ca9 e0d7b9 fff4de", "081a19 15432e 4b7638 8bad40 d3dc76 fff9bd"],
+  steam: ["0a1414 142c25 334837 58724f 9da773 d5dfb2", "181e22 393e40 716e65 b09c8b ead3b7 fff7e9"],
   evening: [
     "10141e 222940 4d5372 8188a3 b3bbcd f9dda9",
-    "231e2a 514257 8e636b c18165 f8bb76 ffe4af",
+    "282238 5d475f 915d6d d08167 ffc680 fff1c5",
   ],
-  water: ["091318 12272e 305558 669191 b4c9bd e7f1dc", "0c171c 263a42 465b64 6f858e abbec0 e7f1e7"],
-  cliff: ["0c1116 1b262d 33444a 616c66 a0ad99 f6e5bb", "0b1722 153645 326071 679499 accec9 e7faf2"],
+  water: ["07151b 0b2a34 29535c 609899 bdd8cf e7f6e1", "0c171c 263a42 465b64 6f858e abbec0 e7f1e7"],
+  cliff: ["0c1116 1b262d 33444a 616c66 a0ad99 f6e5bb", "0a1626 11364a 296175 6192a0 afd5d5 ecf9ff"],
   sunlight: [
     "0e1a1b 182f26 405938 81894c b9b96a edf5af",
-    "151c1c 3c412b 8e6633 d79b4d ffd385 fff0be",
+    "141b16 384928 8a642c e19b44 ffd779 fff7c4",
   ],
   glacier: [
     "0d141e 212936 484457 897784 bca995 f7eddb",
@@ -117,14 +117,6 @@ function traceTerrain(cfg, frame, pixels, w, h) {
 function exposePaper(plate, photo, region) {
   plate.drawImage(photo, ...region, 0, 0, plate.canvas.width, plate.canvas.height);
 }
-// The same steps can run now (first view, reading progress) or a few
-// rows at a time between frames (neighbouring photographs).
-function finishPrint(job) {
-  let step;
-  do step = job.next();
-  while (!step.done);
-  return step.value;
-}
 function* inkRows(frame, cfg, wording, reading = false) {
   const { pic: photo, sx, sy, sw, sh, W, H } = frame;
   const region = [sx, sy, sw, sh];
@@ -138,13 +130,18 @@ function* inkRows(frame, cfg, wording, reading = false) {
   // one sample per original pixel, even on a large Retina display.
   const washScale = reading
     ? factor
-    : Math.min(factor, sw / W, Math.sqrt(1_460_000 / (W * H)), Math.max(1.13, 1040 / W));
+    : Math.min(
+        factor,
+        sw / W,
+        Math.sqrt(1_460_000 / (W * H)),
+        modest ? 1.18 : Math.max(1.13, 1040 / W)
+      );
   const w = Math.ceil(W * washScale),
     h = Math.ceil(H * washScale);
   const paper = [248, 245, 230];
   const wash = draw(w, h),
     small = draw(Math.max(1, Math.round(w / 17)), Math.max(1, Math.round(h / 17)));
-  wash.imageSmoothingQuality = small.imageSmoothingQuality = "high";
+  wash.imageSmoothingQuality = small.imageSmoothingQuality = modest ? "medium" : "high";
   exposePaper(wash, photo, region);
   small.drawImage(wash.canvas, 0, 0, small.canvas.width, small.canvas.height);
   const soft = draw(w, h);
@@ -160,7 +157,7 @@ function* inkRows(frame, cfg, wording, reading = false) {
   let selection;
   if (frame.matte?.naturalWidth) {
     soft.clearRect(0, 0, w, h);
-    soft.imageSmoothingQuality = "high";
+    soft.imageSmoothingQuality = wash.imageSmoothingQuality;
     exposePaper(soft, frame.matte, region);
     selection = soft.getImageData(0, 0, w, h).data;
     yield;
@@ -196,7 +193,7 @@ function* inkRows(frame, cfg, wording, reading = false) {
     glacier: 0.77,
   }[id];
   for (let y = 0; y < h; y++) {
-    if (!(y % 12)) yield;
+    if (!(y % 6)) yield;
     const row = (y & 3) * 4;
     for (let x = 0; x < w; x++) {
       const n = y * w + x,
@@ -309,7 +306,7 @@ function* inkRows(frame, cfg, wording, reading = false) {
         : "#102329"
       : (i < 2 ? base : highlight).type[i % 2];
     for (const [x, y, c, a] of ls) {
-      if (!(count++ % 480)) yield;
+      if (!(count++ % 320)) yield;
       type.globalAlpha = a;
       type.fillText(c, x, y);
     }

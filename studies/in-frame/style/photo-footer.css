@@ -26,9 +26,6 @@
   height: auto;
   flex: none;
 }
-#draft.light #photoEnd .figure [stroke="#F3F0E7"] {
-  stroke: #243b31;
-}
 #photoEnd .nextLabel {
   text-align: right;
   font-size: 12px;

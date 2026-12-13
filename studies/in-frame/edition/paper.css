@@ -1,0 +1,180 @@
+:root {
+  --reader-scheme: light dark;
+  --reader-paper: light-dark(#fbfaf4, #141717);
+}
+:root[data-theme="light"] {
+  --reader-scheme: light;
+}
+:root[data-theme="dark"] {
+  --reader-scheme: dark;
+}
+:is(#edition, #all-writing) {
+  color-scheme: var(--reader-scheme);
+  --page: var(--reader-paper);
+  --type: light-dark(#161d19, #f4f3eb);
+  --dim: light-dark(#37463c, #b3beb8);
+  --fir: light-dark(#064e2b, #99e5ac);
+  --border-note: light-dark(#677369, #788681);
+  --well: light-dark(#ebefe9, #212a26);
+  --tint: light-dark(#d9ecde, #203629);
+  --sketch: light-dark(#29352e, #f3f0e7);
+}
+#edition .sketch img {
+  /* The hand-drawn diagrams are transparent light ink. */
+  filter: var(--sketch-filter, none);
+}
+#edition .cut img {
+  filter: var(--cut-filter, none);
+}
+:root[data-theme="light"] {
+  --sketch-filter: brightness(0.36) saturate(0.8);
+  --cut-filter: brightness(0.48);
+}
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    --sketch-filter: brightness(0.36) saturate(0.8);
+    --cut-filter: brightness(0.48);
+  }
+}
+/* Older book browsers that do not implement light-dark(). */
+@supports not (color: light-dark(black, white)) {
+  :is(#edition, #all-writing) {
+    --page: #fbfaf4;
+    --type: #161d19;
+    --dim: #37463c;
+    --fir: #064e2b;
+    --border-note: #677369;
+    --well: #ebefe9;
+    --tint: #d9ecde;
+    --sketch-filter: brightness(0.36);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme]) :is(#edition, #all-writing) {
+      --page: #141717;
+      --type: #f4f3eb;
+      --dim: #b3beb8;
+      --fir: #99e5ac;
+      --border-note: #788681;
+      --well: #212a26;
+      --tint: #203629;
+      --sketch-filter: none;
+    }
+  }
+  :root[data-theme="dark"] :is(#edition, #all-writing) {
+    --page: #141717;
+    --type: #f4f3eb;
+    --dim: #b3beb8;
+    --fir: #99e5ac;
+    --border-note: #788681;
+    --well: #212a26;
+    --tint: #203629;
+    --sketch-filter: none;
+  }
+}
+:is(#edition, #all-writing) {
+  --sans: GSans, Arial, sans-serif;
+  --mono: GMono, ui-monospace, monospace;
+  --book: NText, Georgia, serif;
+  --line: 1.59;
+  --para: 1.13em;
+  --inset: clamp(44px, 6.1vw, 93px);
+  --text-size: clamp(1.2rem, 1.52vw, 1.39rem);
+  --measure: min(44rem, 29.5 * var(--text-size));
+  font: 445 1rem/1.45 var(--sans);
+  text-align: left;
+  background: var(--page);
+  color: var(--type);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  letter-spacing: normal;
+  font-synthesis: none;
+  overflow-wrap: anywhere;
+  isolation: isolate;
+}
+
+:is(#edition, #all-writing) [hidden] {
+  display: none !important;
+}
+:is(#edition, #all-writing) * {
+  box-sizing: border-box;
+}
+:is(#edition, #all-writing) a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+:is(#edition, #all-writing) :is(a, summary):hover {
+  color: var(--fir);
+}
+:is(#edition, #all-writing) :focus-visible {
+  outline: 3px solid var(--fir);
+  outline-offset: 3px;
+}
+#edition .outline :focus-visible,
+#edition .left > :focus-visible {
+  outline-offset: -3px;
+}
+:is(#edition, #all-writing) :is(.front, h1, h2, h3, h4)[tabindex="-1"]:focus-visible {
+  outline: 3px solid var(--fir);
+  outline-offset: 5px;
+}
+:is(#edition, #all-writing) :is(ol, ul, header, footer, p, h1, h2, h3, h4, figure, pre, dl, dd) {
+  margin: 0;
+  padding: 0;
+}
+:is(#edition, #all-writing) *::selection {
+  background: var(--fir);
+  color: var(--page);
+}
+:is(#edition, #all-writing) .sr,
+:is(#edition, #all-writing) .skip-read:not(:focus) {
+  position: absolute;
+  overflow: hidden;
+  padding: 0;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+:is(#edition, #all-writing) .skip-read:focus {
+  display: grid;
+  align-items: center;
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 10;
+  padding: 10px 14px;
+  min-height: 44px;
+  color: var(--page);
+  background: var(--fir);
+}
+
+:is(#edition, #all-writing) .by .signature {
+  display: block;
+  width: 100%;
+  overflow: visible;
+  height: auto;
+}
+:is(#edition, #all-writing) .signature > g:first-child {
+  stroke: var(--type);
+}
+:is(#edition, #all-writing) .signature > g:last-child {
+  stroke: var(--fir);
+  fill: var(--fir);
+}
+
+:is(#edition, #all-writing) .manual summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: underline;
+}
+:is(#edition, #all-writing) .manual[open] {
+  flex-basis: 100%;
+  min-width: 0;
+}
+:is(#edition, #all-writing) .manual textarea {
+  display: block;
+  width: 100%;
+  height: 6rem;
+  font: inherit;
+}

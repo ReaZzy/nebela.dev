@@ -1,51 +1,3 @@
-function interp(r, x) {
-  if (x <= r[0][0]) return r[0][1];
-  if (x >= r.at(-1)[0]) return r.at(-1)[1];
-  let low = 0,
-    high = r.length - 1;
-  while (high - low > 1) {
-    const mid = (low + high) >> 1;
-    if (r[mid][0] < x) low = mid;
-    else high = mid;
-  }
-  const [a, b] = r[low],
-    [c, d] = r[high];
-  return mix(b, d, (x - a) / (c - a));
-}
-
-// The routes and weather are drawn in 2000 × 1333 reference coordinates.
-// Return to native pixels exactly once, including for the 1616 × 1080 glacier.
-// A single scale maps *both* axes. Outside the negative the sheet is transparent.
-function project(cfg, pic, W, H, x0, span, bottom) {
-  const scale = pic.naturalWidth / 2000;
-  const sw = span * scale,
-    sh = (sw * H) / W;
-  const sx = x0 * scale,
-    sy = (bottom * pic.naturalHeight) / 1333 - sh;
-  const dx = W / span,
-    dy = (dx * (2000 * pic.naturalHeight)) / (1333 * pic.naturalWidth);
-  const toX = (v) => (v - x0) * dx;
-  const toY = (v) => H + (v - bottom) * dy;
-  const fromX = (x) => x / dx + x0;
-  const fromY = (y) => (y - H) / dy + bottom;
-  return {
-    pic,
-    matte: $("#cut-" + cfg.id),
-    W,
-    H,
-    sx,
-    sy,
-    sw,
-    sh,
-    toX,
-    toY,
-    fromX,
-    fromY,
-    left: Math.max(0, toX(0)),
-    right: Math.min(W, toX(2000)),
-  };
-}
-
 // Source-space framing. Leave space for the subject below the waterline.
 // The tall walls on the coast and glacier are allowed to rise beside the text.
 function framingFor(index, W, altitude) {
@@ -63,7 +15,7 @@ function framingFor(index, W, altitude) {
   const x = (2000 - span) * pivot;
   const scale = W / span;
   const base = vista.getBoundingClientRect();
-  const caption = $(".leaf>footer", root).getBoundingClientRect();
+  const caption = (viewfinder ? leaf : $(".leaf>footer", root)).getBoundingClientRect();
   const available = closeup
     ? altitude * 0.66
     : isUp()
@@ -85,7 +37,7 @@ function framingFor(index, W, altitude) {
   return { x, span, bottom, H, available, top };
 }
 
-function walkingRoom(H) {
+function walkingRoom(H, unit) {
   if (!isUp()) return [];
   const base = vista.getBoundingClientRect();
   if (closeup) {
@@ -96,7 +48,7 @@ function walkingRoom(H) {
         [
           bio.left - base.left - 20,
           bio.right - base.left + 20,
-          contacts.bottom - vista.getBoundingClientRect().bottom + H + 110 * u,
+          contacts.bottom - base.bottom + H + 110 * unit,
         ],
       ];
     }
@@ -115,17 +67,17 @@ function walkingRoom(H) {
       Math.max(prompt.right, intro.left + Math.min(477, base.width * 0.52))
     );
     return [{ left: intro.left, right, bottom }, logo].map((r) => [
-      Math.floor(r.left - base.left - 32 * u),
-      Math.ceil(r.right - base.left + 32 * u),
-      Math.ceil(r.bottom - base.bottom + H + 110 * u),
+      Math.floor(r.left - base.left - 32 * unit),
+      Math.ceil(r.right - base.left + 32 * unit),
+      Math.ceil(r.bottom - base.bottom + H + 110 * unit),
     ]);
   }
   const footer = $(".leaf>footer", root).getBoundingClientRect();
   const cards = pile.getBoundingClientRect();
-  const head = u * 103;
+  const head = unit * 103;
   return [footer, cards].map((r, i) => [
-    Math.floor(r.left - base.left - 32 * u),
-    Math.ceil(r.right - base.left + 32 * u),
+    Math.floor(r.left - base.left - 32 * unit),
+    Math.ceil(r.right - base.left + 32 * unit),
     Math.ceil((i ? r.bottom + 12 : r.top + r.height / 2 + 17) + head - base.bottom + H),
   ]);
 }
@@ -135,16 +87,37 @@ function composition(cfg, pic, W, altitude, crop) {
   const frame = project(cfg, pic, W, H, x, span, bottom);
   const { toY, fromX, left, right } = frame;
   const ice = cfg.id === "glacier";
-  const room = walkingRoom(H);
-  const ceiling = H - available;
-  const quiet = room.length && !closeup ? (room[0][1] - room[0][0]) * 0.5 : 0;
-  const bleed = clamp(Math.min(available * 0.395, altitude * 0.163), 63, 201);
-  // A generous penumbra follows the column instead of drawing a rectangle
-  // round it. Natural relief is visible on the sides of large displays.
-  const width = clamp(W * 0.21, 111, 510);
-  const sides = Float32Array.from({ length: W + 1 }, (_, i) =>
-    quiet ? phase(Math.abs(i - W * 0.5), quiet - 13, quiet + width) : 1
-  );
+  const unit = layoutUnit;
+  const room = walkingRoom(H, unit);
+  // A continuous bank of mist follows the relief and dissolves towards
+  // the type. The upper ridgeline remains visible through it. Never cut
+  // holes around individual controls or resize one axis of the photograph.
+  const textFloor = H - available;
+  const feather = clamp(available * 0.65, 94, 274);
+  const reach = clamp(W * 0.19, 96, 329);
+  const edges = closeup
+    ? room
+    : [
+        [
+          Math.min(room[0]?.[0] ?? 0, room[1]?.[0] ?? 0) + 24 * unit,
+          Math.max(room[0]?.[1] ?? W, room[1]?.[1] ?? W) - 24 * unit,
+          textFloor + 110 * unit,
+        ],
+      ];
+  const banks = edges.map(([a, b, y]) => {
+    const edge = new Float32Array(W + 1),
+      fog = new Float32Array(W + 1);
+    const depth = closeup ? clamp(altitude * 0.22, 84, 171) : feather;
+    for (let i = 0; i <= W; i++) {
+      const side = phase(Math.max(a - i, i - b), -reach * 0.05, reach);
+      const x = fromX(i);
+      const slope = (interp(cfg.ridge, x - 147) + interp(cfg.ridge, x + 147)) * 0.5 - cfg.frame[2];
+      const lift = clamp(slope * 0.00062, -0.13, 0.14);
+      fog[i] = y - 110 * unit + depth * ((closeup ? -0.04 : -0.195) + lift - 0.42 * side);
+      edge[i] = closeup ? 0.022 + 0.978 * side : 0.027 + 0.49 * side;
+    }
+    return { edge, fog, depth };
+  });
   // The left column of ice extends beyond the source. Scatter its light
   // back into the paper along the diagonal of the wall, never a flat cap.
   const iceFog = ice
@@ -156,39 +129,18 @@ function composition(cfg, pic, W, altitude, crop) {
   const crestY = altitude - H + toY(crop.top);
   const overhead = phase(crestY, 42, -38);
   const bank = Math.min(202, altitude * 0.27);
-  const headers = closeup
-    ? room.map(([a, b, y]) => {
-        const foot = y - 110 * u;
-        const softness = clamp(altitude * 0.19, 58, 150);
-        const reach = Float32Array.from(
-          { length: W + 1 },
-          (_, i) => 1 - phase(Math.max(a - i, i - b) + 30 * u, 0, softness * 1.35)
-        );
-        return { foot, softness, reach };
-      })
-    : [];
   const strength = (px, py) => {
     if (px < left || px > right || py < top) return 0;
-    const i = px | 0,
-      side = sides[i];
+    const i = px | 0;
     let a = overhead ? mix(1, phase(altitude - H + py, 0, bank), overhead) : 1;
     if (ice && fromX(px) < 573 && py < iceFog[i]) a *= phase(py, top, iceFog[i]);
-    for (let j = 0; j < headers.length; j++) {
-      const { foot, softness, reach } = headers[j];
-      if (py < foot + softness) a *= 1 - 0.967 * reach[i] * (1 - phase(py, foot, foot + softness));
-    }
-    if (quiet && py < ceiling + bleed) {
-      const softness = phase(
-        py,
-        ceiling - bleed * (0.23 + side),
-        ceiling + bleed * (1 - 0.46 * side)
-      );
-      const valley = 0.022 + 0.978 * side;
-      a *= mix(valley, 1, softness);
+    for (let j = 0; j < banks.length; j++) {
+      const { edge, fog, depth } = banks[j];
+      if (py < fog[i] + depth) a *= mix(edge[i], 1, phase(py, fog[i], fog[i] + depth));
     }
     return a;
   };
-  return { ...frame, room, strength, altitude };
+  return { ...frame, room, strength, altitude, caption: altitude - available };
 }
 
 function groundAt(x) {
@@ -196,15 +148,21 @@ function groundAt(x) {
   const v = clamp(x, 0, pathHeights.length - 1);
   return mix(pathHeights[Math.floor(v)], pathHeights[Math.ceil(v)], fract(v));
 }
-function canvases() {
-  u = parseFloat(getComputedStyle(avatar).width) / 120 || 1;
-  fxHeight = Math.round(Math.min(reader.clientHeight, H + u * 194 + 47));
+// Measure the destination size before laying out its terrain. During the
+// handoff, the rendered body scales independently around its planted feet.
+let layoutUnit = 1;
+function canvases(height = reader.clientHeight) {
+  u = layoutUnit;
+  fxHeight = Math.round(Math.min(height, H + u * 194 + 47));
   ctxTop = fxHeight - H;
-  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const dpr = Math.min(modest ? 1.25 : 2, window.devicePixelRatio || 1);
   for (const c of [bg, fg]) {
     c.canvas.style.height = fxHeight + "px";
-    c.canvas.width = W * dpr;
-    c.canvas.height = fxHeight * dpr;
+    c.canvas.style.setProperty("--air-offset", -ctxTop + "px");
+    const width = Math.round(W * dpr),
+      height = Math.round(fxHeight * dpr);
+    if (c.canvas.width !== width) c.canvas.width = width;
+    if (c.canvas.height !== height) c.canvas.height = height;
     c.setTransform(dpr, 0, 0, dpr, 0, dpr * ctxTop);
     c.lineCap = c.lineJoin = "round";
   }
@@ -215,7 +173,7 @@ function canvases() {
 let handoff = null,
   pendingRidge = null;
 const cachedLand = new Map();
-const printBudget = 10_400_000;
+const printBudget = modest ? 4_400_000 : 10_400_000;
 let cachedArea = 0;
 function shelve(token, entry) {
   if (cachedLand.has(token)) return;
@@ -232,7 +190,7 @@ function shelve(token, entry) {
 function previousRidge() {
   if (!map || !motionOK() || !pathHeights || !isUp()) return null;
   // Carry the current air and water into the first instant of the turn.
-  const air = draw(W, fxHeight);
+  const air = draw(W, fxHeight, false);
   air.drawImage(bg.canvas, 0, 0, W, fxHeight);
   if (!vapor.hidden) {
     const rect = vapor.getBoundingClientRect(),
@@ -267,62 +225,85 @@ function finishRidge() {
     ridgeFill.replaceChildren(map.print);
   }
   handoff = null;
-  avatar.style.width = "";
   vapor.style.opacity = "";
 }
 // Develop a whole character at a time. Ink at the lip of an ascending
 // ridge sets from the foot up. A receding peak clears in the other direction.
 // Every mark keeps the very same coordinates in both exposures.
-function exchangeTimes(old, target, w, h, height, sheetDelay, across, a, b) {
+// The wave has one arrival time per printed letter. The browser composites
+// the two full-resolution prints. No readback of either photograph is needed.
+function ridgeWave(old, target, height, sheetDelay, across) {
   const size = clamp(W * 0.0057, 4.35, 6.12);
-  const dx = Math.max(1, (size * 0.602 * w) / W);
-  const dy = Math.max(1, (size * 1.04 * h) / height);
-  const row = new Uint8Array(w);
+  const w = Math.ceil(W / (size * 0.602)),
+    h = Math.ceil(height / (size * 1.04));
   const times = new Uint8Array(w * h);
-  for (let j = 0; Math.round(j * dy) < h; j++) {
-    const y0 = Math.round(j * dy),
-      y1 = Math.min(h, Math.round((j + 1) * dy));
-    const y = (y0 + y1) >> 1;
-    const level = height * (1 - (y + 0.5) / h);
-    for (let i = 0; Math.round(i * dx) < w; i++) {
-      const lo = Math.round(i * dx),
-        hi = Math.min(w, Math.round((i + 1) * dx));
-      const x = (lo + hi) >> 1;
-      const col = Math.floor((x * W) / w);
-      const n = y * w + x;
-      const before = old.edge[col],
-        after = target[col];
-      const gap = after - before,
-        low = Math.min(before, after);
-      const climb = phase(Math.abs(gap), 12, 97) * phase(level, low - 68, low + 12);
+  for (let i = 0; i < w; i++) {
+    const col = Math.floor(((i + 0.5) * W) / w);
+    const before = old.edge[col],
+      after = target[col];
+    const gap = after - before,
+      low = Math.min(before, after);
+    const incline = phase(Math.abs(gap), 12, 97);
+    for (let j = 0; j < h; j++) {
+      const n = j * w + i,
+        level = height * (1 - (j + 0.5) / h);
+      const climb = incline * phase(level, low - 68, low + 12);
       const turn = gap ? clamp((level - before) / gap) : 0.5;
       const depth = 1 - clamp(level / Math.max(1, low));
-      const ink = b[n] || a[n];
-      const light = ((ink >>> 8) & 255) / 255;
-      const shade = (ink === b[n] ? 1 : -1) * (0.5 - light);
-      const phaseAtMark = mix(0.37 + 0.39 * depth, 0.14 + 0.72 * turn, climb);
-      const onset =
-        sheetDelay[col] +
-        (1 - across) * clamp(phaseAtMark + 0.19 * shade + 0.13 * (rand(n) - 0.5), 0.1, 0.9);
-      row.fill(Math.round(onset * 255), lo, hi);
+      const mark = mix(0.37 + 0.39 * depth, 0.14 + 0.72 * turn, climb);
+      const onset = sheetDelay[col] + (1 - across) * clamp(mark + 0.16 * (rand(n) - 0.5), 0.1, 0.9);
+      times[n] = Math.round(onset * 255);
     }
-    for (let y = y0; y < y1; y++) times.set(row, y * w);
   }
-  return times;
+  return { w, h, times };
+}
+function ridgeLayers(ctx, wave, old, target, height) {
+  const { w, h, times } = wave;
+  const { width, height: ph } = ctx.canvas;
+  const mask = draw(w, h),
+    field = mask.createImageData(w, h);
+  const front = draw(width, ph, false);
+  const alpha = new Uint8ClampedArray(256);
+  const lay = (layer, print, size) => {
+    const y = (ph * size) / height;
+    layer.globalCompositeOperation = "source-over";
+    layer.clearRect(0, 0, width, ph);
+    layer.drawImage(print, 0, ph - y, width, y);
+  };
+  const expose = (layer, mode) => {
+    layer.globalCompositeOperation = mode;
+    layer.imageSmoothingEnabled = false;
+    layer.drawImage(mask.canvas, 0, 0, width, ph);
+    layer.imageSmoothingEnabled = true;
+  };
+  return (elapsed) => {
+    lay(ctx, old.print, old.H);
+    if (!elapsed) return;
+    const now = elapsed * 255;
+    for (let i = 0; i < 256; i++) alpha[i] = 255 * smooth((now - i + 20) / 40);
+    for (let i = 0; i < times.length; i++) field.data[i * 4 + 3] = alpha[times[i]];
+    mask.putImageData(field, 0, 0);
+    expose(ctx, "destination-out");
+    lay(front, target.print, target.H);
+    expose(front, "destination-in");
+    // Add complementary premultiplied weights. Transparent sky and the
+    // softer edges of individual letters keep their coverage throughout.
+    ctx.globalCompositeOperation = "lighter";
+    ctx.drawImage(front.canvas, 0, 0);
+  };
 }
 function rebuildRidge(old, mode, dir = 1) {
   if (!old || !map || old.W !== W || !motionOK()) return;
-  // The next proof may still be decoding. Resume the same turn after load.
-  if (map.pic.id !== "p" + places[pick].id) {
-    pendingRidge = { old, mode, dir, pick };
-    return;
-  }
   if (old.print === map.print) return;
   const height = Math.max(old.H, H);
-  const density = Math.min(window.devicePixelRatio || 1, 2, Math.sqrt(1400000 / (W * height)));
+  const density = Math.min(
+    window.devicePixelRatio || 1,
+    modest ? 1.6 : 2,
+    Math.sqrt((modest ? 750000 : 1400000) / (W * height))
+  );
   const w = Math.ceil(W * density),
     h = Math.ceil(height * density);
-  const ctx = draw(w, h);
+  const ctx = draw(w, h, false);
   // A size change keeps the same photograph and horizontal crop. Move the
   // two prints in registration instead of dissolving individual letters.
   const sizing = mode === "size";
@@ -344,16 +325,6 @@ function rebuildRidge(old, mode, dir = 1) {
       paint(map.print, H, -shift * (1 - t), t);
     }
   }
-  function plane(print, size) {
-    if (sizing) return;
-    ctx.clearRect(0, 0, w, h);
-    ctx.drawImage(print, 0, h - (size * h) / height, w, (size * h) / height);
-    return new Uint32Array(ctx.getImageData(0, 0, w, h).data.buffer);
-  }
-  const b = plane(map.print, H),
-    a = plane(old.print, old.H);
-  const pixels = sizing ? null : ctx.createImageData(w, h);
-  const img = sizing ? null : new Uint32Array(pixels.data.buffer);
   const target = Float32Array.from(map.edge, (y) => H - y);
   const distance = Math.max(old.actor, 1 - old.actor);
   const from = old.actor;
@@ -364,10 +335,10 @@ function rebuildRidge(old, mode, dir = 1) {
     (_, x) =>
       across * (write || sizing ? Math.abs(x / W - from) / distance : dir > 0 ? 1 - x / W : x / W)
   );
-  const onset = sizing ? null : exchangeTimes(old, target, w, h, height, sheetDelay, across, a, b);
-  const fade = Float32Array.from({ length: 41 }, (_, i) => smooth(i / 40));
-  const duration = mode === "walk" ? 0.685 : sizing ? 0.64 : write ? 0.56 : 0.505;
-  if (mode === "walk" || mode === "place") timeEntry(onset, w, h, height, duration);
+  const wave = sizing ? null : ridgeWave(old, target, height, sheetDelay, across);
+  const paint = sizing ? null : ridgeLayers(ctx, wave, old, map, height);
+  const duration = mode === "walk" ? 0.65 : sizing ? 0.51 : write ? 0.46 : 0.445;
+  if (mode === "walk" || mode === "place") timeEntry(wave.times, wave.w, wave.h, height, duration);
   const delay = time;
   const drift = old.actor - progress;
   rim = new Float32Array(W);
@@ -404,52 +375,26 @@ function rebuildRidge(old, mode, dir = 1) {
         rim[x] = H - mix(old.edge[x], target[x], f);
       }
       if (sizing) return pan(lift);
-      // Only a narrow range of marks is wet at once. Preserve the colour
-      // of partially covered edge pixels against transparent paper.
-      const now = Math.round(elapsed * 255);
-      for (let n = 0; n < img.length; n++) {
-        const age = now - onset[n];
-        if (age < -20) {
-          img[n] = a[n];
-          continue;
-        }
-        if (age > 20) {
-          img[n] = b[n];
-          continue;
-        }
-        const t = fade[age + 20];
-        const va = a[n],
-          vb = b[n];
-        const front = (vb >>> 24) * t,
-          back = (va >>> 24) * (1 - t);
-        const alpha = front + back;
-        if (!alpha) {
-          img[n] = 0;
-          continue;
-        }
-        const w = front / alpha;
-        const r = mix(va & 255, vb & 255, w);
-        const g = mix((va >>> 8) & 255, (vb >>> 8) & 255, w);
-        const blue = mix((va >>> 16) & 255, (vb >>> 16) & 255, w);
-        img[n] = r | 0 | (g << 8) | (blue << 16) | (alpha << 24);
-      }
-      ctx.putImageData(pixels, 0, 0);
+      paint(elapsed);
     },
   };
+  // showPrint draws the first frame immediately after installing this state.
   handoff = bounds;
-  handoff.advance();
 }
 
-let paintRequest = 0,
-  lastStamp = "",
+let lastStamp = "",
   turnDirection = 1,
   preparing = null,
-  prepareFrame = 0;
+  prepareFrame = 0,
+  generation = 0,
+  printing = null,
+  printFrame = 0;
 const printKeyFor = (index, w, { H, available }) =>
   [
     w,
     H,
     Math.round(available),
+    layoutUnit,
     leaf.offsetWidth,
     leaf.offsetHeight,
     nightInk(),
@@ -459,7 +404,7 @@ const printKeyFor = (index, w, { H, available }) =>
     closeup,
     root.classList.contains("profile"),
     document.fonts.check("16px GMono"),
-    customLine || lettering,
+    customLine,
   ].join("|");
 
 function* developLand(cfg, pic, W, crop, altitude) {
@@ -477,104 +422,157 @@ function* developLand(cfg, pic, W, crop, altitude) {
   return plate;
 }
 
-// Start in the direction of travel. If a click beats the next frame,
-// ink() takes over the half-finished print instead of starting again.
-function prepareNeighbours() {
+// Give the print only part of a frame, even when the next photograph
+// isn't cached yet. The outgoing plate stays on screen until all rows,
+// letters, terrain and atmosphere of the new one are ready together.
+function runRows(job, milliseconds) {
+  const end = performance.now() + milliseconds;
+  do {
+    const { value, done } = job.next();
+    if (done) return value;
+  } while (performance.now() < end);
+}
+function cancelPrints() {
+  generation++;
   cancelAnimationFrame(prepareFrame);
-  preparing = null;
-  if (!isUp()) return;
+  cancelAnimationFrame(printFrame);
+  preparing = printing = null;
+}
+function prepareNeighbours() {
+  if (!map || !isUp() || saveData) return;
+  const version = generation;
   const area = map.print.width * map.print.height;
-  const turns = [turnDirection, -turnDirection].slice(
-    0,
-    Math.max(0, Math.floor(printBudget / area) - 1)
-  );
+  const count = Math.min(modest ? 1 : 2, Math.floor(printBudget / area) - 1);
+  if (count < 1) return;
+  const turns = [turnDirection, -turnDirection]
+    .slice(0, count)
+    .map((step) => placeIndex(pick + step));
   function step() {
-    if (!isUp() || document.hidden) {
-      preparing = null;
-      return;
-    }
-    if (!root.dataset.boot && document.fonts.status === "loaded") {
+    if (generation !== version || !isUp() || document.hidden) return;
+    if (!root.dataset.boot && !weatherFrame && document.fonts.status === "loaded") {
       while (!preparing) {
         if (!turns.length) return;
-        const index = placeIndex(pick + turns.shift());
+        const index = turns.shift();
         const crop = framingFor(index, W, page.clientHeight);
         const token = printKeyFor(index, W, crop);
         if (cachedLand.has(token)) continue;
         const cfg = places[index],
-          pic = $("#p" + cfg.id);
-        if (!pic?.naturalWidth || !$("#cut-" + cfg.id).naturalWidth) continue;
+          pic = $("#p" + cfg.id),
+          mask = $("#cut-" + cfg.id);
+        function resume() {
+          if (generation !== version || !isUp()) return;
+          turns.unshift(index);
+          prepareFrame = requestAnimationFrame(step);
+        }
+        if (requestPlate(pic, resume, "low")) return;
+        const loading = [pic, mask].find((img) => !img.complete);
+        if (loading) {
+          loading.addEventListener("load", resume, { once: true });
+          return;
+        }
+        if (!pic.naturalWidth || !mask.naturalWidth) continue;
         preparing = { token, job: developLand(cfg, pic, W, crop, page.clientHeight) };
       }
-      // Have the next photograph ready before a second press. Leave
-      // most of the frame to the current turn and the moving character.
-      const until = performance.now() + (handoff ? 2.8 : 5);
-      do {
-        const { done, value } = preparing.job.next();
-        if (done) {
-          shelve(preparing.token, value);
-          preparing = null;
-          break;
-        }
-      } while (performance.now() < until);
+      const result = runRows(preparing.job, handoff ? 1.8 : 3.2);
+      if (result) {
+        shelve(preparing.token, result);
+        preparing = null;
+        if (!turns.length) return;
+      }
     }
     prepareFrame = requestAnimationFrame(step);
   }
-  if (turns.length) prepareFrame = requestAnimationFrame(step);
+  prepareFrame = requestAnimationFrame(step);
 }
-function ink(force = false, drawNow = true) {
-  const revision = ++paintRequest;
-  const cfg = places[pick],
-    pic = $("#p" + cfg.id);
+function ink(turn) {
+  if (turn) pendingRidge = { ...turn, pick };
   if (pendingRidge && pendingRidge.pick !== pick) pendingRidge = null;
-  const loading = [pic, $("#cut-" + cfg.id)].find((image) => !image.complete);
-  if (loading) {
-    loading.addEventListener(
-      "load",
-      () => {
-        if (revision === paintRequest) ink(true);
-      },
-      { once: true }
-    );
+  if (!isUp()) {
+    cancelPrints();
+    pendingRidge = null;
     return;
   }
-  const w = vista.clientWidth;
-  if (!w || !page.clientHeight || !pic.naturalWidth) return;
-  const crop = framingFor(pick, w, page.clientHeight);
-  const h = crop.H;
+  const cfg = places[pick],
+    pic = $("#p" + cfg.id);
+  const w = vista.clientWidth,
+    altitude = page.clientHeight;
+  if (!w || !altitude) return;
+  layoutUnit = parseFloat(getComputedStyle(avatar).width) / 120 || 1;
+  const crop = framingFor(pick, w, altitude);
+  if (!map) vista.style.height = crop.H + "px";
   const token = printKeyFor(pick, w, crop);
-  if (lastStamp === token && !force) return;
+  if (printing?.token === token) return;
+  if (lastStamp === token && !pendingRidge) {
+    if (printing) cancelPrints();
+    if (map && !weatherFrame && environment?.plate !== map) prepareWeather(cfg.id, map);
+    return;
+  }
+  const cached = cachedLand.get(token);
+  // Promote the exact same generator if a click outruns prefetch.
+  const started = preparing?.token === token && preparing.job;
+  cancelPrints();
+  const version = generation;
+  const current = () => version === generation && isUp() && places[pick] === cfg;
+  const ready = (plate) => {
+    if (!current()) return;
+    printing = null;
+    if (!cached && document.fonts.check("16px GMono")) shelve(token, plate);
+    showPrint(cfg, token, plate);
+  };
+  if (cached) {
+    // Keep the most recent prints when the memory budget is tight.
+    cachedLand.delete(token);
+    cachedLand.set(token, cached);
+    ready(cached);
+    return;
+  }
+  printing = { token };
+  function begin() {
+    if (!current()) return;
+    const mask = $("#cut-" + cfg.id);
+    const loading = [pic, mask].find((img) => !img.complete);
+    if (loading) {
+      loading.addEventListener("load", begin, { once: true });
+      return;
+    }
+    if (!pic.naturalWidth || !mask.naturalWidth) return;
+    const job = started || developLand(cfg, pic, w, crop, altitude);
+    function step() {
+      if (!current()) return;
+      const plate = runRows(job, map ? 5 : 7);
+      if (plate) ready(plate);
+      else printFrame = requestAnimationFrame(step);
+    }
+    printFrame = requestAnimationFrame(step);
+  }
+  function unavailable() {
+    if (!current()) return;
+    printing = pendingRidge = null;
+    const previous = places.findIndex((p) => map?.pic.id === "p" + p.id);
+    if (previous !== -1 && previous !== pick) choosePlace(previous, false);
+    say("This landscape couldn’t load. Try another photograph.");
+  }
+  if (!requestPlate(pic, begin, "high", unavailable)) begin();
+}
+function showPrint(cfg, token, plate) {
   finishRidge();
   lastStamp = token;
-  W = w;
-  H = h;
+  W = plate.W;
+  H = plate.H;
   vista.style.height = H + "px";
-  // Hold a little clear sky behind actual links, including live overlay effects.
-  // Leave the far edges of the photograph free to rise on wide screens.
-  const textBox = (
-    root.classList.contains("profile")
-      ? $("#contacts")
-      : closeup
-        ? $(".studioHead", root)
-        : $(".leaf > footer", root)
-  ).getBoundingClientRect();
-  const groundBox = vista.getBoundingClientRect();
-  vista.style.setProperty("--clear-line", Math.ceil(textBox.bottom - groundBox.top) + "px");
-  const gutter = Math.max(0, Math.min(textBox.left, W - textBox.right) - 24);
-  vista.style.setProperty("--side", gutter + "px");
-  canvases();
-  map = cachedLand.get(token);
-  if (!map) {
-    const job =
-      preparing?.token === token
-        ? preparing.job
-        : developLand(cfg, pic, W, crop, page.clientHeight);
-    map = finishPrint(job);
-    if (document.fonts.check("16px GMono")) shelve(token, map);
-  }
+  const sceneHeight = reader.clientHeight;
+  const air = closeup
+    ? 150
+    : plate.toY(456) +
+      vista.getBoundingClientRect().top -
+      $(".leaf > footer", root).getBoundingClientRect().bottom;
+  canvases(sceneHeight);
+  map = plate;
   rim = map.edge;
   pathHeights = map.feet;
   if (ridgeFill.firstChild !== map.print) ridgeFill.replaceChildren(map.print);
   placeSky(cfg, map);
+  prepareWeather(cfg.id, map);
   prepareNeighbours();
   if (kind === "code") {
     progress = flatSpot(progress);
@@ -582,11 +580,6 @@ function ink(force = false, drawNow = true) {
   }
   const chimneyX = map.toX(1630),
     chimneyY = map.toY(456);
-  const air = closeup
-    ? 150
-    : chimneyY +
-      vista.getBoundingClientRect().top -
-      $(".leaf>footer", root).getBoundingClientRect().bottom;
   vapor.style.cssText =
     "left:" +
     (chimneyX - 102) +
@@ -599,12 +592,15 @@ function ink(force = false, drawNow = true) {
   lastVapor = -50;
   sourceWords = (customLine || lettering).trim().replace(/\s+/g, " ");
   if (!sourceWords) sourceWords = lettering;
-  if (pendingRidge) {
-    const { old, mode, dir } = pendingRidge;
-    pendingRidge = null;
-    rebuildRidge(old, mode, dir);
+  const turn = pendingRidge;
+  pendingRidge = null;
+  if (turn?.mode === "place" || turn?.mode === "walk") {
+    enterPlace(turn);
+  } else if (trek.place !== cfg.id) {
+    initRoute(true);
   }
-  if (rig && drawNow) drawFrame(0);
+  if (turn) rebuildRidge(turn.old, turn.mode, turn.dir);
+  if (rig) drawFrame(0);
 }
 let lastVapor = -50,
   chimneyCloud;
@@ -613,7 +609,7 @@ function smoke() {
   lastVapor = time;
   vap.clearRect(0, 0, 300, 210);
   const dark = nightInk();
-  chimneyCloud ??= cloudStamp(15, 0xacc4b9);
+  if (!chimneyCloud) return;
   // A loose comma of letters, sometimes splitting as the air catches it.
   // Leave the letter big enough to read when the available gap is small.
   const wind = (t) => 204 - t * t * 90 - 24 * t * Math.sin(9 * t - time * 0.82);

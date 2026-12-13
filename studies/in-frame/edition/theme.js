@@ -48,7 +48,7 @@
     transition?.skipTransition();
     if (
       reduce.matches ||
-      document.querySelector("#draft.paused") ||
+      document.querySelector("#draft.paused, #all-writing[data-still]:not([hidden])") ||
       !document.startViewTransition
     ) {
       apply();

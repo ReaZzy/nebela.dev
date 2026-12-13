@@ -11,7 +11,6 @@ const trek = {
   flight: null,
   landedAt: -20,
   swimming: false,
-  afloat: false,
   slide: 0,
   previous: null,
   last: null,
@@ -24,7 +23,7 @@ function onCoast() {
 }
 const roaming = () => kind === "travel" || kind === "run";
 function inWater(x) {
-  return onLake() || (onCoast() && x < map.toX(1040));
+  return !!map && roaming() && (onLake() || (onCoast() && x < map.toX(1040)));
 }
 function waterLimit() {
   // Leave the entire silhouette and a small strip of open water visible
@@ -36,12 +35,7 @@ function surfaceAt(x) {
   let lane = map.toY(coast ? 928 : 674);
   for (const [, , space] of map.room) lane = Math.max(lane, space + (roaming() ? -12 : 7) * u);
   const chop = 1.65 * u * wave(x / W + (coast ? 0.13 : 0.64));
-  if (!roaming() && onLake() && lane > waterLimit()) return trackHeight(x, map.toY(674));
   return Math.min(waterLimit(), lane + chop);
-}
-function skiffWidth() {
-  if (!onCoast()) return 1;
-  return Math.min(1, (map.toX(1040) - map.toX(491)) / (143 * u));
 }
 // Where a high ridge passes behind the caption, take a continuous path a
 // little farther down its face. Never move the photograph to clear the type.
@@ -94,6 +88,7 @@ const iceLedge = [
   [530, 628],
 ];
 function trailY(x) {
+  if (!roaming() && (onLake() || onCoast())) return trackHeight(x, groundAt(x));
   if (onLake()) return surfaceAt(x);
   if (places[pick].id === "glacier" && map.fromX(x) < 550) {
     // At the saddle, join the shelf to the ice continuously, even when
@@ -114,26 +109,20 @@ function trailY(x) {
   return mix(surfaceAt(x), trail, phase(outcrop, 1040, 1082));
 }
 function courseLimits() {
-  const pad = Math.max(edge() * W, !roaming() && onLake() ? 67 * u : 0);
+  const pad = edge() * W;
   let left = (map?.left ?? 0) + pad;
   let right = (map?.right ?? W) - pad;
-  if (map && onLake()) {
-    left = Math.max(left, map.toX(282) + (roaming() ? 45 : 66) * u);
-    // When the title stack sits low in the frame, keep the skiff west of
-    // the birds, leaving the full water channel to the swimmer.
-    if (!roaming() && map.room.some(([, , space]) => space + 7 * u > waterLimit()))
-      right = Math.min(right, map.toX(1150) - 68 * u);
-  }
-  if (map && onCoast()) {
-    // Stay on the near side of the channel. The fishing boat is in the distance.
-    if (roaming()) left = Math.max(left, Math.min(map.toX(515) + 57 * u, map.toX(1040) - 32 * u));
-    else {
-      const half = 64 * skiffWidth() * u;
-      left = Math.max(left, map.toX(491) + half);
-      right = Math.min(right, map.toX(1040) - half);
+  if (map && !roaming()) {
+    const bank = bankPosition(places[pick], map);
+    if (bank != null) {
+      const stop = clamp(bank, left, right) / W;
+      return [stop, stop];
     }
   }
-  if (!roaming() && right >= left) return [left / W, right / W];
+  if (map && onLake()) left = Math.max(left, map.toX(282) + 45 * u);
+  // Stay on the near side of the channel. The fishing boat is in the distance.
+  if (map && onCoast())
+    left = Math.max(left, Math.min(map.toX(515) + 57 * u, map.toX(1040) - 32 * u));
   if (right < left + 18 * u) {
     const center = clamp((right + left) / 2, pad + 9 * u, W - pad - 9 * u);
     left = center - 9 * u;
@@ -162,8 +151,6 @@ function startTrek(crossing) {
   hopHeight = 0;
   if (newPlace && !crossing && onCoast() && map) progress = onCourse(map.toX(655) / W);
   if (newPlace && !crossing && onLake()) progress = onCourse(Math.min(progress, 0.36));
-  if (onCoast() && map && !roaming() && progress * W > map.toX(1040) - 66 * u)
-    progress = onCourse(map.toX(726) / W);
   if (
     !stillSwimming &&
     roaming() &&
@@ -272,9 +259,9 @@ function drawSpray() {
   }
   fg.restore();
 }
-function contactWake(x, y, travel, intensity) {
+function contactWake(x, y, intensity) {
   const paper = !nightInk();
-  const width = travel ? 42 : 62 * skiffWidth();
+  const width = 42;
   fg.save();
   fg.translate(x, y);
   fg.scale(direction * u, u);
@@ -295,7 +282,7 @@ function contactWake(x, y, travel, intensity) {
   const motion = wave(time, 0.67);
   stroke(-width - 5 * motion, 4, 24 + 6 * motion, 1.43, 0.78, waterColor);
   if (front > 24) stroke(12 + 4 * motion, 3, 14 - 4 * motion, 1.35, 0.76, waterColor);
-  if (travel && intensity > 0) {
+  if (intensity > 0) {
     for (let i = 0; i < 4; i++) {
       const n = fract(trek.stroke * 1.6 + i / 4);
       stroke(-28 - 47 * n, 1 + 6 * n, 8 + 14 * n, 1.54, intensity * (1 - n), waterColor);
@@ -448,35 +435,8 @@ function swimPose(x, y, delta) {
       );
     }
   }
-  if (!entering || age > 0.39) contactWake(x, y, true, pull);
+  if (!entering || age > 0.39) contactWake(x, y, pull);
 }
-// The two quiet characters need somewhere dry for a camera and a laptop.
-function skiff(x, y) {
-  fg.save();
-  fg.translate(x, y);
-  fg.scale(direction * u * skiffWidth(), u);
-  fg.lineCap = fg.lineJoin = "round";
-  fg.lineWidth = 2.2;
-  fg.fillStyle = nightInk() ? "#1b493d" : "#a5dab7";
-  fg.strokeStyle = nightInk() ? "#bde6c8" : "#244538";
-  fg.beginPath();
-  fg.moveTo(-64, -14);
-  fg.quadraticCurveTo(9, -8, 66, -17);
-  fg.quadraticCurveTo(56, -1, 36, 0);
-  fg.lineTo(-45, 0);
-  fg.quadraticCurveTo(-55, -1, -64, -14);
-  fg.fill();
-  fg.stroke();
-  fg.beginPath();
-  fg.moveTo(32, -9);
-  fg.lineTo(49, -11);
-  fg.moveTo(-47, -8);
-  fg.lineTo(-33, -7);
-  fg.stroke();
-  fg.restore();
-  contactWake(x, y, false, 0);
-}
-
 // The same footfall that raises a knee advances the opposite hand. On steep
 // rock, solve for a hold on the contour, then convert it to torso coordinates.
 function climbingArm(x, shoulder, far, hx, hy, height, posture) {
@@ -577,7 +537,6 @@ function terrainStep(x, y, delta, wet) {
     trek.entering = true;
   }
   trek.swimming = wet && roaming();
-  trek.afloat = wet && !roaming();
   const rock =
     !wet && roaming() && ["saxer", "cliff", "evening", "glacier"].includes(places[pick].id);
   if (!rock) {
@@ -697,7 +656,7 @@ function landPose(x, y) {
       const lip = 103 - dip + (level - y) / u;
       setSVG(clip, "d", "M-50 -128H170V" + round(lip) + "H-50Z");
       land.setAttribute("clip-path", "url(#" + clip.parentElement.id + ")");
-      if (shore > 0.45) contactWake(x, level, true, shore);
+      if (shore > 0.45) contactWake(x, level, shore);
     } else {
       land.removeAttribute("transform");
       land.removeAttribute("clip-path");
@@ -705,7 +664,6 @@ function landPose(x, y) {
   }
   if (kind === "code") typing(time, x);
   else onFeet(x, time);
-  if (trek.afloat) skiff(x, y);
   if (trek.slide > 0) iceSkim(x, y);
 }
 function travelGrip(x, hx, hy, height, posture) {

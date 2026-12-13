@@ -7,12 +7,12 @@
     finish();
     if (!allowed()) return false;
     const controller = new AbortController();
-    const card = printButtons[0],
+    const card = printButtons[viewfinder ? pick : 0],
       savedPlace = pick,
       actor = kind;
     const overlay = document.createElement("canvas"),
       ctx = overlay.getContext("2d");
-    const dpi = Math.min(window.devicePixelRatio || 1, 2);
+    const dpi = Math.min(window.devicePixelRatio || 1, modest ? 1.4 : 2);
     let strokes = sign.getAnimations({ subtree: true });
     let observer,
       visible = manual || window === window.top,
@@ -81,7 +81,7 @@
         h: card.offsetHeight * 0.56,
       };
       size = [W, H];
-      extra = Math.max(0, Math.ceil(-origin.y + origin.h * 1.6));
+      extra = viewfinder ? 0 : Math.max(0, Math.ceil(-origin.y + origin.h * 1.6));
       stack = printButtons.map((b) => {
         const r = b.getBoundingClientRect();
         return origin.x - (r.left - area.left + r.width / 2);
@@ -99,6 +99,7 @@
       return true;
     }
     function fan(t) {
+      if (viewfinder) return;
       printButtons.forEach((b, i) => {
         const snap = beat(t, 0.025, 0.13, 0.145, 0.32);
         const tuck = 1 - phase(t, 0.042 + i * 0.035, 0.35 + i * 0.036);
@@ -121,42 +122,41 @@
 
     // A footstep refreshes the negative, then the actual ink, from the heel out.
     let heel, impressions;
-    function electronicPaper(plate, inverse) {
-      const { width: w, height: h } = plate.canvas;
-      const frame = plate.getImageData(0, 0, w, h),
-        p = frame.data;
+    function paperPasses() {
+      // Read the print once. The two short exposures differ only in the
+      // number of ink levels and polarity, so they share the same samples.
+      const w = Math.min(modest ? 652 : 1152, Math.round(W * (modest ? 0.76 : 0.91)));
+      const h = Math.ceil((w * H) / W);
+      const positive = draw(w, h),
+        negative = draw(w, h);
+      positive.drawImage(map.print, 0, 0, w, h);
+      const print = positive.getImageData(0, 0, w, h);
+      const inverse = negative.createImageData(w, h);
+      const a = print.data,
+        b = inverse.data;
       const dark = nightInk();
-      const [black, white] = [16, 189];
-      for (let x = 0; x < w; x++) {
-        for (let y = 0; y < h; y++) {
-          const i = 4 * (y * w + x);
-          if (!p[i + 3]) continue;
-          // A low-resolution, stationary screen. Adjacent exposures never
-          // boil and the paper fibres stay put as the pixels flip.
-          const grainAtPixel = grain[(x & 3) + 4 * (y & 3)];
-          const value = (p[i] * 0.26 + p[i + 1] * 0.64 + p[i + 2] * 0.1 - black) / (white - black);
-          const steps = inverse ? 1 : 3;
-          const luma = Math.round(steps * clamp(value + grainAtPixel * (0.78 / steps))) / steps;
-          const tone = inverse ? 1 - luma : luma;
-          const level = dark
-            ? 22 + (inverse ? 146 : 187) * tone
-            : 67 + (inverse ? 145 : 171) * tone;
-          p[i] = level;
-          p[i + 1] = level + 3;
-          p[i + 2] = level - 1;
+      for (let y = 0, k = 0; y < h; y++) {
+        const row = (y & 3) * 4;
+        for (let x = 0; x < w; x++, k += 4) {
+          if (!a[k + 3]) continue;
+          const grainAtPixel = grain[row + (x & 3)] * 0.78;
+          const value = (a[k] * 0.26 + a[k + 1] * 0.64 + a[k + 2] * 0.1 - 16) / 173;
+          const shadow = 1 - Math.round(clamp(value + grainAtPixel));
+          const tone = Math.round(3 * clamp(value + grainAtPixel / 3)) / 3;
+          const light = dark ? 22 + 187 * tone : 67 + 171 * tone;
+          const tint = dark ? 22 + 146 * shadow : 67 + 145 * shadow;
+          a[k] = light;
+          a[k + 1] = light + 3;
+          a[k + 2] = light - 1;
+          b[k] = tint;
+          b[k + 1] = tint + 3;
+          b[k + 2] = tint - 1;
+          b[k + 3] = a[k + 3];
         }
       }
-      plate.putImageData(frame, 0, 0);
-      return plate.canvas;
-    }
-    function paperPasses() {
-      const w = Math.min(1512, Math.round(W * 0.91)),
-        h = Math.ceil((w * H) / W);
-      return [true, false].map((inverse) => {
-        const plate = draw(w, h);
-        plate.drawImage(map.print, 0, 0, w, h);
-        return electronicPaper(plate, inverse);
-      });
+      positive.putImageData(print, 0, 0);
+      negative.putImageData(inverse, 0, 0);
+      return [negative.canvas, positive.canvas];
     }
     function refresh(age) {
       ctx.clearRect(0, -extra, W, H + extra);
@@ -225,7 +225,7 @@
       if (!allowed() || pick !== savedPlace || kind !== actor) return skip();
       if (t0 == null) {
         if (!map || !W || !H) {
-          if (now - started > 380) return skip();
+          if (now - started > 1250) return skip();
           frame = requestAnimationFrame(drawNext);
           return;
         }

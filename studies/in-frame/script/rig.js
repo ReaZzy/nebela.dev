@@ -34,6 +34,13 @@ function prepare() {
   }
   rig = part;
 }
+// Secondary movement follows the pose, independent of display refresh rate.
+// Reset on the first frame after a cut, resize, or change of character.
+function followPose(part, key, target, rate, delta = dt) {
+  const next = delta && part[key] != null ? spring(part[key], target, rate, delta) : target;
+  part[key] = next;
+  return next;
+}
 function swingEye(blinkOffset = 0) {
   if (!rig.eye) return;
   const p = fract((time + blinkOffset) / 4.3);
@@ -41,7 +48,7 @@ function swingEye(blinkOffset = 0) {
     rig.eye,
     shift(lookX * 0.8, 1 + lookY * 0.68) +
       " scale(1 " +
-      (1 - 0.94 * beat(p, 0.932, 0.945, 0.955, 0.974)) +
+      round(1 - 0.94 * beat(p, 0.932, 0.945, 0.955, 0.974)) +
       ") translate(0 -1)"
   );
 }
@@ -68,8 +75,15 @@ function footPlan(index, x, hipX, run, driveNow, step, push) {
       180) /
     Math.PI;
   const up = rise * (run ? 20 + 5 * (1 - t) : 7.8 + 5 * trek.climb) * driveNow * (1 - trek.slide);
+  // Roll off the toe, then bring the heel forward to find the next step.
+  const roll =
+    (beat(ph, contact * 0.68, contact, contact + 0.015, contact + 0.16) * (run ? 17 : 10) -
+      8 * beat(ph, 0.82, 0.955, 0.963, 1)) *
+    driveNow *
+    (1 - trek.slide);
   const toe =
-    clamp(angle, -24 - 17 * trek.climb, 24 + 14 * trek.slide) +
+    followPose(leg, "sole", clamp(angle, -24 - 17 * trek.climb, 24 + 14 * trek.slide), 32) +
+    roll +
     rise * (run ? 71 : 32) * (1.55 - t) * driveNow * (1 - trek.slide);
   let py = 100 + lip - up;
   if (run && hopHeight > 0)
@@ -146,6 +160,9 @@ function onFeet(x, now) {
   const impact = run ? beat(now - landed, 0, 0.06, 0.085, 0.29) : 0;
   const unwind = run ? beat(now - arrive, 0, 0.4, 1.14, 1.82) * (1 - hopHeight) : 0;
   const breath = wave(now, run ? 0.59 : 0.31);
+  const brake = beat(now - arrive, 0, 0.088, 0.108, 0.39);
+  const rebound = beat(now - landed, 0.07, 0.17, 0.19, 0.35);
+  const settle = run ? rebound : beat(now - arrive, 0.1, 0.235, 0.25, 0.49);
   const legs = [0, 1].map((i) => footPlan(i, x, hx, run, d, footCycle, lift));
   let height = mix(
     hy + (run ? -0.8 : -1.85) + breath * 0.53,
@@ -155,26 +172,46 @@ function onFeet(x, now) {
   for (const foot of legs)
     if (foot.ground || d < 0.33) height = Math.max(height, foot.py - foot.tip);
   const lean = handoff && trek.entering && roaming() ? phase(now - trek.diveAt, -0.142, 0) : 0;
-  const duck = lift * 4.6 + unwind * 4 + launch * 6 + impact * 5 + lean * 7;
+  const duck =
+    lift * 4.6 + unwind * 4 + launch * 6 + impact * 5 + lean * 7 + brake * 1.65 - settle * 1.15;
   height += duck + 1.8 * trek.climb + 2.4 * trek.slide;
   height = mix(height, 69, trek.sail);
+  // Feet lock to the surveyed slope. Let the hips absorb the last few
+  // pixels so a ledge does not shake the whole upper body.
+  height = clamp(followPose(rig, "hips", height, run ? 52 : 39), height - 0.95, height + 1.6);
   const inclination = run ? mix(-14, 2, d) + unwind * 22 : photo ? lift * 4 : 3 * d;
   const gust = crosswind(now, x);
-  const posture =
+  const posture = followPose(
+    rig,
+    "lean",
     inclination +
-    lean * 27 -
-    gust * (photo ? 1 : 2.8) -
-    grade * 12 * d +
-    (run ? -5 : 7) * trek.climb -
-    13 * trek.sail -
-    7 * trek.slide +
-    0.9 * breath +
-    (run ? speedUp * 7 + launch * 10 + impact * 9 - 6 * hopHeight : 0);
+      brake * 3.1 -
+      settle * 1.8 +
+      lean * 27 -
+      gust * (photo ? 1 : 2.8) -
+      grade * 12 * d +
+      (run ? -5 : 7) * trek.climb -
+      13 * trek.sail -
+      7 * trek.slide +
+      0.9 * breath +
+      (run ? speedUp * 7 + launch * 10 + impact * 9 - 6 * hopHeight : 0),
+    run ? 35 : 25
+  );
   if (rig.hair)
     tr(
       rig.hair,
       rot(
-        4 * d * wave(now, run ? 3.5 : 2) + 12 * speedUp + 15 * hopHeight - 10 * impact - 11 * gust,
+        followPose(
+          rig,
+          "wind",
+          5 * d * wave(footCycle - 0.09, 2) +
+            12 * speedUp +
+            15 * hopHeight -
+            10 * impact -
+            11 * gust -
+            4 * brake,
+          24
+        ),
         -10,
         0
       )
@@ -194,12 +231,20 @@ function onFeet(x, now) {
     // a viewpoint where there is time to lower the hand before walking.
     const scan = restUntil - arrive > 2.6 ? beat(t, 0.65, 1.36, 2.1, 2.6) : 0;
     const scout = Math.max(scan * 0.97, peekLevel) * (1 - trek.climb) * (1 - trek.sail);
-    tr(rig.head, rot(gaze * 0.8 - 11 * scout + pull * 6 - 1.6 * step * d - posture * 0.4, 60, 41));
+    const ahead = clamp((trailY(x + direction * u * 32) - trailY(x)) / u, -12, 12);
+    const gazeAngle =
+      gaze * 0.8 - 11 * scout + pull * 6 - 1.6 * step * d - posture * 0.4 + ahead * d * 0.36;
+    tr(rig.head, rot(followPose(rig, "look", gazeAngle, 19), 60, 41));
+    const packSwing = wave(footCycle - 0.063, 2) * d;
+    const strap = followPose(rig, "strapRise", pull, 18);
     tr(
       rig.bag,
-      shift(-0.8 * d * step, -2.5 * pull + d * step * 1.25) +
+      shift(
+        -0.94 * packSwing + 1.25 * brake,
+        -3.1 * strap + packSwing * 1.5 + 1.7 * brake - 0.9 * settle
+      ) +
         " " +
-        rot(swing * 3.1 - pull * 6, 47, 40)
+        rot(swing * 3.1 - strap * 6 + 2.6 * brake - 1.7 * settle, 47, 40)
     );
     tr(rig.tug, shift(1.7 * pull, -1.7 * pull) + " " + rot(-14 * pull - 2.7 * swing, 46, 49));
     const a = ((-26 * swing + 4 * breath) * Math.PI) / 180;
@@ -256,8 +301,14 @@ function photograph(now) {
 function poseCamera(parts, now, lift, frameAim, reading) {
   const c = parts.camera,
     b = parts.chest;
-  const a = lift;
-  const hand = lift * 0.64;
+  // The head finds the frame first. The strap follows the weight of the
+  // camera, catches at eye level, then settles against the chest.
+  const elapsed = clamp(now - (parts.at ?? now), 0, 0.064);
+  parts.at = now;
+  const a = smooth(lift);
+  const hand = phase(a, 0.1, 0.95) * 0.64;
+  const lag = followPose(parts, "strapHeight", a, 10, elapsed);
+  const eye = mix(lift, phase(lift, 0, 0.75), 0.7);
   const breath = wave(now, 0.41);
   const cx = mix(76 + reading * 4, 80.8, a) + Math.sin(a * Math.PI) * 4;
   const cy = mix(58 + breath * 0.8 - reading * 6.2, 31.8, a);
@@ -284,14 +335,14 @@ function poseCamera(parts, now, lift, frameAim, reading) {
     "M" + round(wrx - 2.7) + " " + round(wry + 1.6) + "L" + round(wrx) + " " + round(wry)
   );
   setSVG(c[5], "d", "M" + round(tx - 6) + " " + round(ty - 1) + "q5 3 8 .1");
-  const slack = 6 * wave(now, 1.75) * Math.sin(a * Math.PI);
+  const slack = clamp((a - lag) * 14, -5, 5) + breath * 1.1 * (1 - a);
   setSVG(
     parts.strap,
     "d",
     "M47 43Q" +
       round(58 + slack) +
       " " +
-      round(84 - a * 17 + slack) +
+      round(84 - lag * 17 + slack) +
       " " +
       round(ax) +
       " " +
@@ -305,7 +356,10 @@ function poseCamera(parts, now, lift, frameAim, reading) {
   );
   tr(parts.finger, shift(0.4 * hand, hand * 0.98));
   tr(parts.glint, shift(0.38 * reading, -0.72 * a));
-  tr(parts.head, rot(-17 * a + 0.39 * frameAim * a + 13 * reading + 1.36 * breath, 58, 42));
+  tr(
+    parts.head,
+    rot(-17 * eye + 0.39 * frameAim * eye + 13 * reading + 1.36 * breath * (1 - 0.82 * eye), 58, 42)
+  );
 }
 function runner(now, unwind, posture, x, hx, hy, height) {
   const b = rig.chest,
@@ -384,11 +438,20 @@ function runner(now, unwind, posture, x, hx, hy, height) {
     "d",
     "M" + round(wx - cx) + " " + round(wy - cy) + "l" + round(cx * 2) + " " + round(cy * 2)
   );
-  setSVG(rig.watch, "cx", wx);
-  setSVG(rig.watch, "cy", wy);
+  setSVG(rig.watch, "cx", round(wx));
+  setSVG(rig.watch, "cy", round(wy));
   tr(
     rig.head,
-    rot(checking * 29 - 6 * drive + 1.6 * wave(now, 0.83) - posture * 0.63 + unwind * 10, 70, 38)
+    rot(
+      followPose(
+        rig,
+        "look",
+        checking * 29 - 6 * drive + 1.6 * wave(now, 0.83) - posture * 0.63 + unwind * 10,
+        22
+      ),
+      70,
+      38
+    )
   );
 }
 

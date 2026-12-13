@@ -18,6 +18,8 @@ const routes = [
   "index.html",
   "index.html#about",
   "index.html#photos",
+  "index.html#all-writing",
+  "blog.html",
   "index.html#essay",
   "article.html",
   "essay.html",
@@ -46,11 +48,20 @@ try {
         const active = await page.evaluate(() => {
           const article = document.getElementById("edition");
           return [
-            article.hidden ? document.getElementById("space").dataset.page : "essay",
+            document.querySelector("#all-writing:not([hidden])")
+              ? "all-writing"
+              : article.hidden
+                ? document.getElementById("space").dataset.page
+                : "essay",
             document.documentElement.dataset.theme,
           ].join(" ");
         });
-        const expected = route.startsWith("index") ? route.split("#")[1] || "writing" : "essay";
+        const expected =
+          route === "blog.html"
+            ? "all-writing"
+            : route.startsWith("index")
+              ? route.split("#")[1] || "writing"
+              : "essay";
         if (active !== expected + " " + theme) throw Error(name + " opened as " + active);
         const { lhr } = await snapshot(page, {
           flags: {

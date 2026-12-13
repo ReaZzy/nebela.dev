@@ -29,10 +29,10 @@
   margin: 0 auto;
   padding-block: clamp(20px, 3cqh, 48px) calc(var(--avatar) + 32px);
   --link: #acf2c2;
-  --secondary-text: #d6e0e1;
+  --secondary-text: #e4efed;
 }
 #draft.profile.light:not(.open) .leaf {
-  --link: #005032;
+  --link: #003d25;
   --secondary-text: #303e39;
 }
 #draft.profile:not(.open) .leaf .mast {
@@ -237,12 +237,21 @@
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(160deg, #183044 0%, #385568 45%, transparent 76%);
+  /* Preserve the scene's own hue and temper the brightest part behind
+     the work history, even when the last rows sit over a sunset. */
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--scene-key, var(--sheet)) 18%, var(--sheet)),
+    var(--sheet) 78%
+  );
   opacity: 0;
   transition: opacity 0.32s ease;
 }
+#draft.profile #skylight:after {
+  opacity: 0.26;
+}
 #draft.profile:not(.light) #skylight:after {
-  opacity: 0.65;
+  opacity: 0.38;
 }
 #draft.paused #skylight:after {
   transition: none;

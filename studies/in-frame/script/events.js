@@ -1,4 +1,8 @@
 function beam() {
+  if (viewfinder) {
+    if (motionOK() && isUp()) artistMotion(sign, [{ opacity: 0.72 }, { opacity: 1 }], 156);
+    return;
+  }
   const paths = $$("path", sign);
   if (!motionOK()) return;
   const shade = $(".nameShade", sign);
@@ -61,7 +65,7 @@ for (const el of [$("#take"), pile]) {
       )
         return;
       scouting = true;
-      const point = printButtons[0].getBoundingClientRect();
+      const point = printButtons[viewfinder ? pick : 0].getBoundingClientRect();
       look({ clientX: point.left + point.width / 2, clientY: point.top });
       face(Math.sign(focusX - progress));
     },
@@ -187,19 +191,6 @@ function snapshotLine(source) {
   reader.append(copy);
   return copy;
 }
-function fadeOut(source) {
-  const copy = snapshotLine(source);
-  if (!copy) return;
-  const opacity = getComputedStyle(source).opacity;
-  const animation = copy.animate([{ opacity }, { opacity: 0 }], {
-    duration: 120,
-    easing: "ease-in-out",
-  });
-  animation.finished.then(
-    () => copy.remove(),
-    () => copy.remove()
-  );
-}
 function retract(source, lag, travel) {
   const copy = snapshotLine(source);
   if (!copy) return;
@@ -289,7 +280,7 @@ function modeTo(old, on) {
           $(".mast nav", leaf),
           $(".lead time", leaf),
           $(".lead h1", leaf),
-          $(".pull", leaf),
+          $(".n5-excerpt, .pull", leaf),
           $(".leaf > footer > a", root),
         ];
   enter.forEach((el, i) => {
@@ -306,6 +297,19 @@ function modeTo(old, on) {
   if (!on) stackFold(false, 159);
 }
 function stackFold(folded, lag = 0) {
+  if (viewfinder) {
+    if (!folded)
+      turn(
+        pile,
+        [
+          { opacity: 0, translate: "-4px 0" },
+          { opacity: 1, translate: "0 0" },
+        ],
+        165,
+        45
+      );
+    return;
+  }
   const stride = printButtons[1].offsetLeft - printButtons[0].offsetLeft;
   printButtons.forEach((card, i) => {
     const packed = {
@@ -341,7 +345,7 @@ function switchSize(on, profileChange = false) {
   closeup = on;
   hideTip();
   root.classList.toggle("closeup", on);
-  ink(true);
+  ink({ old: before, mode: "size" });
   progress = onCourse(progress);
   goal = onCourse(goal);
   if (kind === "code") {
@@ -350,7 +354,6 @@ function switchSize(on, profileChange = false) {
   }
   contactPrint();
 
-  rebuildRidge(before, "size");
   drawFrame(0);
   modeTo(shared, on);
 }
@@ -365,7 +368,7 @@ function flipPerson() {
 }
 sign.onclick = () => (sheet.dataset.page !== "writing" ? go("writing") : flipPerson());
 document.addEventListener("themechange", () => {
-  if (isUp()) ink(true);
+  if (isUp()) ink();
 });
 halt.onclick = () => {
   switchMotion(!isPaused);
@@ -435,6 +438,7 @@ root.addEventListener("pointermove", (e) => {
     isUp() &&
     !reel &&
     e.pointerType !== "touch" &&
+    !vista.contains(e.target) &&
     e.target.closest(".page") &&
     !(sheet.dataset.page !== "writing" && e.target.closest(".leaf"))
   )
@@ -506,13 +510,14 @@ root.addEventListener("click", (e) => {
   hideTip();
   const target = link.hash.slice(1);
   if (target === "photos") {
-    album();
+    album(link);
     return;
   }
-  go(target);
+  go(target, true, false, link);
 });
 let profileZoom = false;
 function syncPage() {
+  if (viewfinder) releaseRail();
   stopReel();
   scouting = false;
   hush();
@@ -522,9 +527,13 @@ function syncPage() {
   const profileOpen = root.classList.contains("profile");
   if (profileOpen !== profileZoom) {
     profileZoom = profileOpen;
-    switchSize(profileOpen, true);
-  } else if (isUp()) ink(true);
-  if (isUp()) reader.scrollTop = 0;
+    if (profileOpen !== closeup) switchSize(profileOpen, true);
+    else ink();
+  } else ink();
+  if (isUp()) {
+    reader.scrollTop = 0;
+    contactPrint();
+  }
   refreshUndo();
   wake();
 }
@@ -537,7 +546,7 @@ document.addEventListener("keydown", (e) => {
     e.altKey ||
     e.ctrlKey ||
     e.isComposing ||
-    e.target.matches("input,textarea,select")
+    e.target.matches?.("input,textarea,select")
   )
     return;
   if (e.key === "Escape") {
@@ -591,7 +600,7 @@ document.addEventListener("keydown", (e) => {
   }
 });
 document.addEventListener("keyup", (e) => {
-  if (!isUp() || e.target.matches("input,textarea,select")) return;
+  if (!isUp() || e.target.matches?.("input,textarea,select")) return;
   if (e.code === "Space" && spacePress) {
     const p = spacePress;
     spacePress = "";
@@ -629,14 +638,19 @@ reduced.addEventListener("change", (event) => switchMotion(event.matches));
 const frameResize = new ResizeObserver(() => {
   if (vista.clientWidth) ink();
 });
-frameResize.observe(vista);
 frameResize.observe(page);
 frameResize.observe(leaf);
 document.fonts.ready.then(() => {
   ink();
 });
-readContext = () => ({ index: pick, choosePlace, selectRole, still: !motionOK(), fadeOut });
-choosePlace(0, false);
+readContext = () => ({
+  index: pick,
+  choosePlace,
+  selectRole,
+  still: !motionOK(),
+  refreshPrints: contactPrint,
+});
+choosePlace(firstPlace, false);
 changeRole("travel", { first: true });
 switchMotion(isPaused);
 beam();

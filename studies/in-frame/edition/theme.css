@@ -1,5 +1,6 @@
 /* One small drawing, a full-sized pointer target. */
 #draft .mast .theme-toggle,
+.folio .theme-toggle,
 #edition .theme-toggle {
   background: none;
   border: 0;
@@ -17,6 +18,7 @@
   margin-inline: -8px;
 }
 #draft .mast .theme-toggle[hidden],
+.folio .theme-toggle[hidden],
 #edition .theme-toggle[hidden] {
   display: none;
 }
@@ -26,6 +28,7 @@
   right: 0.35rem;
 }
 #draft .mast .theme-toggle:is(:focus-visible, :hover),
+.folio .theme-toggle:is(:focus-visible, :hover),
 #edition .theme-toggle:is(:focus-visible, :hover) {
   color: var(--fresh, var(--fir));
   background: color-mix(in srgb, currentColor 8%, transparent);
@@ -85,8 +88,8 @@
     }
   }
 }
-#edition[data-still] .theme-toggle svg,
-#edition[data-still] .theme-toggle svg > * {
+:is(#edition, #all-writing)[data-still] .theme-toggle svg,
+:is(#edition, #all-writing)[data-still] .theme-toggle svg > * {
   transition: none;
 }
 @media print {

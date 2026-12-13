@@ -23,11 +23,7 @@ const choices = [
     "The walker moves down the right margin. Lines are shorter, with no space taken at the bottom.",
   ],
 ];
-const reader = read("edition/reader.css");
-const landscape = reader.slice(
-  reader.indexOf("#edition .cut {"),
-  reader.indexOf("#edition .left .cut {")
-);
+const landscape = read("edition/track.css");
 const samples = choices
   .map(
     ([id, name, tag, description], i) => `

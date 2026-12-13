@@ -1,0 +1,364 @@
+html:has(#all-writing:not([hidden])),
+html:has(#all-writing:not([hidden])) body {
+  margin: 0;
+  background: var(--reader-paper);
+  color-scheme: var(--reader-scheme);
+}
+
+#all-writing[hidden] {
+  display: none;
+}
+#all-writing {
+  --hairline: color-mix(in srgb, currentColor 20%, transparent);
+  --column: min(58rem, 100% - clamp(40px, 7vw, 88px));
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  background: linear-gradient(
+    to bottom,
+    var(--page) 45%,
+    color-mix(in srgb, var(--page) 92%, var(--fir))
+  );
+}
+#all-writing > :is(header, main) {
+  position: relative;
+  margin-inline: auto;
+  width: var(--column);
+  z-index: 1;
+}
+#all-writing .folio-mast {
+  padding-top: clamp(1.75rem, 6.6svh, 5.25rem);
+}
+#all-writing .folio-mast,
+#all-writing .folio-mast nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+#all-writing .folio-mast {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+#all-writing .folio-mast nav {
+  margin-left: auto;
+  font-size: 0.9375rem;
+  color: var(--dim);
+  letter-spacing: -0.02em;
+  gap: clamp(1rem, 2.4vw, 1.8rem);
+  flex-wrap: wrap;
+}
+#all-writing .by {
+  display: grid;
+  align-items: center;
+  width: clamp(5.2rem, 10vw, 7.25rem);
+}
+#all-writing .theme-toggle {
+  margin-inline: -0.5rem;
+}
+#all-writing a:not(.skip-read) {
+  min-height: 44px;
+  min-width: 44px;
+  text-decoration: underline transparent;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.23em;
+}
+#all-writing .folio-mast nav a {
+  display: grid;
+  align-items: center;
+}
+#all-writing .folio-mast a:is(:hover, :focus-visible) {
+  color: var(--fir);
+  text-decoration-color: currentColor;
+}
+
+#all-writing main {
+  container: ledger / inline-size;
+  margin-block: clamp(2.6rem, 9svh, 6.5rem) 1rem;
+}
+#all-writing h1 {
+  font: 520 clamp(3rem, 5vw, 3.8rem)/1.07 var(--book);
+  letter-spacing: -0.05em;
+  margin-block: 0 clamp(1.15rem, 3svh, 2.1rem);
+  width: fit-content;
+}
+#all-writing .entries {
+  list-style: none;
+}
+#all-writing .entry {
+  display: grid;
+  grid-template-columns: minmax(7.5rem, 18%) 1fr;
+  column-gap: clamp(1.25rem, 3vw, 3rem);
+  border-top: 1px solid var(--hairline);
+  padding-block: clamp(1.6rem, 4svh, 2.75rem) 0.5rem;
+}
+#all-writing .when {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem 1rem;
+  padding-top: 0.35em;
+}
+#all-writing :is(.when, .formats) {
+  font: 430 0.84rem/1.5 var(--mono);
+  letter-spacing: -0.042em;
+  color: var(--dim);
+}
+#all-writing .when time {
+  display: inline-block;
+  color: var(--fir);
+}
+#all-writing h2,
+#all-writing .summary p,
+#all-writing .formats {
+  width: fit-content;
+}
+#all-writing h2 {
+  font: 510 clamp(2rem, 3.35vw, 2.45rem)/1.13 var(--book);
+  letter-spacing: -0.043em;
+  text-wrap: balance;
+}
+#all-writing h2 a {
+  display: block;
+  width: fit-content;
+}
+#all-writing .pen {
+  display: inline-block;
+  vertical-align: 0.05em;
+  overflow: visible;
+  width: 0.89em;
+  color: var(--fir);
+  transform-origin: 30% 50%;
+}
+#all-writing .summary p {
+  margin-top: 0.6rem;
+  font: 420 1.28rem/1.42 var(--book);
+  letter-spacing: -0.012em;
+  color: var(--dim);
+  text-wrap: pretty;
+}
+#all-writing .formats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.55rem;
+  margin-top: 0.6rem;
+}
+#all-writing .formats a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.27em;
+}
+#all-writing .copy-md {
+  min-height: 44px;
+  width: 13.6ch;
+  max-width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  padding: 0;
+  text-decoration: underline transparent;
+  text-underline-offset: 0.23em;
+  cursor: pointer;
+}
+#all-writing .copy-md[data-copied] {
+  color: var(--fir);
+}
+#all-writing .formats :is(a, button):is(:hover, :focus-visible) {
+  color: var(--fir);
+  text-decoration-color: currentColor;
+}
+#all-writing .desk {
+  position: relative;
+  width: 100%;
+  flex: auto;
+  /* Let tall cliffs rise into the side margins. The main column stays clear. */
+  --rise: clamp(0px, 22vw - 194px, 180px);
+  margin-top: calc(-1 * var(--rise));
+  min-height: calc(var(--rise) + clamp(205px, 30svh, 380px));
+  pointer-events: none;
+  overflow: clip;
+}
+#all-writing .desk > canvas {
+  position: absolute;
+}
+/* The small weather plates are positioned from the photograph, once decoded. */
+#all-writing .desk > canvas:not([style]) {
+  display: none;
+}
+#all-writing .carried {
+  position: absolute;
+  inset: 0;
+  mask-image: linear-gradient(transparent, black 24%);
+}
+#all-writing .carried canvas {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  height: auto;
+}
+#all-writing .impression {
+  transform-origin: 0 100%;
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+}
+#all-writing .impression canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+#all-writing .typist {
+  display: block;
+  position: absolute;
+  width: clamp(78px, 8.5vw, 128px);
+  transform: translate(-50%, -84%);
+  opacity: 0;
+  filter: drop-shadow(0 1px 1.2px var(--page));
+}
+#all-writing .typist .figure {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+}
+#all-writing .typist.on-rocks .figure {
+  scale: -1 1;
+}
+#all-writing .stop-typing {
+  position: absolute;
+  right: max(5px, env(safe-area-inset-right));
+  bottom: max(5px, env(safe-area-inset-bottom));
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  pointer-events: auto;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--type);
+}
+#all-writing .stop-typing svg {
+  background: var(--page);
+  padding: 4px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+}
+#all-writing .stop-typing:focus-visible {
+  outline: 3px solid var(--type);
+  box-shadow: 0 0 0 7px var(--page);
+  outline-offset: 0;
+}
+@container ledger (max-width: 46rem) {
+  #all-writing .entry {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0.9rem;
+    padding-top: 1.55rem;
+  }
+  #all-writing .when {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    padding: 0;
+    column-gap: 0.65em;
+  }
+  #all-writing .when span::before {
+    content: "·";
+    margin-right: 0.65em;
+  }
+}
+@media (max-width: 48rem) {
+  #all-writing {
+    --column: min(36rem, 100% - 40px);
+  }
+  #all-writing .folio-mast {
+    padding-top: 1.6rem;
+  }
+  #all-writing main {
+    margin-top: clamp(2.5rem, 7.5svh, 4rem);
+  }
+  #all-writing h1 {
+    font-size: clamp(2rem, 11vw, 2.8rem);
+  }
+  #all-writing h2 {
+    font-size: clamp(1.75rem, 8.1vw, 2.25rem);
+  }
+  #all-writing .summary p {
+    font-size: 1.19rem;
+  }
+  #all-writing .formats {
+    column-gap: 1.2rem;
+  }
+}
+@media (max-width: 22rem) {
+  #all-writing .folio-mast nav {
+    gap: 12px;
+  }
+  #all-writing .formats {
+    column-gap: 0.8rem;
+  }
+  #all-writing .by {
+    width: 4.65rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #all-writing .stop-typing {
+    display: none;
+  }
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  #all-writing:not([data-still]) {
+    --ease: cubic-bezier(0.16, 0.78, 0.28, 1);
+    --short: 145ms var(--ease);
+  }
+  #all-writing:not([data-still]) :is(a, button, .pen, .formats svg, .stop-typing svg) {
+    transition:
+      color var(--short),
+      background-color var(--short),
+      opacity var(--short),
+      translate 175ms var(--ease),
+      text-decoration-color var(--short),
+      scale 120ms var(--ease);
+  }
+  #all-writing:not([data-still]) a:is(:hover, :focus-visible) .pen {
+    translate: 0.16em 0;
+  }
+  #all-writing:not([data-still]) .formats a:is(:hover, :focus-visible) svg {
+    translate: 0 2px;
+  }
+  #all-writing:not([data-still]) .by:hover {
+    opacity: 0.8;
+  }
+  #all-writing:not([data-still]) a:active {
+    scale: 0.985;
+  }
+  #all-writing:not([data-still]) .stop-typing:is(:hover, :focus-visible) svg {
+    scale: 1.12;
+    color: var(--fir);
+  }
+}
+@media (forced-colors: active) {
+  #all-writing {
+    --hairline: CanvasText;
+  }
+  #all-writing .stop-typing svg {
+    border: 1px solid ButtonText;
+  }
+}
+@media print {
+  #all-writing :is(.folio-mast nav, .desk, .formats) {
+    display: none;
+  }
+  #all-writing {
+    --column: 100%;
+    min-height: auto;
+    background: white;
+    color: black;
+  }
+}

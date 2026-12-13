@@ -1,6 +1,49 @@
 // All locations refer to the same 2000 x 1333 negative as places.mjs.
 // Tie moving ink to the photographed features, even when the crop changes.
-let environment;
+let environment,
+  weatherFrame = 0;
+// Paint the photograph first. The weather can develop during the opening
+// and the ridge change, without delaying a footstep or a page transition.
+function prepareWeather(id, plate) {
+  cancelAnimationFrame(weatherFrame);
+  weatherFrame = 0;
+  if (environment?.plate === plate) return;
+  const job = weatherLayers(id, plate);
+  function step() {
+    weatherFrame = 0;
+    if (!isUp() || map !== plate || places[pick].id !== id) return;
+    const layers = runRows(job, handoff ? 1.8 : 3.2);
+    if (!layers) {
+      weatherFrame = requestAnimationFrame(step);
+      return;
+    }
+    environment = { plate, ...layers, start: time };
+    if (isPaused) drawFrame(0);
+  }
+  weatherFrame = requestAnimationFrame(step);
+}
+function* weatherLayers(id, plate) {
+  const { toX: x, toY: y } = plate;
+  const dx = (x(2000) - x(0)) / 2000,
+    dy = (y(1333) - y(0)) / 1333;
+  const make = {
+    cottage: fieldWind,
+    saxer: passes,
+    steam: fumaroles,
+    evening: afterglow,
+    water: lake,
+    cliff: breakers,
+    sunlight: grazingLight,
+    glacier: spindrift,
+  }[id];
+  const night = nightInk();
+  if (id === "cottage" && !chimneyCloud) chimneyCloud = yield* cloudStamp(15, 0xacc4b9);
+  const mask = yield* weatherMask(plate);
+  const scene = { x, y, dx, dy, night, plate };
+  const paint = yield* make(scene);
+  const light = yield* reflectedLight(scene, id);
+  return { paint, mask, light };
+}
 function animatePlace() {
   if (handoff) {
     const alpha = 1 - phase(handoff.elapsed, 0, 0.32);
@@ -13,29 +56,10 @@ function animatePlace() {
     if (environment?.plate === map) environment.start = time;
     return;
   }
-  if (environment?.plate !== map) {
-    const { toX: x, toY: y } = map;
-    const dx = (x(2000) - x(0)) / 2000,
-      dy = (y(1333) - y(0)) / 1333;
-    const make = {
-      cottage: fieldWind,
-      saxer: passes,
-      steam: fumaroles,
-      evening: afterglow,
-      water: lake,
-      cliff: breakers,
-      sunlight: grazingLight,
-      glacier: spindrift,
-    }[places[pick].id];
-    environment = {
-      plate: map,
-      paint: make({ x, y, dx, dy, night: nightInk() }),
-      mask: weatherMask(),
-      start: isPaused ? time - 0.38 : time,
-    };
-  }
+  if (environment?.plate !== map) return;
   bg.save();
   bg.globalAlpha = isPaused ? 1 : phase(time - environment.start, 0, 0.38);
+  environment.light?.(time);
   environment.paint(time);
 
   // The weather is the first pass on the cleared canvas. Feather it to the
@@ -46,20 +70,21 @@ function animatePlace() {
   bg.restore();
 }
 
-function weatherMask() {
+function* weatherMask(plate) {
+  const { W, H } = plate;
   const w = Math.ceil(W / 4),
     h = Math.ceil(H / 4),
     g = draw(w, h);
   const mask = g.createImageData(w, h);
   const falloff = Math.min(42, W * 0.06);
+  const top = Math.max(0, plate.toY(0));
   for (let j = 0; j < h; j++) {
+    if (!(j % 8)) yield;
     const py = ((j + 0.5) * H) / h;
     for (let i = 0; i < w; i++) {
       const px = ((i + 0.5) * W) / w;
-      const edge =
-        phase(Math.min(px, W - px), 5, falloff) *
-        phase(py, Math.max(0, map.toY(0)), Math.max(0, map.toY(0)) + falloff);
-      mask.data[(j * w + i) * 4 + 3] = 255 * edge * map.strength(px, py);
+      const edge = phase(Math.min(px, W - px), 5, falloff) * phase(py, top, top + falloff);
+      mask.data[(j * w + i) * 4 + 3] = 255 * edge * plate.strength(px, py);
     }
   }
   g.putImageData(mask, 0, 0);
@@ -68,7 +93,10 @@ function weatherMask() {
 
 // Soft, irregular ink stamps. Their texture is fixed in the stamp's own
 // coordinates so the edges don't sparkle as the air moves.
-function cloudStamp(seed, color) {
+const cloudTextures = new Map();
+function* cloudStamp(seed, color) {
+  const key = seed * 0x1000000 + color;
+  if (cloudTextures.has(key)) return cloudTextures.get(key);
   const w = 168,
     h = 98,
     g = draw(w, h);
@@ -86,7 +114,8 @@ function cloudStamp(seed, color) {
       b
     );
   }
-  for (let j = 0; j < h; j++)
+  for (let j = 0; j < h; j++) {
+    if (!(j % 8)) yield;
     for (let i = 0; i < w; i++) {
       const u = i / w,
         v = j / h,
@@ -103,7 +132,9 @@ function cloudStamp(seed, color) {
       data[p + 2] = color & 255;
       data[p + 3] = 255 * density * (0.94 + 0.12 * grain[(i & 3) + 4 * (j & 3)]);
     }
+  }
   g.putImageData(texture, 0, 0);
+  cloudTextures.set(key, g.canvas);
   return g.canvas;
 }
 
@@ -130,33 +161,146 @@ function glow(x, y, w, h, color, amount) {
   bg.restore();
 }
 
+// Points on the original negative that catch the same break in the clouds.
+// [centre, radii, phase] describes where the light reaches the surface. The
+// stone, grass and ice are printed once. Only their reflected light changes.
+const lightCues = {
+  cottage: {
+    tint: 0xffdc92,
+    seconds: 15,
+    strength: 0.26,
+    patches: [
+      [1634, 777, 354, 105, 0],
+      [1030, 823, 480, 118, 0.13],
+      [456, 864, 392, 146, 0.24],
+    ],
+  },
+  saxer: {
+    tint: 0xffe6ae,
+    seconds: 18,
+    strength: 0.41,
+    patches: [
+      [429, 581, 177, 294, 0],
+      [854, 503, 230, 221, 0.09],
+      [1308, 438, 158, 198, 0.2],
+      [1584, 581, 213, 263, 0.26],
+    ],
+  },
+  evening: {
+    tint: 0xffbd76,
+    seconds: 16,
+    strength: 0.43,
+    patches: [
+      [1585, 548, 301, 91, 0],
+      [1157, 530, 362, 97, 0.086],
+      [798, 496, 207, 146, 0.17],
+      [422, 385, 212, 182, 0.24],
+    ],
+  },
+  sunlight: {
+    tint: 0xffdf83,
+    seconds: 13,
+    strength: 0.42,
+    patches: [
+      [1433, 723, 321, 183, 0],
+      [964, 698, 403, 217, 0.16],
+      [492, 647, 342, 153, 0.28],
+    ],
+  },
+  glacier: {
+    tint: 0x9af8ff,
+    seconds: 12,
+    strength: 0.36,
+    patches: [
+      [340, 566, 173, 305, 0],
+      [514, 847, 240, 278, 0.09],
+      [1427, 752, 213, 308, 0.19],
+      [1680, 459, 202, 289, 0.28],
+    ],
+  },
+};
+function* reflectedLight({ plate, x, y, dx, dy, night }, id) {
+  const cue = lightCues[id];
+  if (!cue) return;
+  const exposures = [];
+  for (const [cx, cy, rx, ry, offset] of cue.patches) {
+    const l = Math.max(0, x(cx - rx)),
+      top = Math.max(0, y(cy - ry));
+    const width = Math.min(plate.W, x(cx + rx)) - l,
+      height = Math.min(plate.H, y(cy + ry)) - top;
+    if (width < 3 || height < 3) continue;
+    const w = Math.min(245, Math.ceil(width)),
+      h = Math.min(174, Math.ceil(height));
+    const mask = draw(w, h);
+    // Downsample the finished ink, including its original transparency. A
+    // shaft of light can never illuminate empty sky or spill off a cliff.
+    const sx = plate.print.width / plate.W,
+      sy = plate.print.height / plate.H;
+    mask.drawImage(plate.print, l * sx, top * sy, width * sx, height * sy, 0, 0, w, h);
+    const pixels = mask.getImageData(0, 0, w, h),
+      data = pixels.data;
+    const across = Float32Array.from(
+      { length: w },
+      (_, i) => ((l + ((i + 0.5) * width) / w - x(cx)) / (rx * dx)) ** 2
+    );
+    for (let j = 0; j < h; j++) {
+      if (!(j % 24)) yield;
+      const v = ((top + ((j + 0.5) * height) / h - y(cy)) / (ry * dy)) ** 2;
+      for (let i = 0; i < w; i++) {
+        const k = (j * w + i) * 4;
+        if (!data[k + 3]) continue;
+        const level = data[k] * 0.22 + data[k + 1] * 0.65 + data[k + 2] * 0.13;
+        const ink = phase(across[i] + v, 1, 0.04) * phase(level, id === "sunlight" ? 40 : 67, 184);
+        data[k + 3] *= ink;
+        data[k] = cue.tint >> 16;
+        data[k + 1] = (cue.tint >> 8) & 255;
+        data[k + 2] = cue.tint & 255;
+      }
+    }
+    mask.putImageData(pixels, 0, 0);
+    exposures.push({ mask: mask.canvas, l, top, width, height, offset });
+  }
+  return (t) => {
+    const alpha = bg.globalAlpha;
+    const seconds = t / cue.seconds + 0.35;
+    for (const { mask, l, top, width, height, offset } of exposures) {
+      const amount = beat(fract(seconds - offset), 0, 0.28, 0.42, 0.9);
+      if (amount < 0.01) continue;
+      bg.globalAlpha = alpha * amount * cue.strength * (night ? 1 : 0.91);
+      bg.drawImage(mask, l, top, width, height);
+    }
+    bg.globalAlpha = alpha;
+  };
+}
+
 // Find the highlights once on the selected negative. Only the strength
 // of light on a grass tip or wave crest changes. No moving image patches.
-function surfaceLight({ x, y, dx, dy, night }, mode) {
+function* surfaceLight({ x, y, dx, dy, night, plate }, mode) {
   const sea = mode === "cliff",
     water = sea || mode === "water",
     sunset = mode === "sunlight";
-  const x0 = map.left,
+  const x0 = plate.left,
     y0 = Math.max(0, y(sea ? 822 : water ? 532 : sunset ? 640 : 670));
-  const width = Math.min(map.right, x(sea ? 1070 : 2000)) - x0;
-  const height = Math.min(H, y(sunset ? 1040 : 1333)) - y0;
+  const width = Math.min(plate.right, x(sea ? 1070 : 2000)) - x0;
+  const height = Math.min(plate.H, y(sunset ? 1040 : 1333)) - y0;
   if (width < 8 || height < 8) return () => {};
 
   const w = Math.min(1500, Math.round(width)),
     h = Math.min(400, Math.round(height));
   const g = draw(w, h);
-  const sx = map.pic.naturalWidth / (2000 * dx),
-    sy = map.pic.naturalHeight / (1333 * dy);
+  const sx = plate.pic.naturalWidth / (2000 * dx),
+    sy = plate.pic.naturalHeight / (1333 * dy);
   const source = [(x0 - x(0)) * sx, (y0 - y(0)) * sy, width * sx, height * sy];
   let surface;
-  if (map.matte?.naturalWidth) {
-    g.drawImage(map.matte, ...source, 0, 0, w, h);
+  if (plate.matte?.naturalWidth) {
+    g.drawImage(plate.matte, ...source, 0, 0, w, h);
     surface = g.getImageData(0, 0, w, h).data;
   }
-  g.drawImage(map.pic, ...source, 0, 0, w, h);
+  yield;
+  g.drawImage(plate.pic, ...source, 0, 0, w, h);
   const photo = g.getImageData(0, 0, w, h).data;
   const ink = g.createImageData(w, h);
-  const taps = new Float32Array(w * h * 5);
+  let taps = new Float32Array(w * h * 5);
   let count = 0;
   // Phase lookup keeps both the initial sample and the live shimmer cheap.
   const sine = Float32Array.from({ length: 1024 }, (_, i) => wave(i / 1024));
@@ -164,9 +308,11 @@ function surfaceLight({ x, y, dx, dy, night }, mode) {
   const sin = (phase) => sine[index(phase) & 1023];
   const tint = water ? (night ? 0xc3f0ef : 0xe7fff9) : night ? 0xffdf8d : 0xffefbc;
   const column = Float32Array.from({ length: w }, (_, i) =>
-    map.fromX(x0 + ((i + 0.5) * width) / w)
+    plate.fromX(x0 + ((i + 0.5) * width) / w)
   );
-  const row = Float32Array.from({ length: h }, (_, j) => map.fromY(y0 + ((j + 0.5) * height) / h));
+  const row = Float32Array.from({ length: h }, (_, j) =>
+    plate.fromY(y0 + ((j + 0.5) * height) / h)
+  );
   function openWater(u, v) {
     if (!sea) {
       // Keep every photographed bird, reflection and marker still.
@@ -185,6 +331,7 @@ function surfaceLight({ x, y, dx, dy, night }, mode) {
     );
   }
   for (let j = 2; j < h - 2; j++) {
+    if (!(j % 8)) yield;
     const fade = phase(j, 1, 11) * phase(h - j, 2, 12);
     for (let i = 2; i < w - 2; i++) {
       const k = (j * w + i) * 4 + 1;
@@ -219,19 +366,21 @@ function surfaceLight({ x, y, dx, dy, night }, mode) {
         : u / 233 - v / 175 + 0.18 * sin(u / 421);
       const c = water ? u / 154 + v / 42 : v / 109 + u / 178;
       taps[count++] = k + 2;
-      taps[count++] = power * (water ? 167 : sunset ? 184 : 117);
+      taps[count++] = power * (water ? 197 : sunset ? 185 : 152);
       taps[count++] = index(a);
       taps[count++] = index(b);
       taps[count++] = index(c);
     }
   }
 
+  // Light only lands on a fraction of the print. Keep those samples.
+  if (count < taps.length * 0.6) taps = taps.slice(0, count);
   // A low swell carries finer capillary waves. Their crests are closer
   // near the horizon. A much broader, slower gust rolls over grass.
-  const speed = sea ? 0.47 : water ? 0.315 : 0.39;
+  const speed = sea ? 0.47 : water ? 0.315 : sunset ? 0.2 : 0.23;
   let previous = -1;
   return (t) => {
-    const frame = Math.floor(t * 30);
+    const frame = Math.floor(t * (modest ? 20 : 30));
     if (frame !== previous) {
       previous = frame;
       const a = index(t * speed),
@@ -250,13 +399,15 @@ function surfaceLight({ x, y, dx, dy, night }, mode) {
   };
 }
 
-function fieldWind(s) {
+function* fieldWind(s) {
   const { x, y, dx, dy, night } = s;
-  const wind = surfaceLight(s, "cottage");
+  const wind = yield* surfaceLight(s, "cottage");
   return (t) => {
     wind(t);
     // Warm lamps, split by the mullions and recessed below the eaves.
-    const shade = beat(fract(t / 19), 0.48, 0.53, 0.59, 0.66);
+    const shade = beat(fract(t / 19 + 0.32), 0.48, 0.53, 0.59, 0.66);
+    // A soft spill on the grass below the two lit windows.
+    if (night) glow(x(1223), y(704), dx * 102, dy * 21, "#ffd181", 0.18 - 0.08 * shade);
     for (const [cx, cy, width, height, brightness] of [
       [1199, 665, 17, 21, 0.68],
       [1249, 664, 17, 20, 0.79 - shade * 0.32],
@@ -267,7 +418,7 @@ function fieldWind(s) {
         w = width * dx,
         h = height * dy;
       const light = brightness + wave(t * 0.135 + cx) * 0.034 + wave(t * 0.21 + cx * 0.27) * 0.032;
-      glow(xx, yy, w * 2.1, h * 1.77, "#ffb953", light * (night ? 0.52 : 0.28));
+      glow(xx, yy, w * 2.7, h * 1.94, "#ffb953", light * (night ? 0.61 : 0.3));
       bg.save();
       bg.globalAlpha *= light * (night ? 0.91 : 0.71);
       bg.fillStyle = night ? "#ffd081" : "#df873a";
@@ -280,9 +431,9 @@ function fieldWind(s) {
 
 // Cloud wells up in the notches, then thins across the face of the towers.
 // The western rock face catches a second, lower layer in front of it.
-function passes({ x, y, dx, dy, night }) {
-  const rim = cloudStamp(3, night ? 0xc6deec : 0xe9f3f5);
-  const cloud = cloudStamp(17, night ? 0x95b8cc : 0x88a8b2);
+function* passes({ x, y, dx, dy, night }) {
+  const rim = yield* cloudStamp(3, night ? 0xc6deec : 0xe9f3f5);
+  const cloud = yield* cloudStamp(17, night ? 0x95b8cc : 0x88a8b2);
   const notches = [
     [392, 566, 325, 195],
     [986, 492, 185, 158],
@@ -298,7 +449,7 @@ function passes({ x, y, dx, dy, night }) {
         y(oy + 22 * wind),
         w * dx,
         h * dy,
-        0.33 + 0.095 * wind,
+        0.37 + 0.112 * wind,
         -0.13
       );
       for (let j = 0; j < 3; j++) {
@@ -309,7 +460,7 @@ function passes({ x, y, dx, dy, night }) {
           y(oy + (0.27 - a * 0.74) * h),
           w * dx * (0.7 + a * 0.48),
           h * dy * (0.3 + a * 0.35),
-          0.38 * beat(a, 0, 0.24, 0.53, 1),
+          0.49 * beat(a, 0, 0.24, 0.53, 1),
           -0.27 + 0.22 * a
         );
       }
@@ -331,9 +482,14 @@ function passes({ x, y, dx, dy, night }) {
 
 // Five vents, each with a different period and crosswind. A puff leaves the
 // vent narrow, rolls back on itself, then spreads as it clears the tree line.
-function fumaroles(s) {
+function* fumaroles(s) {
   const { x, y, dx, dy, night } = s;
-  const mist = [cloudStamp(8, 0xffefd8), cloudStamp(18, 0xf1dfc8), cloudStamp(55, 0xdedbcf)];
+  const mist = [
+    yield* cloudStamp(8, 0xffefd8),
+    yield* cloudStamp(18, 0xf1dfc8),
+    yield* cloudStamp(55, 0xdedbcf),
+    yield* cloudStamp(31, night ? 0x2d3f40 : 0x566967),
+  ];
   const vents = [
     [190, 689, 260, 293, 7.8],
     [543, 620, 165, 362, 5.6],
@@ -343,6 +499,17 @@ function fumaroles(s) {
   ];
   return (t) => {
     for (const [i, [ox, oy, width, rise, duration]] of vents.entries()) {
+      // The dense, shaded base rolls away under the translucent steam.
+      const breath = wave(t / duration + i * 0.28);
+      stamp(
+        mist[3],
+        x(ox + breath * width * 0.1),
+        y(oy + rise * 0.04),
+        width * dx * 1.43,
+        rise * dy * 0.46,
+        0.31 + 0.12 * breath,
+        -0.18
+      );
       for (let j = 0; j < 6; j++) {
         const n = t / duration + j / 6 + i * 0.282,
           age = fract(n),
@@ -350,7 +517,7 @@ function fumaroles(s) {
         const drift =
           age * (27 * wave(t * 0.12 + i + age * 0.88) - 92 * age) + width * 0.28 * (seed - 0.5);
         const spread = 0.43 + 1.66 * age;
-        const alpha = beat(age, 0, 0.22, 0.46, 1) * (night ? 0.44 : 0.64);
+        const alpha = beat(age, 0, 0.19, 0.49, 1) * (night ? 0.57 : 0.69);
         stamp(
           mist[j % 3],
           x(ox + drift),
@@ -365,10 +532,10 @@ function fumaroles(s) {
   };
 }
 
-function afterglow({ x, y, dx, dy, night }) {
-  const gold = cloudStamp(14, 0xffb073);
-  const blue = cloudStamp(12, night ? 0xa999c2 : 0x998ba8);
-  const rose = cloudStamp(77, 0xffbd99);
+function* afterglow({ x, y, dx, dy, night }) {
+  const gold = yield* cloudStamp(14, 0xffb073);
+  const blue = yield* cloudStamp(12, night ? 0xa999c2 : 0x998ba8);
+  const rose = yield* cloudStamp(77, 0xffbd99);
   return (t) => {
     // The light wells in the saddle between two dark slopes. The higher
     // cirrus moves across it faster than the blue haze in the valley.
@@ -404,16 +571,29 @@ function afterglow({ x, y, dx, dy, night }) {
   };
 }
 
-function lake(s) {
+function* lake(s) {
   const { dx, dy, x, y, night } = s;
-  const reflections = surfaceLight(s, "water");
-  const haze = cloudStamp(31, night ? 0xb5dfd9 : 0x84a8ab);
-  const veil = cloudStamp(25, night ? 0xd1eee1 : 0xe6eee4);
+  const reflections = yield* surfaceLight(s, "water");
+  const haze = yield* cloudStamp(31, night ? 0xb5dfd9 : 0x84a8ab);
+  const veil = yield* cloudStamp(25, night ? 0xd1eee1 : 0xe6eee4);
   return (t) => {
     reflections(t);
     // Cold air clings to the far shoreline. A fresh gust lifts its leading
     // edge while fine reflections travel over the open water below.
     const breeze = wave(t * 0.315);
+    // Reflected sky between waves, below the swans. Nothing is displaced.
+    for (let i = 0; i < 3; i++) {
+      const a = fract(t / 5.5 + i / 3);
+      stamp(
+        veil,
+        x(1254 + 75 * a),
+        y(928 + 62 * a),
+        dx * (192 + 161 * a),
+        dy * (23 + 11 * a),
+        beat(a, 0, 0.2, 0.39, 1) * 0.39,
+        -0.026
+      );
+    }
     for (let i = 0; i < 4; i++) {
       const a = fract(t / 17 + 0.25 * i);
       stamp(
@@ -437,12 +617,12 @@ function lake(s) {
   };
 }
 
-function breakers(s) {
+function* breakers(s) {
   const { x, y, dx, dy, night } = s;
-  const light = surfaceLight(s, "cliff");
-  const foam = cloudStamp(1, 0xe2f6ec);
-  const spray = cloudStamp(21, night ? 0xc0e5e9 : 0xd4e6e9);
-  const mist = cloudStamp(3, night ? 0x97bcc7 : 0x8da3aa);
+  const light = yield* surfaceLight(s, "cliff");
+  const foam = yield* cloudStamp(1, 0xe2f6ec);
+  const spray = yield* cloudStamp(21, night ? 0xc0e5e9 : 0xd4e6e9);
+  const mist = yield* cloudStamp(3, night ? 0x97bcc7 : 0x8da3aa);
   const rocks = [
     [1037, 891, 5.4, 0.15, 1],
     [984, 987, 5.4, 0, 0.83],
@@ -467,6 +647,16 @@ function breakers(s) {
       const p = fract(t / period + delay);
       const h = p < 0.39 ? out(p / 0.39) : 1 - smooth((p - 0.39) / 0.61);
       const drift = phase(p, 0.23, 0.87);
+      const wash = phase(p, 0.23, 0.93);
+      stamp(
+        foam,
+        x(ox - size * (44 + 115 * wash)),
+        y(oy + 18 + 23 * wash),
+        dx * size * (80 + 239 * wash),
+        dy * size * (22 - 10 * wash),
+        beat(p, 0.23, 0.48, 0.6, 0.96) * 0.7,
+        0.022
+      );
       const pulse = beat(p, 0.02, 0.28, 0.435, 0.916);
       stamp(
         foam,
@@ -493,11 +683,11 @@ function breakers(s) {
   };
 }
 
-function grazingLight(s) {
+function* grazingLight(s) {
   const { x, y, dx, dy } = s;
-  const wind = surfaceLight(s, "sunlight");
-  const bank = cloudStamp(109, 0xffcf80);
-  const veil = cloudStamp(37, s.night ? 0x594c52 : 0xbf956f);
+  const wind = yield* surfaceLight(s, "sunlight");
+  const bank = yield* cloudStamp(109, 0xffcf80);
+  const veil = yield* cloudStamp(37, s.night ? 0x594c52 : 0xbf956f);
   return (t) => {
     wind(t);
     const breath = wave(t * 0.051),
@@ -512,10 +702,10 @@ function grazingLight(s) {
     stamp(bank, x(1065 + drift * 42), y(690), 820 * dx, 95 * dy, 0.22, 0.08);
   };
 }
-function spindrift({ x, y, dx, dy, night }) {
-  const snow = cloudStamp(64, night ? 0xc0e7f7 : 0x96bfd2);
-  const loose = cloudStamp(11, night ? 0xe8f9ff : 0x91bed3);
-  const shroud = cloudStamp(28, night ? 0x91b8cb : 0x80a5b6);
+function* spindrift({ x, y, dx, dy, night }) {
+  const snow = yield* cloudStamp(64, night ? 0xc0e7f7 : 0x96bfd2);
+  const loose = yield* cloudStamp(11, night ? 0xe8f9ff : 0x91bed3);
+  const shroud = yield* cloudStamp(28, night ? 0x91b8cb : 0x80a5b6);
   // Snow lifts off the left ice wall, central peak and opposite ice lip.
   const cornices = [
     [517, 289, 0.88],

@@ -829,6 +829,7 @@
 #draft .pair .printPhoto {
   --turn: -8deg;
   --shift: 3px;
+  z-index: 1;
   width: var(--cardW);
   height: 100%;
   display: block;
@@ -841,10 +842,6 @@
     0 0 0 0.45px #1117;
   transform: translateY(var(--shift)) rotate(var(--turn));
   transform-origin: 50% 80%;
-  transition:
-    transform 0.19s ease-out,
-    filter 0.17s,
-    background 0.17s;
   filter: brightness(0.81);
   touch-action: pan-y;
   flex: none;
@@ -865,11 +862,6 @@
   z-index: 3;
   --shift: -5px;
   background: #fffef0;
-}
-#draft .prints .printTarget:is(:hover, :focus-visible) .printPhoto {
-  filter: none;
-  z-index: 4;
-  transform: translateY(-9px) rotate(0);
 }
 #draft .printPhoto :is(img, canvas) {
   filter: contrast(1.09) saturate(1.04);

@@ -18,12 +18,16 @@ function firstPosition(type) {
   if (type === "run") return closeup ? 0.205 : 0.092;
   return waypoints()[0];
 }
+function facing() {
+  const turn = soft((time - turnStart) / 0.21);
+  return turn === 1 ? direction : mix(turnSign, direction, turn);
+}
 function face(side) {
   if (side && side !== direction) {
-    turnSign = direction;
+    turnSign = facing();
     direction = side;
     turnStart = motionOK() ? time : -20;
-    drive *= 0.28;
+    drive *= 0.38;
   }
 }
 function destination(fraction, manual = false) {
@@ -143,6 +147,7 @@ function changeRole(newKind, options = {}) {
   voice.textContent = r[2];
   invitation.textContent = r[3];
   startTime = time;
+  turnStart = -5;
   lookUntil = cue = -30;
   frameAim = lift = 0;
   typedAt = time;
@@ -168,7 +173,8 @@ function changeRole(newKind, options = {}) {
     canvases();
   }
   initRoute(!!options.keep);
-  if (!options.first && !options.duringPlay && !options.quiet) say(vista.getAttribute("aria-label"));
+  if (!options.first && !options.duringPlay && !options.quiet)
+    say(vista.getAttribute("aria-label"));
   contactPrint();
   refreshUndo();
   if (!options.first && motionOK() && closeup) {
@@ -380,22 +386,58 @@ function cameraPose(delta) {
     -14,
     11
   );
-  frameAim = frozen() ? angle : spring(frameAim, angle, 7.5, delta);
+  frameAim = frozen() ? angle : spring(frameAim, angle, 10.5, delta);
   lift = frozen()
     ? Number(pressed)
-    : spring(lift, attention ? 1 : watching, attention ? 12 : 7, delta);
+    : spring(lift, attention ? 1 : watching, attention ? 13 : 7.5, delta);
 }
 
+// The sky moves much more slowly than a footfall. During a walk we can
+// leave both canvases intact between weather frames. Keep the jump shadow,
+// water, glider, and new keystrokes at the same speed as the actor.
+let lastAir = -1,
+  frontDirty = false,
+  backDirty = false;
+function sceneLayers(delta) {
+  const front =
+    onLake() ||
+    onCoast() ||
+    trek.spray.length > 0 ||
+    trek.slide > 0 ||
+    (targetX && time - cue < 1.38) ||
+    handoff;
+  if (frontDirty || !delta) fg.clearRect(0, -ctxTop, W, fxHeight);
+  frontDirty = !!front;
+  fg.globalAlpha = 1;
+  const back =
+    handoff ||
+    (kind === "code" && (editing || time - keyPulse < 0.12)) ||
+    trek.sail > 0 ||
+    (kind === "run" && time - jumpAt < 0.68);
+  if (!back && !backDirty && delta && time - lastAir < (modest ? 0.041 : 0.031)) return;
+  backDirty = !!back;
+  lastAir = time;
+  bg.clearRect(0, -ctxTop, W, fxHeight);
+  bg.globalAlpha = 1;
+  if (!pendingRidge && !root.dataset.boot) animatePlace();
+}
 function drawFrame(delta) {
-  if (!map || !rig || !pathHeights || !W || !H || moving) return;
+  if (
+    !map ||
+    !rig ||
+    !pathHeights ||
+    !W ||
+    !H ||
+    moving ||
+    !isUp() ||
+    map.pic.id !== "p" + places[pick].id
+  )
+    return;
   moving = true;
   dt = delta;
   handoff?.advance();
   const fullU = u;
-  if (handoff && handoff.scale !== u) {
-    u = handoff.scale;
-    avatar.style.width = round(120 * u) + "px";
-  }
+  if (handoff) u = handoff.scale;
   const z = kind;
   progress = onCourse(progress);
   goal = onCourse(goal);
@@ -403,8 +445,7 @@ function drawFrame(delta) {
   const x = (progress + (handoff?.offset || 0)) * W;
   const launching = handoff && roaming() && trek.entering && time < trek.diveAt;
   const wet = !launching && inWater(handoff ? progress * W : x);
-  const afloat = wet && !roaming();
-  let y = trailY(x) + (afloat ? 1.8 * wave(time, 0.49) * u : 0);
+  let y = trailY(x);
   // Carry the actor's position across changing viewport heights. The swim
   // line need not coincide with either photograph's skyline.
   if (handoff?.zoom !== undefined) {
@@ -418,13 +459,9 @@ function drawFrame(delta) {
   const wantsLook = interest || scouting || time - focusAt < 1.6;
   lookX = spring(lookX, wantsLook ? clamp((focusX - progress) * 4, -1, 1) : 0, 8, delta);
   lookY = spring(lookY, wantsLook ? clamp((focusY * H - y + 64 * u) / 140, -1, 1) : 0, 8, delta);
-  for (const c of [fg, bg]) {
-    c.clearRect(0, -ctxTop, W, fxHeight);
-    c.globalAlpha = 1;
-  }
-  if (isUp() && !pendingRidge && !root.dataset.boot) animatePlace();
   if (z === "photo") cameraPose(delta);
   let jump = terrainStep(x, y, delta, wet);
+  sceneLayers(delta);
   if (z === "run" && !wet) {
     const n = clamp((time - jumpAt - 0.081) / 0.52);
     const prev = hopHeight;
@@ -453,17 +490,20 @@ function drawFrame(delta) {
       bg.restore();
     }
   }
-  const turn = phase(time - turnStart, 0, 0.156),
-    signX = turn === 1 ? direction : mix(turnSign, direction, turn);
+  const signX = facing();
   const away = 1 - Math.abs(signX);
   const baseY = y - (z === "code" ? 98 : 103) * u - jump;
   if (trek.sail > 0) canopy(x, baseY, trek.sail);
-  avatar.style.transform = shiftCSS(x - 60 * u, baseY);
+  // Pivot over the planted foot. The body turns through the narrow pose
+  // as the leading shoulder crosses, with a tiny bend in the knees.
+  avatar.style.transform =
+    shiftCSS(x - (60 + direction * away * 1.8) * u, baseY) +
+    (layoutUnit === u ? "" : " scale(" + round(u / layoutUnit) + ")");
   flip.style.transform =
     "scale(" +
-    round((signX < 0 ? -1 : 1) * (0.51 + 0.49 * Math.abs(signX))) +
+    round((signX < 0 ? -1 : 1) * (0.29 + 0.71 * Math.abs(signX))) +
     "," +
-    round(1 - 0.039 * away) +
+    round(1 - 0.042 * away) +
     ")";
   if (trek.swimming) swimPose(x, y, delta);
   else landPose(x, y);
@@ -483,8 +523,7 @@ function drawFrame(delta) {
   }
 }
 function shiftCSS(a, b) {
-  const dpi = window.devicePixelRatio || 1;
-  return "translate3d(" + Math.round(a * dpi) / dpi + "px," + Math.round(b * dpi) / dpi + "px,0)";
+  return "translate3d(" + round(a) + "px," + round(b) + "px,0)";
 }
 let prevTick = 0,
   inView = true;
@@ -492,7 +531,26 @@ function tick(timestamp) {
   drawId = 0;
   if (!active() || !inView || !isUp()) return;
   const delta = prevTick ? Math.min((timestamp - prevTick) / 1000, 0.065) : 0;
-  if (delta > 0.009 || !prevTick) {
+  // Match a 60 Hz beat on phones. Breathing and small idle gestures can
+  // tick at 30 Hz until input, a change of scene, or the next stride.
+  const settling =
+    modest &&
+    !handoff &&
+    !coatSwap &&
+    !pressed &&
+    !interest &&
+    !scouting &&
+    !reel &&
+    !editing &&
+    kind === "travel" &&
+    !trek.swimming &&
+    drive < 0.02 &&
+    time - turnStart > 0.32 &&
+    time - focusAt > 1.6 &&
+    time - startTime > 0.9 &&
+    time + 0.1 < restUntil;
+  const interval = settling ? 0.031 : modest ? 0.014 : 0.009;
+  if (delta >= interval || !prevTick) {
     prevTick = timestamp;
     time += delta;
     runReel();
@@ -520,6 +578,7 @@ function switchMotion(pause) {
     pause ? "M6 3L17 10L6 17Z" : "M5 4h3.5v12H5zM11.5 4H15v12h-3.5Z"
   );
   if (pause) {
+    stopPageMoves();
     window.skipBoot?.();
     endChange();
     if (handoff) {

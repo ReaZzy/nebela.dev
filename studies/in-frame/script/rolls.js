@@ -1,5 +1,5 @@
 // The 784 × 980 exports contain white padding. Crop ratios exclude the matte and its compressed edge.
-const rolls = [
+export const rolls = [
   {
     title: "Coast and city",
     id: "Dd7N9nvDGaU",

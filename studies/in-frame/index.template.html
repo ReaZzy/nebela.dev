@@ -1,22 +1,14 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-entry="{{entry}}">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <title>Maksym Nebela · In frame</title>
+    {{shareHead}}
     <meta name="robots" content="noindex,nofollow" />
-    <meta name="author" content="Maksym Nebela" />
-    <meta name="description" content="Writing and photographs by Maksym Nebela." />
     {{alternates}}
     {{themeHead}}
-    <style>
-      {{styles}}
-    </style>
-    <script id="prime-ink">
-      // Start decoding the embedded faces before the first line is laid out.
-      for (const family of ["NText", "GSans", "GMono"])
-        document.fonts.load("16px " + family).catch(() => {});
-    </script>
+    {{stylesheet}}
+    {{prime}}
   </head>
   <body>
     <div id="space" data-page="writing" hidden>
@@ -43,17 +35,18 @@
           <span id="landscapeDescription" hidden></span>
           <span id="landscapeKeys" hidden>Use 1 through 4 or J and K to switch characters. Use the arrow keys to move and Space to act. C opens a close-up. A plays the sequence. S toggles sound. R replays the opening. When coding, I starts a line and U undoes it. Escape returns.</span>
           <div id="scroll" tabindex="-1">
-            <div class="leaf">
-              <header class="mast">
+            {{coverStart}}
+            <div class="leaf{{coverClass}}">
+              <header class="mast n5-head">
                 <a class="skip-main" href="#writing">Skip to content</a>
                 <button
-                  class="sign"
+                  class="sign n5-brand" data-character
                   aria-label="Maksym Nebela · next character"
                   title="Next character"
                 >
                   {{signature}}
                 </button>
-                <nav aria-label="Site">
+                <nav class="n5-nav" aria-label="Site">
                   <a id="take" href="#photos">photos</a>
                   <a href="#about" id="profileLink">about</a>
                   {{themeButton}}
@@ -94,38 +87,8 @@
                 <h1 id="sceneName" tabindex="-1">{{sceneTitle}}</h1>
                 <p id="invitation"></p>
               </div>
-              <div id="writing" class="lead" role="main" aria-labelledby="writingTitle">
-                <time datetime="2026-01-16">16 Jan 2026</time>
-                <h1 id="writingTitle" tabindex="-1">
-                  <a href="article.html" class="headline"
-                    >I left frontend for SDET, <br />then came back
-                    <span class="arr penArrow" aria-hidden="true">
-                      <svg
-                        viewBox="0 0 48 28"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                      >
-                        <path
-                          class="quill"
-                          pathLength="1"
-                          d="M3 16C13 13 32 13 43 14"
-                          stroke-width="3.15"
-                        />
-                        <path
-                          class="nib"
-                          pathLength="1"
-                          d="M32 4Q38 11 44 14Q37 17 31 24"
-                          stroke-width="3.15"
-                        /></svg></span
-                  ></a>
-                </h1>
-                <p class="pull">
-                  Have you ever been afraid to SSH into a Linux machine to retrieve some logs, or,
-                  God forbid, restart a failed service?
-                </p>
-              </div>
+              {{latestArticle}}
+              {{photoRail}}
               <main id="about" class="lead" aria-labelledby="aboutTitle" hidden>
                 <div id="bio">
                   <h1 id="aboutTitle" tabindex="-1">Hi, I’m Maksym.</h1>
@@ -159,10 +122,10 @@
                   </li>
                   <li>
                     <div>
-                      <h2><a href="https://www.campiri.com/">Campiri</a></h2>
-                      <small><time datetime="2022-01">Jan 2022</time> – <time datetime="2023-03">Mar 2023</time></small>
+                      <h2>Prague Labs</h2>
+                      <small><time datetime="2022-06">Jun 2022</time> – <time datetime="2023-03">Mar 2023</time></small>
                     </div>
-                    <p>Built most of the frontend for an early-stage RV rental marketplace, including booking and real-time messaging.</p>
+                    <p>Built booking and real-time messaging for <a href="https://www.campiri.com/">Campiri</a>, an RV rental marketplace.</p>
                   </li>
                   <li>
                     <div>
@@ -183,7 +146,7 @@
                   </label>
                   <div class="photoStep">
                     <button id="previousFrame" aria-label="Previous photograph"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12H3m6-6-6 6 6 6"/></svg></button>
-                    <span id="frameNumber"></span>
+                    <span id="frameNumber" aria-hidden="true"><span id="frameCurrent">01</span> / <span id="frameTotal">08</span></span>
                     <button id="nextFrame" aria-label="Next photograph"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h18m-6-6 6 6-6 6"/></svg></button>
                   </div>
                 </div>
@@ -195,8 +158,8 @@
                       <figcaption id="photoCaption" hidden></figcaption>
                     </figure>
                     <div class="photoLinks">
-                      <a id="postLink" hidden>Instagram ↗<span class="sr"> (opens in a new tab)</span></a>
-                      <a id="savePhoto">Download ↓</a>
+                      <a id="savePhoto">Download<svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2v12M3 9l5 5 5-5"/></svg></a>
+                      <a id="postLink" hidden>Instagram<svg width="12" height="12" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13 13 3M4 3h9v9"/></svg><span class="sr"> (opens in a new tab)</span></a>
                     </div>
                   </div>
                 </div>
@@ -210,141 +173,31 @@
                 </div>
                 <div id="spoken" aria-live="polite" class="hiddenText"></div>
               </main>
-              <footer>
+              <footer class="n5-links">
                 <nav id="contacts" aria-label="Contact and profiles" hidden>
                   <a href="mailto:maxim.nebela@gmail.com" aria-label="Email Maksym">Email</a>
                   <a href="https://github.com/ReaZzy">GitHub</a>
                   <a href="https://www.linkedin.com/in/maksym-nebela/">LinkedIn</a>
-                  <a href="https://nebela.dev/cv/" aria-label="CV, Maksym Nebela">CV</a>
+                  <a href="{{cv}}" download="maksym-nebela-cv.pdf" aria-label="CV, download PDF">CV<svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 2v11m-4-4 4 4 4-4"/><path d="M4 17h12"/></svg></a>
                 </nav>
-                <a href="https://nebela.dev/blog/" target="_blank" rel="noopener">all writing →<span class="sr"> (opens in a new tab)</span></a
-                ><span class="pair" role="group" aria-label="Photographs by place">
-                  <span class="printLabel"
-                    ><button id="shot" type="button" aria-live="polite">Ireland</button></span
-                  >
-                  <button aria-label="Previous photograph" id="beforeShot">
-                    <span class="arr"
-                      ><svg
-                        viewBox="0 0 29 18"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2.1"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        aria-hidden="true"
-                      >
-                        <path d="M1 10Q10 7 26 9M18 2Q24 8 27 9L18 15" /></svg
-                    ></span>
-                  </button>
-                  <span class="prints">
-                    <button type="button" class="printTarget" aria-label="Ireland"><span class="printPhoto" aria-hidden="true"></span></button>
-                    <button type="button" class="printTarget" aria-label="Switzerland"><span class="printPhoto" aria-hidden="true"></span></button>
-                    <button type="button" class="printTarget" aria-label="Rotorua"><span class="printPhoto" aria-hidden="true"></span></button>
-                  </span>
-                  <button aria-label="Next photograph" id="afterShot">
-                    <span class="arr"
-                      ><svg
-                        viewBox="0 0 29 18"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="2.1"
-                        stroke-linecap="round"
-                        stroke-linejoin="round"
-                        aria-hidden="true"
-                      >
-                        <path d="M1 10Q10 7 26 9M18 2Q24 8 27 9L18 15" /></svg
-                    ></span>
-                  </button>
-                </span>
+                {{coverActions}}
               </footer>
             </div>
+            {{coverEnd}}
           </div>
         </div>
       </div>
     </div>
     {{edition}}
+    {{archive}}
     <!-- Resolve the reading route and theme before parsing the full photo archive. -->
     <script>
       {{readerScript}}
     </script>
     <div id="assets" hidden>{{plates}}</div>
     <div id="selections" hidden>{{selections}}</div>
-    <template id="rolls">
-      <img id="p04_10" decoding="async" src="{{photos/gallery/04_10.webp}}" alt="" />
-      <img id="p02_05" decoding="async" src="{{photos/gallery/02_05.webp}}" alt="" />
-      <img id="p04_00" decoding="async" src="{{photos/gallery/04_00.webp}}" alt="" />
-      <img id="p04_01" decoding="async" src="{{photos/gallery/04_01.webp}}" alt="" />
-      <img id="p04_02" decoding="async" src="{{photos/gallery/04_02.webp}}" alt="" />
-      <img id="p04_03" decoding="async" src="{{photos/gallery/04_03.webp}}" alt="" />
-      <img id="p04_04" decoding="async" src="{{photos/gallery/04_04.webp}}" alt="" />
-      <img id="p04_05" decoding="async" src="{{photos/gallery/04_05.webp}}" alt="" />
-      <img id="p04_06" decoding="async" src="{{photos/gallery/04_06.webp}}" alt="" />
-      <img id="p04_07" decoding="async" src="{{photos/gallery/04_07.webp}}" alt="" />
-      <img id="p04_08" decoding="async" src="{{photos/gallery/04_08.webp}}" alt="" />
-      <img id="p04_09" decoding="async" src="{{photos/gallery/04_09.webp}}" alt="" />
-      <img id="p04_11" decoding="async" src="{{photos/gallery/04_11.webp}}" alt="" />
-      <img id="p04_12" decoding="async" src="{{photos/gallery/04_12.webp}}" alt="" />
-      <img id="p04_13" decoding="async" src="{{photos/gallery/04_13.webp}}" alt="" />
-      <img id="p00_00" decoding="async" src="{{photos/gallery/00_00.webp}}" alt="" />
-      <img id="p00_01" decoding="async" src="{{photos/gallery/00_01.webp}}" alt="" />
-      <img id="p00_02" decoding="async" src="{{photos/gallery/00_02.webp}}" alt="" />
-      <img id="p00_03" decoding="async" src="{{photos/gallery/00_03.webp}}" alt="" />
-      <img id="p00_04" decoding="async" src="{{photos/gallery/00_04.webp}}" alt="" />
-      <img id="p00_05" decoding="async" src="{{photos/gallery/00_05.webp}}" alt="" />
-      <img id="p00_06" decoding="async" src="{{photos/gallery/00_06.webp}}" alt="" />
-      <img id="p00_07" decoding="async" src="{{photos/gallery/00_07.webp}}" alt="" />
-      <img id="p00_08" decoding="async" src="{{photos/gallery/00_08.webp}}" alt="" />
-      <img id="p00_09" decoding="async" src="{{photos/gallery/00_09.webp}}" alt="" />
-      <img id="p00_10" decoding="async" src="{{photos/gallery/00_10.webp}}" alt="" />
-      <img id="p01_00" decoding="async" src="{{photos/gallery/01_00.webp}}" alt="" />
-      <img id="p01_01" decoding="async" src="{{photos/gallery/01_01.webp}}" alt="" />
-      <img id="p01_02" decoding="async" src="{{photos/gallery/01_02.webp}}" alt="" />
-      <img id="p01_03" decoding="async" src="{{photos/gallery/01_03.webp}}" alt="" />
-      <img id="p01_04" decoding="async" src="{{photos/gallery/01_04.webp}}" alt="" />
-      <img id="p01_05" decoding="async" src="{{photos/gallery/01_05.webp}}" alt="" />
-      <img id="p01_06" decoding="async" src="{{photos/gallery/01_06.webp}}" alt="" />
-      <img id="p01_07" decoding="async" src="{{photos/gallery/01_07.webp}}" alt="" />
-      <img id="p01_08" decoding="async" src="{{photos/gallery/01_08.webp}}" alt="" />
-      <img id="p02_00" decoding="async" src="{{photos/gallery/02_00.webp}}" alt="" />
-      <img id="p02_01" decoding="async" src="{{photos/gallery/02_01.webp}}" alt="" />
-      <img id="p02_02" decoding="async" src="{{photos/gallery/02_02.webp}}" alt="" />
-      <img id="p02_03" decoding="async" src="{{photos/gallery/02_03.webp}}" alt="" />
-      <img id="p02_04" decoding="async" src="{{photos/gallery/02_04.webp}}" alt="" />
-      <img id="p02_06" decoding="async" src="{{photos/gallery/02_06.webp}}" alt="" />
-      <img id="p02_07" decoding="async" src="{{photos/gallery/02_07.webp}}" alt="" />
-      <img id="p02_08" decoding="async" src="{{photos/gallery/02_08.webp}}" alt="" />
-      <img id="p02_09" decoding="async" src="{{photos/gallery/02_09.webp}}" alt="" />
-      <img id="p05_00" decoding="async" src="{{photos/gallery/05_00.webp}}" alt="" />
-      <img id="p05_01" decoding="async" src="{{photos/gallery/05_01.webp}}" alt="" />
-      <img id="p05_02" decoding="async" src="{{photos/gallery/05_02.webp}}" alt="" />
-      <img id="p05_03" decoding="async" src="{{photos/gallery/05_03.webp}}" alt="" />
-      <img id="p05_04" decoding="async" src="{{photos/gallery/05_04.webp}}" alt="" />
-      <img id="p06_00" decoding="async" src="{{photos/gallery/06_00.webp}}" alt="" />
-      <img id="p06_01" decoding="async" src="{{photos/gallery/06_01.webp}}" alt="" />
-      <img id="p06_02" decoding="async" src="{{photos/gallery/06_02.webp}}" alt="" />
-      <img id="p06_03" decoding="async" src="{{photos/gallery/06_03.webp}}" alt="" />
-      <img id="p06_04" decoding="async" src="{{photos/gallery/06_04.webp}}" alt="" />
-      <img id="p07_00" decoding="async" src="{{photos/gallery/07_00.webp}}" alt="" />
-      <img id="p07_01" decoding="async" src="{{photos/gallery/07_01.webp}}" alt="" />
-      <img id="p07_02" decoding="async" src="{{photos/gallery/07_02.webp}}" alt="" />
-      <img id="p07_03" decoding="async" src="{{photos/gallery/07_03.webp}}" alt="" />
-      <img id="p08_00" decoding="async" src="{{photos/gallery/08_00.webp}}" alt="" />
-      <img id="p08_01" decoding="async" src="{{photos/gallery/08_01.webp}}" alt="" />
-      <img id="p08_02" decoding="async" src="{{photos/gallery/08_02.webp}}" alt="" />
-      <img id="p08_03" decoding="async" src="{{photos/gallery/08_03.webp}}" alt="" />
-      <img id="p09_00" decoding="async" src="{{photos/gallery/09_00.webp}}" alt="" />
-      <img id="p09_01" decoding="async" src="{{photos/gallery/09_01.webp}}" alt="" />
-      <img id="p09_02" decoding="async" src="{{photos/gallery/09_02.webp}}" alt="" />
-      <img id="p09_03" decoding="async" src="{{photos/gallery/09_03.webp}}" alt="" />
-      <img id="p09_04" decoding="async" src="{{photos/gallery/09_04.webp}}" alt="" />
-      <img id="p10_00" decoding="async" src="{{photos/gallery/10_00.webp}}" alt="" />
-      <img id="p10_01" decoding="async" src="{{photos/gallery/10_01.webp}}" alt="" />
-      <img id="p10_02" decoding="async" src="{{photos/gallery/10_02.webp}}" alt="" />
-      <img id="p10_03" decoding="async" src="{{photos/gallery/10_03.webp}}" alt="" />
-    </template>
+    <template id="rolls">{{albums}}</template>
     <!-- prettier-ignore -->
-    <script>
-      {{script}}
-    </script>
+    {{application}}
   </body>
 </html>

@@ -4,10 +4,30 @@ const root = document.getElementById("edition");
 if (embedded) {
   // With scripts off the essay is the first readable document. With them on,
   // resolve this route before the browser reaches the large image assets.
-  const route = location.hash.slice(1).split("/")[0];
-  root.hidden = route !== "essay" && !root.contains(document.getElementById(route));
-  if (root.hidden && !["about", "photos"].includes(route))
+  const route = location.hash.slice(1).split("/")[0] || document.documentElement.dataset.entry;
+  // The reader can open after an in-place navigation to a different directory.
+  const source = document.querySelector('link[rel="preload"][as="script"]');
+  if (source) for (const trail of routes) trail.img = new URL(trail.img, source.href).href;
+  root.hidden =
+    root.inert =
+    document.getElementById("essay-main").hidden =
+      route !== "essay" && !root.contains(document.getElementById(route));
+  if (route === "all-writing") {
+    document.getElementById(route).hidden = document.querySelector("#all-writing main").hidden =
+      false;
+  } else if (root.hidden && !["about", "photos"].includes(route)) {
+    document.getElementById("writing").hidden = false;
     document.getElementById("space").hidden = false;
+  }
+}
+// Typeset this short essay once, away from the first paint. With no idle
+// frame or on a direct link, opening the reader still works synchronously.
+if (embedded && root.hidden && window.requestIdleCallback) {
+  setTimeout(() => {
+    requestIdleCallback(() => {
+      if (root.hidden && !document.hidden) root.setAttribute("data-typeset", "");
+    });
+  }, 720);
 }
 document.dispatchEvent(new Event("readermount"));
 const q = (sel, from = root) => from.querySelector(sel);
@@ -20,7 +40,6 @@ const active = () => !root.hidden;
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const height = () => scrollBox.clientHeight;
 const distance = () => Math.max(1, scrollBox.scrollHeight - height());
-const fraction = () => clamp(scrollBox.scrollTop / distance());
 function jumpTo(y) {
   scrollBox.scrollTo({ top: y, behavior: "instant" });
 }
@@ -37,58 +56,12 @@ function setLabel(el, text) {
   el.getAnimations()
     .filter((a) => a.id === "reader-label")
     .forEach((a) => a.cancel());
-  el.animate([{ opacity: el === copy ? 0.62 : 0.87 }, { opacity: 1 }], {
+  el.animate([{ opacity: 0.87 }, { opacity: 1 }], {
     id: "reader-label",
     duration: 105,
     easing: "ease-out",
   });
 }
-const copy = q(".copy-md");
-const manual = q(".manual");
-const source = q("textarea", manual);
-copy.hidden = false;
-manual.hidden = true;
-const copyLabel = copy.textContent;
-let resetCopy;
-async function copyMarkdown() {
-  try {
-    await navigator.clipboard.writeText(source.value);
-    return true;
-  } catch {
-    // Local files and embedded readers may lack the async Clipboard API.
-    let written = false;
-    function write(event) {
-      if (!event.clipboardData) return;
-      event.clipboardData.setData("text/plain", source.value);
-      event.preventDefault();
-      written = true;
-    }
-    document.addEventListener("copy", write);
-    try {
-      return document.execCommand("copy") && written;
-    } catch {
-      return false;
-    } finally {
-      document.removeEventListener("copy", write);
-    }
-  }
-}
-copy.addEventListener("click", async () => {
-  const copied = await copyMarkdown();
-  clearTimeout(resetCopy);
-  setLabel(copy, copied ? "Copied" : "Copy manually");
-  manual.hidden = copied;
-  manual.open = !copied;
-  if (!copied) {
-    source.focus();
-    source.select();
-  }
-  copy.toggleAttribute("data-copied", copied);
-  resetCopy = setTimeout(() => {
-    setLabel(copy, copyLabel);
-    copy.removeAttribute("data-copied");
-  }, 1500);
-});
 const desktop = matchMedia("(min-width: 64rem)");
 const outline = q(".outline");
 const sidebar = q(".left");
@@ -230,14 +203,16 @@ const position = q(".position");
 let current;
 function update() {
   if (!active() || !scene) return;
-  const progress = fraction();
+  const length = distance();
+  const offset = scrollBox.scrollTop;
+  const progress = clamp(offset / length);
   const top = trail.dataset.trail === "open" ? trail.offsetHeight : 0;
+  const threshold = top + height() * 0.22;
   const chapter =
     progress >= 0.9999
       ? sections.at(-1)
-      : sections.findLast(
-          ({ heading }) => heading.getBoundingClientRect().top <= top + height() * 0.22
-        ) || sections[0];
+      : sections.findLast(({ heading }) => heading.getBoundingClientRect().top <= threshold) ||
+        sections[0];
   if (current !== chapter) {
     current?.link.removeAttribute("aria-current");
     if (current?.details && !current.details.contains(document.activeElement))
@@ -258,7 +233,7 @@ function update() {
         });
     }
   }
-  const percent = (distance() - scrollBox.scrollTop < 1 ? 100 : Math.floor(progress * 100)) + "%";
+  const percent = (length - offset < 1 ? 100 : Math.floor(progress * 100)) + "%";
   setLabel(position, percent);
   walk(progress);
   if (!desktop.matches) {
@@ -276,7 +251,7 @@ function setPaused(still) {
   root.toggleAttribute("data-still", still);
 }
 function enter({ index = 0, still = false, hash = "", focus = false } = {}) {
-  root.hidden = false;
+  root.hidden = root.inert = q("#essay-main").hidden = false;
   setPaused(still);
   scene = routes[index] || routes[0];
   useScene(scene);
@@ -286,14 +261,14 @@ function enter({ index = 0, still = false, hash = "", focus = false } = {}) {
     target.scrollIntoView();
     target.focus({ preventScroll: true });
   } else {
-    jumpTo(0);
+    if (scrollBox.scrollTop) jumpTo(0);
     if (focus) q("#essay-heading").focus({ preventScroll: true });
   }
   update();
 }
 function exit() {
   closeChapters();
-  root.hidden = true;
+  root.hidden = root.inert = q("#essay-main").hidden = true;
 }
 new ResizeObserver(update).observe(spread);
 eventTarget.addEventListener("scroll", update, { passive: true });

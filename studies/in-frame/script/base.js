@@ -14,18 +14,11 @@ const avatar = $("#passer"),
 const inkLayer = $("#outside"),
   cueLayer = $("#inside"),
   vapor = $("#vapor"),
-  vap = vapor.getContext("2d");
+  vap = vapor.getContext("2d", { willReadFrequently: reduced.matches });
 const bg = inkLayer.getContext("2d"),
   fg = cueLayer.getContext("2d");
-const printButtons = $$(".printPhoto", root);
-const fullTurn = 2 * Math.PI,
-  mix = (a, b, t) => a + (b - a) * t,
-  smooth = (x) => {
-    x = clamp(x);
-    return x * x * (3 - 2 * x);
-  };
-const phase = (v, a, b) => smooth((v - a) / (b - a)),
-  beat = (v, a, b, c, d) => phase(v, a, b) * (1 - phase(v, c, d));
+const viewfinder = leaf.classList.contains("n5");
+const fullTurn = 2 * Math.PI;
 const out = (t) => 1 - (1 - clamp(t)) ** 3,
   soft = (t) => {
     t = clamp(t);
@@ -95,7 +88,7 @@ let jumpAt = -20,
 let touchOrigin = null;
 const fact = roles.map((r) => r[0]);
 const setSVG = (el, attr, val) => {
-  if (el) el.setAttribute(attr, val);
+  if (el && el.getAttribute(attr) !== String(val)) el.setAttribute(attr, val);
 };
 const tr = (el, t) => setSVG(el, "transform", t);
 const xy = (x, y) => round(x) + " " + round(y);

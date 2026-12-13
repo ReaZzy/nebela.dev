@@ -19,15 +19,16 @@ import {
   home,
   email,
   social,
-  desc,
   uri,
   jsonld,
   jsonFeed,
   rss,
-  fontCSS,
+  screenFonts,
   slug,
 } from "./story.mjs";
+import { shareHead } from "./ridgeline.mjs";
 import { epub } from "./epub.mjs";
+import { sections } from "./branding.mjs";
 const chapterLink = ({ id, text }) => `<a href="#${id}">${esc(text)}</a>`;
 export const outline = chapters
   .map((chapter) => {
@@ -35,7 +36,10 @@ export const outline = chapters
     return `<li>${chapterLink(chapter)}${children ? `<details><summary aria-label="Subsections of ${esc(chapter.text)}"></summary><ol>${children}</ol></details>` : ""}</li>`;
   })
   .join("");
-export const track = `<div class="cut" hidden><img alt="" width="150" height="40" src="${JSON.parse(read("edition/trails.json"))[1].img}"><svg class="line" aria-hidden="true" focusable="false" preserveAspectRatio="none"><path fill="none" stroke="currentColor" stroke-width="1.25"/></svg>${walker}</div>`;
+const routeImages = JSON.parse(read("edition/trails.json"));
+const trail = (src) =>
+  `<div class="cut" hidden><img alt="" width="150" height="40" loading="lazy" decoding="async" src="${src}"><svg class="line" aria-hidden="true" focusable="false" preserveAspectRatio="none"><path fill="none" stroke="currentColor" stroke-width="1.25"/></svg>${walker}</div>`;
+export const track = trail(routeImages[1].img);
 const stamp = (href, c) =>
   '<a class="by ' +
   c +
@@ -71,17 +75,22 @@ export const alternates = `<link rel="alternate" type="application/rss+xml" titl
     <link rel="alternate" type="application/pdf" href="essay.pdf">
     <link rel="alternate" type="application/ld+json" href="article.json">
     <script type="application/ld+json">${JSON.stringify(jsonld).replaceAll("<", "\\u003c")}</script>`;
-export const head = `${themeHead}
-    <meta name="author" content="${esc(author)}">
-    <meta name="description" content="${esc(desc)}">
-    <link rel="canonical" href="${esc(canonical)}">
+export const head = `${shareHead("article")}
+    ${themeHead}
     ${alternates}`;
 export const css =
+  read("edition/paper.css") +
+  read("edition/figure.css") +
+  read("edition/track.css") +
   read("edition/reader.css") +
   read("edition/trail.css") +
   read("edition/motion.css") +
   read("edition/theme.css");
-export function markup({ files = standaloneFiles } = {}) {
+export const copyControls = `<button type="button" class="copy-md" aria-live="polite" aria-atomic="true" hidden>Copy Markdown</button>
+          <details class="manual"><summary>Copy Markdown</summary>
+            <textarea readonly aria-label="Select and copy Markdown">${esc(md)}</textarea>
+          </details>`;
+export function markup({ files = standaloneFiles, images } = {}) {
   return `<div id="edition" lang="en">
     <nav aria-label="Skip links"><a class="skip-read" href="#opening">Skip to essay</a></nav>
     <button class="mobile-trail" data-trail="open" data-minutes="${minutes}" type="button" hidden aria-label="Open chapters" aria-haspopup="dialog" aria-controls="chapter-dialog" aria-expanded="false">
@@ -95,17 +104,14 @@ export function markup({ files = standaloneFiles } = {}) {
           <summary>Chapters</summary>
           <nav aria-label="Chapters"><ol>${outline}<li><a href="#footnotes">Footnotes</a></li></ol></nav>
         </details>
-        ${track}
+        ${images ? trail(images[1].img) : track}
         <div class="readout"><span>${minutes} min read</span><span class="position"></span></div>
         <div class="downloads" role="navigation" aria-label="Contact and article formats">
           <a href="${social}">X<span class="sr"> profile of Maksym Nebela</span></a>
           <a href="${email}">Email</a>
           <a href="${files.epub}" download="${slug}.epub">EPUB</a>
           <a href="${files.pdf}" download="${slug}.pdf">PDF</a>
-          <button type="button" class="copy-md" aria-live="polite" aria-atomic="true" hidden>Copy Markdown</button>
-          <details class="manual"><summary>Markdown</summary>
-            <textarea readonly aria-label="Select and copy Markdown">${esc(md)}</textarea>
-          </details>
+          ${copyControls}
         </div>
       </aside>
       <main class="column" id="essay-main">
@@ -127,42 +133,46 @@ export function markup({ files = standaloneFiles } = {}) {
   </div>`;
 }
 export function client({ combined = false, inline = false, images } = {}) {
-  const hills = images || JSON.parse(read("edition/trails.json"));
+  const hills = images || routeImages;
   return (
     ";(()=>{const embedded=" +
     combined +
     ",demo=" +
     inline +
     ",routes=" +
-    JSON.stringify(combined ? hills : [hills[1]]) +
+    // The standalone reader already has its single image in the HTML.
+    JSON.stringify(combined ? hills : [{ ...hills[1], img: undefined }]) +
     ";\n" +
     read("edition/walker.js") +
     read("edition/reader.js") +
+    "\n" +
+    read("edition/copy.js") +
+    "\n" +
+    read("edition/offline.js") +
+    "\n" +
+    read("edition/edges.js") +
     "\n})();"
   );
 }
 export function documentHTML({
   files = standaloneFiles,
   inline = false,
-  styles = fontCSS,
+  styles = screenFonts,
   extra = "",
   images,
   script = "",
 } = {}) {
   return (
-    '<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>' +
-    esc(title) +
-    " · " +
-    author +
-    "</title>" +
+    '<!DOCTYPE html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">' +
     head +
     "<style>" +
     styles +
     css +
     read("edition/window.css") +
+    sections +
     extra +
     "</style></head><body>" +
-    markup({ files }) +
+    markup({ files, images }) +
     "<script>" +
     client({ inline, images }) +
     script +

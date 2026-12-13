@@ -22,7 +22,9 @@ function photoThumbnail(pic) {
   box.className = "photoThumb";
   const img = new Image();
   img.alt = "";
-  img.src = linkFor(pic.src);
+  img.loading = "lazy";
+  img.decoding = "async";
+  img.src = linkFor(pic.src, true);
   if (pic.crop) img.style.transform = pic.crop < 1 ? "scale(1.22)" : "scale(1.48)";
   box.append(img);
   return box;

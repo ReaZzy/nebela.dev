@@ -4,8 +4,7 @@
 #draft[data-boot] .vista :is(#slope, #vapor, #outside, #inside) {
   visibility: hidden;
 }
-#draft .prints .printPhoto:first-child:not([aria-pressed]) {
-  --shift: -5px;
+#draft[data-boot] .prints .printPhoto {
   transition: none;
 }
 @media (prefers-reduced-motion: no-preference) {

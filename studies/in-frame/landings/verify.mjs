@@ -127,11 +127,11 @@ async function accessibility(page, id) {
 // selected thumbnail must remain a small, unfiltered copy of the active scene.
 async function checkRail() {
   const page = await open("n5.html");
-  const row = (n) => page.locator(`#writing [data-pick="${n}"]`);
+  const row = (n) => page.locator(`.n5-roll [data-pick="${n}"]`);
   const selected = async (n) => {
     const { id, name } = places[n];
     await page.waitForSelector(
-      `#draft[data-place="${id}"] #writing [data-pick="${n}"][aria-pressed=true]`
+      `#draft[data-place="${id}"] .n5-roll [data-pick="${n}"][aria-pressed=true]`
     );
     await settle(page);
     const result = await page.evaluate(() => {

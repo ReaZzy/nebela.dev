@@ -67,7 +67,9 @@ function original() {
   const dir = mkdtempSync(join(tmpdir(), "in-frame-"));
   const file = join(dir, "index.html");
   try {
-    execFileSync(process.execPath, [join(source, "../build.mjs"), file]);
+    execFileSync(process.execPath, [join(source, "../build.mjs"), file], {
+      env: { ...process.env, IN_FRAME_COMPARISON: "1" },
+    });
     return readFileSync(file, "utf8");
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -98,20 +100,9 @@ function assemble(base, designs) {
     if (!base.includes(needle)) throw Error("Landing adapter needs an update for " + needle);
     base = base.replace(needle, () => replacement);
   };
-  // The single-post reader expects a pull quote for its shared animation.
-  // Some covers only have a headline. Keep normal navigation in that case.
-  base = base.replace(
-    "const from = move ? prepareMove(reading) : null;",
-    'const from = move && $(".pull", hero) ? prepareMove(reading) : null;'
-  );
   adapt(
-    "choosePlace(0, false);",
-    `const startingPlace = new URLSearchParams(location.search).get("scene");
-    choosePlace(Math.max(0, places.findIndex(place => place.id === startingPlace)), false);`
-  );
-  adapt(
-    "label.onclick = album;",
-    `label.onclick = album;
+    "label.onclick = () => album(label);",
+    `label.onclick = () => album(label);
     $("#writing").addEventListener("landingpick", e => {
       if (!Number.isInteger(e.detail) || e.detail < 0 || e.detail >= places.length) return;
       if (e.detail !== pick) stepPlace(e.detail - pick);
@@ -122,19 +113,6 @@ function assemble(base, designs) {
     "if (!readingNow()) inkGesture(pen);",
     'const activePen = $(".penArrow", articleLink); if (activePen && !readingNow()) inkGesture(activePen);'
   );
-  adapt(
-    'const thumb = $(".printPhoto img", hero);',
-    `const thumb = $('#writing img[data-photo="0"]', hero) || $('#writing img[data-current-photo]', hero) || $(".printPhoto img", hero);
-    const tilt = thumb?.hasAttribute("data-original") ? 0 : -7;`
-  );
-  // The selected frame opens straight from the rail, with the original
-  // stack's rotation preserved for the comparison view.
-  base = base.replace(
-    "thumb.dataset.photo === current.dataset.photo",
-    "(thumb.dataset.original || thumb.dataset.photo) === current.dataset.photo"
-  );
-  adapt("settleElement(current, source, -7)", "settleElement(current, source, tilt)");
-  base = base.replaceAll('rotate: "-7deg"', 'rotate: tilt + "deg"');
   base = readerLabels(base);
   const scenes = places.map(({ id, name, alt }) => ({ id, name, alt }));
   const data = designs.map(({ id, name, html, css, references }) => ({
@@ -206,9 +184,9 @@ if (group !== "original") {
   writeFileSync(file, checked(assemble(base, designs), file));
   console.log("Wrote " + file);
   if (!group) {
-    // Keep a direct, full-window entry point for the chosen layout.
-    const selected = designs.filter(({ id }) => id === "n5");
-    writeFileSync(join(dest, "n5.html"), checked(assemble(base, selected), "n5.html"));
+    // The chosen N5 layout now lives in the primary study. Build its portable
+    // entry with the real controls, independent of the comparison harness.
+    execFileSync(process.execPath, [join(source, "../build.mjs"), join(dest, "n5.html")]);
     const labels = designs.map(({ id, group, name, description, references }) => ({
       id,
       group,

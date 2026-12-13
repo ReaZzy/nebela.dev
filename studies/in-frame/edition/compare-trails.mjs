@@ -10,10 +10,7 @@ const options = [
   ["split", "Open · both", "The same footprint, with both numbers visible."],
 ];
 const reader = read("edition/reader.css");
-const landscape = reader.slice(
-  reader.indexOf("#edition .cut {"),
-  reader.indexOf("#edition .left .cut {")
-);
+const landscape = read("edition/track.css");
 const styles = read("edition/trail.css").replace(
   "@media screen and (max-width: 63.999rem)",
   "@media screen"

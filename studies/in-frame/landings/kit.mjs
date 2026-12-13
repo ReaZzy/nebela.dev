@@ -1,5 +1,5 @@
 import { themeButton } from "../edition/view.mjs";
-import { date, desc, esc, minutes, prettyDate, textBody, title } from "../edition/story.mjs";
+import { date, desc, esc, minutes, prettyDate, title } from "../edition/story.mjs";
 
 // One published essay in this study. Nothing about its subject or the length
 // of the headline belongs in the individual compositions.
@@ -9,7 +9,7 @@ export const latest = Object.freeze({
   prettyDate: esc(prettyDate),
   minutes,
   description: esc(desc),
-  excerpt: esc(textBody.split("\n\n", 1)[0] || desc),
+  excerpt: esc(desc),
   href: "article.html",
 });
 

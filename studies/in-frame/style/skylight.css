@@ -15,10 +15,25 @@
   opacity: 0;
   transition-duration: 0.18s;
 }
+/* Change ink with the page, even while the next sky is being prepared. */
+#draft.light #skylight[data-ink="dark"],
+#draft:not(.light) #skylight[data-ink="light"] {
+  opacity: 0;
+  transition: none;
+}
+#draft[data-place] {
+  --local-light: color-mix(in srgb, var(--scene-key) 82%, #f7f5ec);
+}
 #draft:not(.open, .browsing)[data-place] {
-  --fresh: var(--sunlit);
-  --text: var(--paper-ink);
-  --dull: var(--pencil);
+  --fresh: color-mix(in srgb, var(--scene-green) 83%, #f6fbed);
+  --text: color-mix(in srgb, #faf7ef 88%, var(--local-light));
+  --dull: color-mix(in srgb, #dce6e1 78%, var(--local-light));
+}
+#draft.light:not(.open, .browsing)[data-place] {
+  --fresh: #00391f;
+  --text: #18231c;
+  --dull: #22372c;
+  --local-light: #263d34;
 }
 #draft:not(.open)[data-place] .pair #shot {
   color: var(--local-light);

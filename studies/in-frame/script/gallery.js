@@ -9,17 +9,28 @@ const pad = (n) => String(n).padStart(2, "0");
 let roll = 0,
   index = 0;
 const archive = $("#rolls").content;
-const linkFor = (src) =>
-  (document.getElementById("p" + src) || archive.getElementById("p" + src)).getAttribute("src");
+const photoSource = (src) =>
+  document.getElementById("p" + src) || archive.getElementById("p" + src);
+function linkFor(src, thumbnail = false) {
+  const img = photoSource(src);
+  const path = (thumbnail && img.dataset.thumb) || img.dataset.full;
+  return path ? new URL(path, assetRoot).href : img.getAttribute("src");
+}
 
 // Keep a single inert print in front until the next source decodes. Rapid
 // stepping always goes to the last selection, even across a change of series.
+function photoRatio(item) {
+  if (item.crop) return item.crop;
+  if (item.name) return item.src === "glacier" ? 1616 / 1080 : 2000 / 1333;
+  return Number(photoSource(item.src).dataset.ratio);
+}
 let printRevision = 0;
 let outgoing = null;
 function turnPhoto(src, direction, item) {
   const request = ++printRevision;
-  const previous = frame.getBoundingClientRect();
+  const previous = !gallery.hidden && current.getBoundingClientRect();
   const switching =
+    previous &&
     previous.width > 0 &&
     current.complete &&
     current.naturalWidth &&
@@ -36,21 +47,61 @@ function turnPhoto(src, direction, item) {
     outgoing.style.height = previous.height + "px";
     frame.append(outgoing);
   }
-  for (const element of [frame, current, outgoing])
-    element?.getAnimations().forEach((a) => a.cancel());
-  if (outgoing) {
-    frame.style.width = outgoing.style.width;
-    frame.style.height = outgoing.style.height;
-    current.style.visibility = "hidden";
+  if (!gallery.hidden || outgoing) {
+    for (const element of [frame, current, outgoing])
+      element?.getAnimations().forEach((a) => a.cancel());
   }
-  if (item.crop) current.style.setProperty("--crop", item.crop);
-  else current.style.removeProperty("--crop");
+  if (outgoing) current.style.visibility = "hidden";
   current.alt = item.alt;
+  current.dataset.photo = item.src;
+  // Reserve the selected photograph's proportions before it arrives. The
+  // thumbnail in the stack can fill the frame until the original is ready.
+  const source = photoSource(item.src);
+  const ratio = photoRatio(item);
+  if (ratio) current.style.setProperty("--crop", ratio);
+  else current.style.removeProperty("--crop");
+  // A phone can reuse the same pixels as the landscape. Keep src and
+  // the Download link pointed at the original even on high-DPI screens.
+  if (item.name && source.dataset.full) {
+    const stem = src.slice(0, -4);
+    current.sizes = "(max-width: 540px) 100vw, 2000px";
+    current.srcset =
+      stem +
+      "-small.webp 912w, " +
+      stem +
+      ".webp 1440w, " +
+      src +
+      (item.src === "glacier" ? " 1616w" : " 2000w");
+  } else {
+    current.removeAttribute("srcset");
+    current.removeAttribute("sizes");
+  }
   current.src = src;
-  if (!outgoing) return;
+  frame.style.background = "";
+  if (!outgoing) {
+    const preview = item.name && $("[data-current-photo], .printPhoto img", hero);
+    if (
+      !current.complete &&
+      source.dataset.thumb &&
+      (preview?.dataset.original || preview?.dataset.photo) === item.src &&
+      preview.naturalWidth
+    ) {
+      frame.style.background = 'center / cover no-repeat url("' + linkFor(item.src, true) + '")';
+      const clear = () => {
+        if (request === printRevision) frame.style.background = "";
+      };
+      decodeLayer(current).then(() => {
+        if (request !== printRevision) return;
+        const develop = animate(current, [{ opacity: 0 }, { opacity: 1 }], 126);
+        if (develop) develop.finished.then(clear, clear);
+        else clear();
+      }, clear);
+    }
+    return;
+  }
   const reveal = () => {
     if (request !== printRevision) return;
-    frame.style.height = frame.style.width = current.style.visibility = "";
+    current.style.visibility = "";
     const old = outgoing;
     const finish = () => {
       if (request !== printRevision) return;
@@ -58,10 +109,7 @@ function turnPhoto(src, direction, item) {
       outgoing = null;
     };
     if (gallery.hidden || reduced.matches || readContext().still) return finish();
-    const next = frame.getBoundingClientRect();
     const dx = Math.sign(direction) * 9;
-    if (Math.abs(previous.height - next.height) > 1)
-      animate(frame, [{ height: previous.height + "px" }, { height: next.height + "px" }], 178);
     animate(
       current,
       [
@@ -96,26 +144,32 @@ function film(n) {
   }
   const visible = !gallery.hidden && !readContext().still;
   turnPhoto(linkFor(item.src), direction, item);
-  $("#frameNumber").textContent = pad(index + 1) + " / " + pad(total);
+  const numeral = $("#frameCurrent");
+  const changed = numeral.textContent !== pad(index + 1);
+  numeral.textContent = pad(index + 1);
+  $("#frameTotal").textContent = pad(total);
+  if (visible && changed) {
+    numeral.getAnimations().forEach((a) => a.cancel());
+    animate(numeral, [{ opacity: 0.7 }, { opacity: 1 }], 110);
+  }
   $("#spoken").textContent = item.alt + ", photograph " + (index + 1) + " of " + total;
   const caption = $("#photoCaption");
   caption.hidden = !item.description;
   caption.textContent = item.description || "";
-  if (visible) {
-    for (const element of [$("#frameNumber"), caption]) {
-      element.getAnimations().forEach((a) => a.cancel());
-      animate(
-        element,
-        [
-          { opacity: 0.4, translate: "0 " + direction * 3 + "px" },
-          { opacity: 1, translate: "0 0" },
-        ],
-        125
-      );
-    }
+  if (visible && !caption.hidden) {
+    caption.getAnimations().forEach((a) => a.cancel());
+    animate(
+      caption,
+      [
+        { opacity: 0.55, translate: "0 " + direction * 3 + "px" },
+        { opacity: 1, translate: "0 0" },
+      ],
+      125
+    );
   }
   save.href = current.src;
-  const ext = current.src.startsWith("data:image/webp") ? "webp" : "jpg";
+  const ext =
+    current.src.startsWith("data:image/webp") || current.src.endsWith(".webp") ? "webp" : "jpg";
   save.download =
     "nebela-" +
     collection.title.toLowerCase().replaceAll(" ", "-") +
@@ -134,19 +188,46 @@ function film(n) {
   }
   const albums = gallery.dataset.layout === "albums";
   const active = strip.children[albums ? roll : index];
-  for (const button of strip.children) button.setAttribute("aria-pressed", button === active);
-  if (active) {
-    strip.scrollTo({
-      left: active.offsetLeft + (active.offsetWidth - strip.clientWidth) / 2,
-      top: active.offsetTop + (active.offsetHeight - strip.clientHeight) / 2,
-      behavior: visible && !reduced.matches ? "smooth" : "instant",
-    });
+  for (const button of strip.children) {
+    const pressed = String(button === active);
+    if (button.getAttribute("aria-pressed") !== pressed)
+      button.setAttribute("aria-pressed", pressed);
   }
+  if (!gallery.hidden) centerFrame(visible);
+}
+function centerFrame(smooth = false) {
+  const active = strip.querySelector('[aria-pressed="true"]');
+  if (
+    !active ||
+    (strip.scrollHeight <= strip.clientHeight && strip.scrollWidth <= strip.clientWidth)
+  )
+    return;
+  strip.scrollTo({
+    left: active.offsetLeft + (active.offsetWidth - strip.clientWidth) / 2,
+    top: active.offsetTop + (active.offsetHeight - strip.clientHeight) / 2,
+    behavior: smooth && !reduced.matches ? "smooth" : "instant",
+  });
 }
 function series(id, n = 0) {
   roll = id;
   select.value = String(id);
   const coll = rolls[id];
+  // Size the easel once per series. Portraits and landscapes keep their own
+  // proportions, with no change in the position of the controls below.
+  const ratios = coll.pics.map(photoRatio);
+  const framed = ratios.every(Boolean);
+  gallery.toggleAttribute("data-sized", framed);
+  if (framed) {
+    const wide = Math.max(...ratios),
+      tall = Math.min(...ratios);
+    gallery.style.setProperty("--wide", wide);
+    gallery.style.setProperty("--tall", tall);
+    gallery.toggleAttribute("data-mixed", wide - tall > 0.15);
+  } else {
+    gallery.style.removeProperty("--wide");
+    gallery.style.removeProperty("--tall");
+    gallery.removeAttribute("data-mixed");
+  }
   const heading = $("#albumName");
   heading.textContent = coll.title;
   if (!gallery.hidden) {
@@ -197,14 +278,12 @@ function series(id, n = 0) {
   updatePhotoFooter();
   film(n);
 }
-function showPhoto(which, pic) {
-  series(which, pic);
-  go("photos");
-}
 function installGallery() {
   current.id = "galleryPhoto";
   current.alt = "";
   current.draggable = false;
+  current.decoding = "async";
+  current.fetchPriority = "high";
   frame.append(current);
   // These homepage JPEGs also appear in a carousel, sometimes in a different crop.
   const published = {

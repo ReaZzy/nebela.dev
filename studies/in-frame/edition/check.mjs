@@ -1,6 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { esc, read, bytes, md, title, body, chapters, canonical, words, author } from "./story.mjs";
+import {
+  esc,
+  read,
+  bytes,
+  md,
+  title,
+  body,
+  chapters,
+  canonical,
+  words,
+  author,
+  desc,
+} from "./story.mjs";
 import { standaloneFiles } from "./view.mjs";
 
 const readOutput = (name) => read("dist/" + name);
@@ -23,7 +35,7 @@ test("The article is present before scripts run and includes all section targets
   }
 });
 test("The two standalone pages carry identical downloads", () => {
-  const whole = readOutput("index.html");
+  const whole = readOutput("portable.html");
   for (const [k, target] of [
     ["pdf", pdf],
     ["epub", book],
@@ -35,6 +47,51 @@ test("The two standalone pages carry identical downloads", () => {
   }
   assert.ok(pdf.subarray(0, 5).toString() === "%PDF-");
   assert.equal(book.subarray(30, 58).toString(), "mimetypeapplication/epub+zip");
+});
+test("N5 introduces the post with its description and keeps the full opening for the reader", () => {
+  for (const file of ["index.html", "portable.html"]) {
+    const page = readOutput(file);
+    const cover = page.slice(page.indexOf('<main id="writing"'), page.indexOf("</main>"));
+    assert.ok(cover.includes('class="n5-excerpt">' + esc(desc) + "</p>"));
+    assert.doesNotMatch(cover, /Have you ever been afraid/);
+    assert.match(page, /<article\b[^]*?Have you ever been afraid/);
+    assert.equal(page.match(/class="n5-row"/g)?.length, 8);
+  }
+});
+test("The regular homepage keeps gallery originals and downloads out of the initial HTML", () => {
+  const page = readOutput("index.html");
+  const initial = bytes("dist/index.html").length + bytes("dist/in-frame.js").length;
+  assert.ok(initial < 610_000, "Combined HTML, styles, fonts and script: " + initial);
+  assert.doesNotMatch(page, /data:(?:image\/(?:jpeg|webp)|application\/(?:pdf|epub\+zip));base64,/);
+  for (const name of ["essay.pdf", "essay.epub", "maksym-nebela-cv.pdf"]) {
+    assert.ok(page.includes('href="' + name + '"'), name);
+    assert.ok(bytes("dist/" + name).length);
+  }
+  const previews = [...page.matchAll(/data-thumb="(photos\/gallery\/[^"]+)"/g)];
+  assert.doesNotMatch(page, /src="photos\/gallery\//);
+  const originals = [...page.matchAll(/data-full="(photos\/gallery\/[^"]+)"/g)];
+  assert.ok(previews.length > 0);
+  assert.equal(previews.length, originals.length);
+  const ratios = (source) =>
+    Array.from(source.matchAll(/data-ratio="([^"]+)"/g), (match) => Number(match[1]));
+  const expected = ratios(page);
+  assert.equal(expected.length, originals.length);
+  assert.ok(expected.every((n) => Number.isFinite(n) && n > 0));
+  assert.deepEqual(ratios(readOutput("portable.html")), expected);
+  for (const [i, [, file]] of previews.entries()) {
+    const src = originals[i][1];
+    assert.equal(file, src.replace(".webp", "-thumb.webp"));
+    assert.ok(bytes("dist/" + file).length < 14_000, file);
+    assert.ok(bytes("dist/" + src).equals(bytes(src)), src);
+  }
+  const sources = [...page.matchAll(/data-(?:full|thumb|plate)="(photos\/(?!gallery\/)[^"]+)"/g)];
+  assert.equal(sources.length, 8 * 3);
+  for (const [, file] of sources) {
+    const suffixes = file.includes(".")
+      ? [""]
+      : [".webp", ".png", ".js", "-small.webp", "-small.png", "-small.js"];
+    for (const suffix of suffixes) assert.ok(bytes("dist/" + file + suffix).length, file + suffix);
+  }
 });
 test("The plain sources match the article", () => {
   assert.equal(readOutput("article.md"), md);
@@ -82,7 +139,11 @@ test("The essay omits back links and keeps Copy Markdown last", () => {
 
 test("Prose keeps punctuation attached without changing control names or code", () => {
   const page = readOutput("index.html");
-  assert.ok(page.includes('<span class="keep-punctuation"><button data-actor="run">run marathons</button>,</span>'));
+  assert.ok(
+    page.includes(
+      '<span class="keep-punctuation"><button data-actor="run">run marathons</button>,</span>'
+    )
+  );
   assert.ok(page.includes('<span class="keep-punctuation">Co-leading</span>'));
   for (const html of [page, article, single]) {
     assert.ok(html.includes("scared me\u00a0—"));

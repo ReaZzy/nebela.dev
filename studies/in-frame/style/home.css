@@ -52,6 +52,9 @@
   z-index: 3;
   filter: drop-shadow(0 0.75px 1.15px var(--sheet)) drop-shadow(0 1px 2px var(--sheet));
 }
+#draft:not([data-place]) #passer {
+  visibility: hidden;
+}
 #draft #passer :is(#costume, #flip, .figure) {
   display: block;
   width: 100%;
@@ -189,43 +192,6 @@
 #draft .pair #shot,
 #draft .printLabel {
   line-height: 1.13;
-}
-#draft.light #passer .figure :is([stroke="#F3F0E7"], [stroke="#f3f0e7"]) {
-  stroke: #18291f;
-}
-#draft.light #passer .figure [fill="#F3F0E7"] {
-  fill: #193929;
-}
-#draft.light #passer .figure [fill="#141817"] {
-  fill: #f4f4e9;
-}
-#draft.light #passer .figure [stroke="#9ce7a2"] {
-  stroke: #084d32;
-}
-#draft.light #passer .figure [stroke="#8eb6d9"] {
-  stroke: #132942;
-}
-#draft.light #passer .figure [stroke="#77918b"] {
-  stroke: #4c6056;
-}
-#draft.light #passer .figure [fill="#CCF655"] {
-  fill: #8aaa08;
-}
-#draft.light #passer .figure :is([stroke="#ecd7ae"], [stroke="#e9cd9f"]) {
-  stroke: #996229;
-}
-#draft.light #passer .figure [fill="#e8b772"] {
-  fill: #be8142;
-}
-#draft.light #passer .figure [stroke="#efd09b"] {
-  stroke: #ffdda0;
-}
-#draft.light #passer .figure [fill="#242c2c"] {
-  fill: #476356;
-}
-#draft.light #passer .figure .screen {
-  fill: #a4b1ac;
-  stroke: #344842;
 }
 #draft #scroll:focus {
   outline: none;
@@ -682,25 +648,67 @@
   margin: 0 4px 0 0;
 }
 
-/* The Photos link points to the same view as the print in front. Keep the
-   cards clear of the arrows, and leave the text landscape in place. */
-#draft:not(.open, .closeup, [data-boot]):has(#take:is(:hover, :focus-visible)) .prints .printPhoto {
+/* Motion belongs to the paper. Keep each button still and let the next
+   print yield a few pixels as the selected one lifts off the stack. */
+#draft .prints .printTarget:is(:hover, :focus-visible) .printPhoto {
   filter: none;
-  transform: translate(var(--fan, 0%), -5px) rotate(0);
 }
-#draft:not(.open, .closeup, [data-boot]):has(#take:is(:hover, :focus-visible))
-  .prints
-  .printPhoto:first-child {
-  --fan: -17%;
-  transform: translate(var(--fan), -12px) rotate(-4deg) scale(1.11);
-}
-#draft .prints .printTarget:nth-child(3) .printPhoto {
-  --fan: 17%;
-}
-#draft:not(.open, .closeup, [data-boot]) .prints .printTarget:is(:hover, :focus-visible) .printPhoto {
-  transform: translateY(-10px) rotate(0) scale(1.24);
-  filter: none;
-  box-shadow: 0 6px 12px -4px #05090791;
+@media (prefers-reduced-motion: no-preference) {
+  #draft:not(.paused, [data-boot]) .prints .printTarget .printPhoto {
+    transition:
+      transform 230ms cubic-bezier(0.19, 0.82, 0.22, 1),
+      filter 170ms ease-out,
+      background-color 170ms ease-out,
+      box-shadow 210ms ease-out,
+      z-index 0s 105ms;
+  }
+  #draft:not(.paused, .closeup, [data-boot]):has(#take:is(:hover, :focus-visible))
+    .prints
+    .printPhoto {
+    transform: translate(0, -4px) rotate(0);
+    filter: none;
+  }
+  #draft:not(.paused, .closeup, [data-boot]):has(#take:is(:hover, :focus-visible))
+    .prints
+    .printPhoto[data-front] {
+    transform: translate(-7%, -10px) rotate(-5deg) scale(1.055);
+  }
+  #draft:not(.paused, .closeup, [data-boot]):has(#take:is(:hover, :focus-visible))
+    .prints
+    .printTarget:nth-child(3)
+    .printPhoto {
+    transform: translate(7%, -3px) rotate(6deg);
+  }
+  #draft:not(.paused, [data-boot])
+    .prints
+    .printTarget:has(~ .printTarget:is(:hover, :focus-visible))
+    .printPhoto {
+    transform: translate(-5%, var(--shift)) rotate(calc(var(--turn) - 2deg));
+  }
+  #draft:not(.paused, [data-boot])
+    .prints
+    .printTarget:is(:hover, :focus-visible)
+    ~ .printTarget
+    .printPhoto {
+    transform: translate(5%, var(--shift)) rotate(calc(var(--turn) + 2deg));
+  }
+  #draft:not(.paused, [data-boot]) .prints .printTarget:is(:hover, :focus-visible) .printPhoto {
+    z-index: 4;
+    transform: translateY(-11px) rotate(calc(var(--turn) * 0.32)) scale(1.095);
+    transition-duration: 175ms, 135ms, 130ms, 155ms, 0s;
+    transition-delay: 0s, 0s, 0s, 0s, 40ms;
+    box-shadow:
+      0 7px 12px -4px #0509077d,
+      0 1px 3px #10151033;
+  }
+  #draft:not(.paused, [data-boot]) .prints .printTarget:focus-visible .printPhoto {
+    transition-delay: 0s;
+    box-shadow: 0 0 0 6px var(--text);
+  }
+  #draft:not(.paused, [data-boot]) .prints .printTarget:active .printPhoto {
+    transform: translateY(-5px) rotate(calc(var(--turn) * 0.5)) scale(1.025);
+    transition-duration: 80ms;
+  }
 }
 @keyframes work-caret {
   0% {
@@ -721,7 +729,7 @@
   overflow: hidden;
 }
 #draft #passer {
-  transform-origin: 50% 88.8%;
+  transform-origin: 0 0;
 }
 #draft[data-kind="photo"] #passer {
   filter: none;

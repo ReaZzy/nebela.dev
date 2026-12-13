@@ -1,6 +1,6 @@
 # Landing page comparison
 
-Open [N5](../dist/landings/n5.html) to use the chosen layout on its own. Pick a thumbnail or drag along the photo rail to change the landscape. Select the current photo again to open the original. With keyboard focus on the rail, the arrow keys move between places, Home and End go to the first and last, and Enter opens the photo. The address can specify an initial landscape, for example `n5.html?scene=saxer`.
+The main study at [index.html](../dist/index.html) now uses N5. Its build also writes [n5.html](../dist/landings/n5.html) as a self-contained copy for offline use. Pick a thumbnail or drag along the photo rail to change the landscape. Select the current photo again to open the original. With keyboard focus on the rail, the arrow keys move between places, Home and End go to the first and last, and Enter opens the photo. The address can specify an initial landscape, for example `n5.html?scene=saxer`.
 
 The [comparison](../dist/landings/index.html) opens on N5, N4 and A5. **All** shows the ten working designs. The star saves a local shortlist. Use `[` and `]` to step through the current selection, **Original** to compare with the study, and **Aa** to try a title across designs. A trial title has no effect on the published essay, its metadata or the writing list.
 

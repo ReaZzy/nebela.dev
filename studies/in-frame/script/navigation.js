@@ -1,69 +1,276 @@
 const deskHome = $("#draft"),
   space = sheet,
   edition = $("#edition"),
+  writingIndex = $("#all-writing"),
   articleAPI = window.nebelaArticle;
 const hero = $(".leaf", deskHome),
   reader = $("#scroll"),
   skip = $(".skip-main", deskHome);
-reader.append($(".vista", deskHome), $("#halt"));
+const backdrop = $(".vista", deskHome),
+  pause = $("#halt"),
+  cover = $(".cover", reader);
+const stage = document.createElement("div");
+stage.className = "artboard";
+stage.append(backdrop);
+reader.append(stage, pause);
+// Each format has its own layout. Move the live controls and the already
+// painted scene together. No duplicate headings, links or canvas bitmaps.
+function pageLayout(page) {
+  if (!cover || page === "essay" || page === "all-writing") return;
+  if (page === "writing") {
+    if (hero.parentNode !== cover) {
+      cover.append(hero);
+      reader.append(stage, pause);
+    }
+    return;
+  }
+  let slot = $("." + page + "-layout", reader);
+  if (!slot) {
+    slot = document.createElement("div");
+    slot.className = "cover " + page + "-layout";
+    reader.append(slot);
+  }
+  slot.append(hero, stage, pause);
+}
 const homeTitle = $(".lead h1", hero),
   homeLink = $(".headline", homeTitle);
+const initialFrame = new URLSearchParams(location.search).get("scene");
+const firstPlace = Math.max(
+  0,
+  places.findIndex((place) => place.id === initialFrame)
+);
 let returnTo = "writing",
   homeTarget = null,
-  readContext = () => ({});
-function prepareMove(into) {
-  const nodes = into
-    ? [homeTitle, $(".pull", hero), $(".mast .sign", hero), $(".lead time", hero)]
-    : [
-        $(".front h1", edition),
-        $(".prose p", edition),
-        $(".by.large", edition),
-        $(".meta time", edition),
-      ];
-  return nodes.map((el) => ({
-    el,
-    box: el.getBoundingClientRect(),
-    size: parseFloat(getComputedStyle(el).fontSize),
-  }));
+  entryTarget = null,
+  indexScroll = 0,
+  readContext = () => ({ index: firstPlace });
+// Publishable links identify the page even when opened by a crawler. The
+// standalone file keeps its existing hash routes and works without hosting.
+const entryPage = document.documentElement.dataset.entry || "writing";
+const hosted = !!document.currentScript?.src && /^https?:$/.test(location.protocol);
+function addressOf(view, sub = "") {
+  if (!hosted)
+    return view === entryPage && !sub ? location.pathname + location.search : "#" + (sub || view);
+  const target = new URL(pageInfo[view].path, assetRoot);
+  target.search = location.search;
+  target.hash = sub;
+  return target.href;
 }
-// Follow the same four printed elements when the page shifts up to make room
-// for the rest of the text. No ghost copy and no effect on the reading order.
-function settle(from, into) {
-  if (!from || reduced.matches) return;
-  const easing = "cubic-bezier(.15,.83,.3,1)";
-  prepareMove(!into).forEach(({ el, box, size }, i) => {
-    const a = from[i].box;
-    if (!a.width || !box.width) return;
-    const x = a.left - box.left,
-      y = a.top - box.top,
-      scale = i === 2 ? a.width / box.width : from[i].size / size;
-    el.animate(
+function routeLink(link, view) {
+  link.href = hosted ? addressOf(view) : "#" + view;
+  if (hosted) link.dataset.route = view;
+}
+if (hosted) {
+  // Resolve these once against the original document before pushState can
+  // change the base directory for downloads and machine-readable links.
+  for (const link of $$("a[download][href],link[rel=alternate]")) {
+    link.setAttribute("href", link.href);
+  }
+  for (const link of $$("a[data-route]")) routeLink(link, link.dataset.route);
+  homeLink.href = addressOf("essay");
+  routeLink($("#profileLink"), "about");
+}
+// Direct visits already include these tags. Keep them in sync for share
+// sheets and other readers of the live document after an in-place turn.
+function updatePageHead(view) {
+  const { url, type, shared } = pageInfo[view];
+  const canonical = $('link[rel="canonical"]');
+  if (canonical?.href === url) return;
+  document.title = shared.title;
+  if (!canonical) return;
+  canonical.href = url;
+  $('meta[name="description"]').content = shared.description;
+  $('meta[property="og:url"]').content = url;
+  $('meta[property="og:type"]').content = type;
+  for (const [field, content] of Object.entries(shared)) {
+    $('meta[property="og:' + field + '"]').content = content;
+    $('meta[name="twitter:' + field + '"]').content = content;
+  }
+}
+// Read both ends of a transition once. The browser keeps real text, links,
+// selection and focus in the destination throughout the movement.
+const bookPages = {
+  writing: ["#writingTitle", "#writing time"],
+  "all-writing": ["#all-writing h2", "#all-writing .when time"],
+  essay: ["#essay-heading", "#edition .meta time"],
+};
+// A matching line count alone misses different breaks. Measure the printed
+// width of each line in em, omitting the archive's decorative arrow.
+function lineWidths(heading, size) {
+  const walker = document.createTreeWalker(heading, NodeFilter.SHOW_TEXT);
+  const range = document.createRange();
+  const widths = [];
+  let top = -Infinity;
+  for (let node; (node = walker.nextNode());) {
+    if (!node.data.trim() || node.parentElement.closest("svg")) continue;
+    range.selectNodeContents(node);
+    for (const rect of range.getClientRects()) {
+      if (rect.top - top > size * 0.5) {
+        top = rect.top;
+        widths.push(0);
+      }
+      widths[widths.length - 1] += rect.width / size;
+    }
+  }
+  return widths;
+}
+function measurePage(page) {
+  const anchors = bookPages[page] || [];
+  const labels =
+    page === "essay"
+      ? "#edition .by"
+      : page === "all-writing"
+        ? "#all-writing .by"
+        : "#draft .mast .sign";
+  const name = $$(labels).find((el) => el.offsetWidth);
+  return [name, ...anchors.map((selector) => $(selector))].map((el, i) => {
+    if (!el) return null;
+    const rect = el.getBoundingClientRect();
+    const font = getComputedStyle(el);
+    const size = parseFloat(font.fontSize);
+    return rect.width && rect.bottom > 0 && rect.top < innerHeight
+      ? { rect, el, size, lines: i === 1 ? lineWidths(el, size) : null }
+      : null;
+  });
+}
+const pageMoves = new Set();
+function stopPageMoves() {
+  for (const motion of pageMoves) motion.cancel();
+  pageMoves.clear();
+}
+reduced.addEventListener("change", stopPageMoves);
+function pageMotion(el, frames, duration, delay = 0) {
+  if (reduced.matches || readContext().still || !el.animate) return;
+  const motion = el.animate(frames, {
+    id: "page-turn",
+    duration,
+    delay,
+    fill: "backwards",
+    easing: "cubic-bezier(.15,.83,.3,1)",
+  });
+  pageMoves.add(motion);
+  const release = () => pageMoves.delete(motion);
+  motion.finished.then(release, release);
+  return motion;
+}
+function bringIn(el, dy = 6, wait = 0, opacity = 0.14) {
+  if (!el) return;
+  pageMotion(
+    el,
+    [
+      { opacity, translate: "0 " + dy + "px" },
+      { opacity: 1, translate: "0 0" },
+    ],
+    181,
+    wait
+  );
+}
+function settle(from, destination, origin) {
+  if (!from) return;
+  const to = measurePage(destination);
+  const lines = from[1]?.lines;
+  const rewrap =
+    lines &&
+    (lines.length !== to[1]?.lines.length ||
+      lines.some((width, n) => Math.abs(width - to[1].lines[n]) > 0.55));
+  let clearance = 0;
+  for (const [i, next] of to.entries()) {
+    if (!next) continue;
+    const prev = from[i];
+    const { el, rect: b } = next;
+    if (!prev) {
+      bringIn(el, 4, 0, 0.52);
+      continue;
+    }
+    const a = prev.rect;
+    const x = a.left - b.left,
+      y = a.top - b.top;
+    // Keep an identical title or byline on its baseline. If the lines
+    // wrap differently, use a short local movement instead of tumbling text.
+    const reflow = i === 0 ? origin === "writing" || destination === "writing" : rewrap;
+    if (reflow || Math.abs(x) > innerWidth * 0.28 || Math.abs(y) > innerHeight * 0.42) {
+      // Keep the new heading readable on the first frame even if it wraps.
+      bringIn(el, Math.sign(y || 1) * (i === 1 ? 7 : 4), 0, i === 1 ? 0.74 : 0.55);
+      continue;
+    }
+    const scale = i === 0 ? a.height / b.height : prev.size / next.size;
+    if (i === 1) clearance = Math.max(0, y + b.height * (scale - 1));
+    if (Math.abs(x) + Math.abs(y) < 1 && Math.abs(1 - scale) < 0.01) continue;
+    pageMotion(
+      el,
       [
-        {
-          transformOrigin: "0 0",
-          transform: "translate(" + x + "px," + y + "px) scale(" + scale + ")",
-        },
+        { transformOrigin: "0 0", transform: `translate(${x}px,${y}px) scale(${scale})` },
         { transformOrigin: "0 0", transform: "none" },
       ],
-      { duration: 224, easing }
+      224
     );
-  });
-  const rest = into
-    ? $$(
-        ".prose > :nth-child(2),.prose > :nth-child(3),.prose > h2:first-of-type,.outline,.downloads,.cut",
-        edition
-      )
-    : $$(".mast nav,.leaf>footer,.vista", deskHome);
-  for (const el of rest)
-    el.animate([{ opacity: 0 }, { opacity: 1 }], {
-      duration: 163,
-      delay: 74,
-      fill: "backwards",
-      easing,
-    });
+  }
+  const [following, parts] = {
+    essay: [".prose > :nth-child(-n+7)", ".front .meta span, .outline, .downloads, .cut"],
+    "all-writing": [".summary p, .formats", "h1, .when span, .folio-mast nav"],
+    writing: ["#writing .n5-excerpt, .n5-links", ".n5-meta > span, .n5-roll"],
+    about: ["#bio, #experience", "#contacts"],
+    photos: [".photoBar, #photoIndex", ".photoLinks, #photoCaption, #photoEnd"],
+  }[destination];
+  const scope =
+    destination === "essay" ? edition : destination === "all-writing" ? writingIndex : hero;
+  // Share the title's timing and lower edge so the first lines never slide
+  // under the moving type. Keep long, offscreen passages out of these layers.
+  for (const el of $$(following, scope)) {
+    if (el.getBoundingClientRect().top > innerHeight) continue;
+    if (clearance < 7) bringIn(el, 7, 0, 0.25);
+    else
+      pageMotion(
+        el,
+        [
+          { opacity: 0.14, translate: "0 " + clearance + "px" },
+          { opacity: 1, translate: "0 0" },
+        ],
+        224
+      );
+  }
+  for (const el of $$(parts, scope)) bringIn(el, 4, 24);
+  if (destination === "writing" || destination === "about") {
+    if (origin !== "writing" && origin !== "about") bringIn(stage, 0);
+  }
 }
-function go(address, write = true, start = false) {
+// Interpolate the optical centre using one scale for both axes. The small
+// rail crop and the full negative can differ slightly in aspect ratio.
+function carryPrint(opening, source, thumb) {
+  const end = (opening ? frame : thumb)?.getBoundingClientRect();
+  if (!source?.width || !end?.width || !end.height) return;
+  const large = opening ? end : source,
+    small = opening ? source : end;
+  const dx = small.left + small.width / 2 - large.left - large.width / 2;
+  const dy = small.top + small.height / 2 - large.top - large.height / 2;
+  const scale = Math.max(small.width / large.width, small.height / large.height);
+  const tilt = thumb?.hasAttribute("data-original") ? 0 : -7;
+  const docked = { transform: `translate(${dx}px,${dy}px) scale(${scale}) rotate(${tilt}deg)` };
+  const full = { transform: "none" };
+  if (opening) return pageMotion(frame, [docked, full], 252);
+  const photo = document.createElement("img");
+  photo.src = current.currentSrc || thumb.currentSrc;
+  photo.alt = "";
+  photo.setAttribute("aria-hidden", "true");
+  Object.assign(photo.style, {
+    position: "fixed",
+    pointerEvents: "none",
+    zIndex: 12,
+    objectFit: "cover",
+    left: large.left + "px",
+    top: large.top + "px",
+    width: large.width + "px",
+    height: large.height + "px",
+  });
+  document.body.append(photo);
+  const move = pageMotion(photo, [full, { ...docked, opacity: 0.65 }], 224);
+  if (!move) return photo.remove();
+  const discard = () => photo.remove();
+  move.finished.then(discard, discard);
+}
+function go(address, write = true, start = false, invoker = document.activeElement) {
   if (address === "work") address = "about";
+  if (address === "archive-title") address = "all-writing";
   let [destination, sub] = address.split("/");
   // Native chapter and footnote fragments also work when opened directly.
   const target = document.getElementById(destination);
@@ -71,59 +278,63 @@ function go(address, write = true, start = false) {
     sub = destination;
     destination = "essay";
   }
-  if (!["essay", "about", "photos"].includes(destination)) destination = "writing";
+  if (!["essay", "about", "photos", "all-writing"].includes(destination)) destination = "writing";
   const here = sheet.dataset.page,
     reading = destination === "essay",
-    oldReading = here === "essay";
+    oldReading = here === "essay",
+    listing = destination === "all-writing",
+    wasListing = here === "all-writing";
   // Let the browser resolve real fragments and restore the previous scroll
   // position when returning from a chapter or footnote in this same article.
   if (!start && here === destination) return;
   const context = readContext();
   const photo = destination === "photos",
     wasBrowsing = here === "photos";
-  if (here === "writing" && !start) homeTarget = document.activeElement;
-  const sharedPrint =
-    !start &&
-    !reduced.matches &&
-    !context.still &&
-    ((photo && here === "writing") || (here === "photos" && destination === "writing"));
-  const thumb = $(".printPhoto img", hero);
-  const source = sharedPrint && (photo ? thumb : current).getBoundingClientRect();
-  const mast = sharedPrint && $$(".mast > *", hero).map((el) => [el, el.getBoundingClientRect()]);
-  const y = oldReading ? articleAPI.scrollTop() : 0;
-  const move =
-    !start &&
-    !sub &&
-    !context.still &&
-    !reduced.matches &&
-    y < 1 &&
-    ((here === "writing" && reading) || (oldReading && destination === "writing"));
-  const from = move ? prepareMove(reading) : null;
-  if (reading && !oldReading) {
-    returnTo =
-      here === "about" || (!write && history.state?.origin === "about") ? "about" : "writing";
+  if (here === "writing" && !start) homeTarget = invoker;
+  if (wasListing && reading) {
+    entryTarget = invoker;
+    indexScroll = window.scrollY;
   }
-  if (photo && !current.hasAttribute("src")) series(rolls.length - 1, 0);
+  const moving = !start && !sub && !reduced.matches && !context.still;
+  const scrollY = oldReading
+    ? articleAPI.scrollTop()
+    : wasListing
+      ? window.scrollY
+      : reader.scrollTop;
+  const from = moving ? (scrollY < 2 ? measurePage(here) : []) : null;
+  const sharedPrint =
+    moving && ((photo && here === "writing") || (wasBrowsing && destination === "writing"));
+  const thumb =
+    sharedPrint && $('[data-current-photo], #writing img[data-photo="0"], .printPhoto img', hero);
+  const source = sharedPrint && (photo ? thumb : current)?.getBoundingClientRect();
+  stopPageMoves();
+  if (reading && !oldReading) {
+    const origin = (!write && history.state?.origin) || here;
+    returnTo = ["about", "all-writing"].includes(origin) ? origin : "writing";
+  }
   if (write)
     try {
-      history.pushState(
-        { page: destination, origin: returnTo },
-        "",
-        destination === "writing" ? location.pathname + location.search : "#" + destination
-      );
+      history.pushState({ page: destination, origin: returnTo }, "", addressOf(destination, sub));
     } catch {}
   if (oldReading && !reading) articleAPI.exit();
   if (!reading) window.scrollTo(0, 0);
-  space.hidden = reading;
-  profile.show(
-    destination === "about",
-    !start &&
-      !context.still &&
-      [here, destination].every((id) => id === "writing" || id === "about")
-  );
+  // Finish all reads of the outgoing page before populating the new one.
+  // History can restore a different album. A fresh click opens the current place.
+  if (photo && (write || !current.hasAttribute("src"))) {
+    const ridge = rolls.length - 1;
+    const pick = context.index;
+    if (roll !== ridge || !current.hasAttribute("src")) series(ridge, pick);
+    else if (index !== pick) film(pick);
+  }
+  space.hidden = reading || listing;
+  writingIndex.hidden = $("main", writingIndex).hidden = !listing;
+  if (listing)
+    writingIndex.toggleAttribute("data-from-cover", !!moving && here === "writing" && scrollY < 2);
+  pageLayout(destination);
+  profile.show(destination === "about");
   deskHome.classList.toggle("browsing", photo);
   const take = $("#take");
-  take.href = photo ? "#writing" : "#photos";
+  routeLink(take, photo ? "writing" : "photos");
   take.textContent = photo ? "writing" : "photos";
   if (photo || wasBrowsing) {
     const sign = $(".sign", hero);
@@ -133,101 +344,20 @@ function go(address, write = true, start = false) {
   sheet.dataset.page = destination;
   for (const el of $$(".view, #writing, #about", hero)) el.hidden = el.id !== destination;
   skip.href = "#" + destination + "Title";
-  if (photo) reader.scrollTop = 0;
-  // The chosen print expands out of the stack and folds back into the same slot.
-  if (sharedPrint) {
-    const settleElement = (el, from, rotation = 0) => {
-      const to = el.getBoundingClientRect();
-      if (!from.width || !to.width) return;
-      const transform =
-        "translate(" +
-        (from.left - to.left) +
-        "px," +
-        (from.top - to.top) +
-        "px) scale(" +
-        from.width / to.width +
-        ") rotate(" +
-        rotation +
-        "deg)";
-      animate(
-        el,
-        [
-          { transformOrigin: "0 0", transform },
-          { transformOrigin: "0 0", transform: "none" },
-        ],
-        310
-      );
-    };
-    for (const [el, rect] of mast) settleElement(el, rect);
-    if (thumb.src === current.src && source.width) {
-      if (photo) settleElement(current, source, -7);
-      else {
-        // The small card is rotated, so move a temporary copy in viewport coordinates.
-        const end = thumb.getBoundingClientRect();
-        const echo = current.cloneNode();
-        echo.removeAttribute("id");
-        echo.alt = "";
-        Object.assign(echo.style, {
-          position: "fixed",
-          pointerEvents: "none",
-          zIndex: 10,
-          left: end.left + "px",
-          top: end.top + "px",
-          width: end.width + "px",
-          height: end.height + "px",
-          objectFit: "cover",
-          rotate: "-7deg",
-        });
-        document.body.append(echo);
-        const motion = animate(
-          echo,
-          [
-            {
-              transformOrigin: "0 0",
-              rotate: "0deg",
-              transform:
-                "translate(" +
-                (source.left - end.left) +
-                "px," +
-                (source.top - end.top) +
-                "px) scale(" +
-                source.width / end.width +
-                "," +
-                source.height / end.height +
-                ")",
-            },
-            { transformOrigin: "0 0", rotate: "-7deg", transform: "none" },
-          ],
-          270
-        );
-        motion?.finished.then(
-          () => echo.remove(),
-          () => echo.remove()
-        );
-      }
-    }
+  if (photo) {
+    reader.scrollTop = 0;
+    centerFrame();
   }
-  if (reading) {
-    articleAPI.enter({
-      ...context,
-      hash: sub,
-      focus: !start,
-    });
-  } else if (!start && !sharedPrint && (photo || wasBrowsing || oldReading)) {
-    const content = $("#" + destination);
-    animate(
-      content,
-      [
-        { opacity: 0.25, translate: "0 5px" },
-        { opacity: 1, translate: "0 0" },
-      ],
-      158
-    );
-  }
+  if (reading) articleAPI.enter({ ...context, hash: sub, focus: !start });
+  if (destination === "writing" && wasBrowsing) context.refreshPrints?.();
   if (!start && !reading) {
     if (destination === "about") $("#aboutTitle").focus({ preventScroll: true });
     else if (destination === "writing") {
-      const focusTarget = homeTarget;
+      // The selected thumbnail may have changed inside Photos. Keep roving
+      // keyboard focus on the same row that now has the tab stop.
+      const focusTarget = homeTarget?.matches?.(".n5-row")
+        ? $(".n5-row[aria-pressed=true]", hero)
+        : homeTarget;
       (focusTarget?.isConnected &&
       focusTarget !== document.body &&
       focusTarget.getClientRects().length
@@ -235,13 +365,30 @@ function go(address, write = true, start = false) {
         : homeLink
       ).focus({ preventScroll: true });
     } else if (photo) $("#take").focus({ preventScroll: true });
+    else if (listing) {
+      const returning =
+        oldReading && returnTo === "all-writing" && writingIndex.contains(entryTarget);
+      const focus = returning ? entryTarget : $("#archive-title");
+      const scroll = returning ? indexScroll : 0;
+      const restore = () => {
+        if (writingIndex.hidden) return;
+        window.scrollTo(0, scroll);
+        focus.focus({ preventScroll: true });
+        if (returning) focus.scrollIntoView({ block: "nearest" });
+      };
+      // Browsers finish native fragment restoration after popstate.
+      if (write) restore();
+      else requestAnimationFrame(restore);
+    }
   }
-  settle(from, reading);
-  document.title = reading
-    ? "I left frontend for SDET, then came back · Maksym Nebela"
-    : destination === "writing"
-      ? "Maksym Nebela"
-      : destination[0].toUpperCase() + destination.slice(1) + " · Maksym Nebela";
+  settle(from, destination, here);
+  if (sharedPrint) {
+    const target = photo ? thumb : $("[data-current-photo], .printPhoto img", hero);
+    if (target && (target.dataset.original || target.dataset.photo) === current.dataset.photo)
+      carryPrint(photo, source, target);
+    else if (photo) bringIn(frame);
+  } else if (photo && moving) bringIn(frame);
+  updatePageHead(destination);
 }
 installGallery();
 const profile = installProfile();
@@ -253,10 +400,30 @@ skip.addEventListener("click", (event) => {
   heading?.focus({ preventScroll: true });
   heading?.scrollIntoView({ block: "nearest" });
 });
+// Preserve native links to the standalone documents for new tabs and no-script readers.
+document.addEventListener("click", (event) => {
+  const link = event.target.closest("a[data-route]");
+  if (
+    !link ||
+    event.defaultPrevented ||
+    event.button ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.shiftKey ||
+    event.altKey
+  )
+    return;
+  event.preventDefault();
+  go(link.dataset.route, true, false, link);
+});
+$(".skip-read", writingIndex).addEventListener("click", (event) => {
+  event.preventDefault();
+  $("#archive-title").focus();
+});
 homeLink.addEventListener("click", (event) => {
   if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
-  go("essay");
+  go("essay", true, false, homeLink);
 });
 edition.addEventListener("click", (e) => {
   if (e.target.closest(".by") && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
@@ -272,7 +439,7 @@ window.addEventListener("keydown", (e) => {
     e.altKey ||
     e.shiftKey ||
     e.isComposing ||
-    e.target.matches("input,textarea,select")
+    e.target.matches?.("input,textarea,select")
   )
     return;
   const view = sheet.dataset.page;
@@ -289,8 +456,9 @@ window.addEventListener("keydown", (e) => {
     }
   }
 });
-window.addEventListener("popstate", () => go(location.hash.slice(1), false));
-go(location.hash.slice(1), false, true);
+const currentPage = () => location.hash.slice(1) || history.state?.page || entryPage;
+window.addEventListener("popstate", () => go(currentPage(), false));
+go(currentPage(), false, true);
 // A hash can be resolved a second time after the last embedded image loads.
 // Section routes start at the mast. Leave real article fragments to the browser.
 if (["#about", "#photos", "#writing"].includes(location.hash)) {
