@@ -360,11 +360,14 @@ document.addEventListener("astro:after-swap", () => {
     resize.observe(currentField);
   }
   land.dataset.persisted = "";
+  // Immediately stretch the sky to cover the new page height so the top of
+  // the viewport never flashes uncolored while the destination print builds.
+  land.style.setProperty("--altitude", document.body.clientHeight + "px");
   const prevBottom = outgoingBottom;
   outgoingBottom = null;
   if (prevBottom !== null && !paused && !reduce.matches) {
     const deltaY = prevBottom - land.getBoundingClientRect().bottom;
-    if (Math.abs(deltaY) > 2) {
+    if (Math.abs(deltaY) > 2 && Math.abs(deltaY) < 260) {
       land.getAnimations().forEach((a) => a.cancel());
       land.animate([{ transform: `translateY(${deltaY}px)` }, { transform: "translateY(0)" }], {
         duration: 420,

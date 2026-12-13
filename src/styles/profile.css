@@ -38,33 +38,45 @@
 }
 .section-title,
 .cv h2 {
-  font-size: 1.62rem;
-  margin: 1.85em 0 0.8em;
+  font-size: 1.5rem;
+  margin: 1.25em 0 0.55em;
 }
 #experience {
   list-style: none;
   padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.9rem 1.8rem;
 }
 #experience li {
-  display: grid;
-  grid-template-columns: minmax(10.5rem, 1fr) minmax(0, 3.2fr);
-  column-gap: 1.6rem;
   border-top: 1px solid var(--rule);
-  padding: 1rem 0 1.24rem;
+  padding: 0.72rem 0 0.2rem;
+}
+#experience li:first-child {
+  grid-column: 1 / -1;
+}
+#experience li:first-child .roles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 1.8rem;
+  margin-top: 0.4rem;
+}
+#experience li:first-child .roles > div + div {
+  margin-top: 0;
 }
 #experience :is(h3, h4) {
   letter-spacing: -0.02em;
-  line-height: 1.5;
-  font-size: 1.04rem;
+  line-height: 1.4;
+  font-size: 0.98rem;
 }
 #experience a {
   color: var(--fir);
 }
 #experience p {
   color: var(--dim);
-  line-height: 1.55;
-  font-size: 1.025rem;
-  margin-top: 0.32rem;
+  line-height: 1.48;
+  font-size: 0.94rem;
+  margin-top: 0.24rem;
 }
 #experience h4 span,
 #experience small,
@@ -75,16 +87,16 @@
 #experience small {
   display: block;
   color: var(--dim);
-  font: 440 0.825rem/1.5 var(--mono);
+  font: 440 0.78rem/1.45 var(--mono);
   letter-spacing: -0.035em;
-  margin-top: 0.14rem;
+  margin-top: 0.1rem;
 }
 
 .roles > div + div {
-  margin-top: 1rem;
+  margin-top: 0.75rem;
 }
 .profile .land {
-  margin-top: clamp(-10rem, -9vw, -4.5rem);
+  margin-top: auto;
 }
 .cv main {
   margin: 0 auto 6rem;
@@ -133,19 +145,29 @@
     font-size: 1.5rem;
     margin: 1.35em 0 0.7em;
   }
+  #experience {
+    display: block;
+  }
   #experience li {
     display: block;
-    padding: 1.12rem 0 1.2rem;
+    padding: 0.95rem 0 1.05rem;
+  }
+  #experience li:first-child .roles {
+    display: block;
+    margin-top: 0.5rem;
+  }
+  #experience li:first-child .roles > div + div {
+    margin-top: 0.75rem;
   }
   #experience li > * + * {
-    margin-top: 0.65rem;
+    margin-top: 0.5rem;
   }
   #experience h3 {
     font-weight: 600;
-    font-size: 1.16rem;
+    font-size: 1.1rem;
   }
   #experience p {
-    font-size: 1rem;
+    font-size: 0.98rem;
   }
   .profile .contact {
     display: grid;
