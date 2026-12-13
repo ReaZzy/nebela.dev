@@ -303,9 +303,15 @@ details[open] > summary .chev {
   min-height: 7rem;
   font: 0.9rem var(--mono);
 }
-.formats [role="status"] {
-  display: block;
-  min-height: 1.55em;
+[data-js] .formats button[hidden] {
+  display: flex !important;
+  visibility: hidden;
+}
+.formats button {
+  min-width: 8em;
+}
+.formats [role="status"]:empty {
+  display: none;
 }
 .formats [role="status"] {
   font-size: 0.88rem;

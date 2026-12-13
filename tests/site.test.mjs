@@ -25,6 +25,7 @@ const pages = new Map(
   urls.map((url) => [url.pathname, parse(read(url.pathname + "index.html"), url.href)])
 );
 const reader = pages.get(post);
+const headline = reader.querySelector("h1").textContent.trim();
 const find = (doc, selector) => [...doc.querySelectorAll(selector)];
 const text = (el) => el.textContent.replace(/\s+/g, " ").trim();
 const byline = /Maksym Nebela/i;
@@ -82,7 +83,9 @@ test("Reader shows publication date and reading time, with authorship only in me
   find(body, "script,style").forEach((el) => el.remove());
   assert.doesNotMatch(text(body), byline);
   assert.doesNotMatch(text(body), /\bessays?\b/i);
-  assert.doesNotMatch(reader.title, byline);
+  assert.equal(reader.title, headline + " | Maksym Nebela");
+  assert.equal(reader.querySelector(".signature"), null);
+  assert.ok(reader.querySelector('.after a[href="https://x.com/maksymnebela"]'));
   assert.equal(reader.querySelector(".stamp time").dateTime, "2026-01-16");
   assert.match(text(reader.querySelector(".stamp span")), /^\d+ min read$/);
   for (const h of find(reader, "article h2,article h3,article h4")) {
@@ -107,7 +110,7 @@ test("Reader shows publication date and reading time, with authorship only in me
 
 test("Readability extracts all examples, captions, notes and the ending exactly once", () => {
   const parsed = new Readability(reader.cloneNode(true)).parse();
-  assert.equal(parsed.title, reader.title);
+  assert.equal(parsed.title, headline);
   assert.match(parsed.byline, byline);
   assert.equal(parsed.publishedTime, "2026-01-16");
   const content = parse(parsed.content);
@@ -134,9 +137,9 @@ test("Both feeds and the Markdown and JSON editions preserve the story and illus
   assert.equal(html, entry.content_html);
   assert.equal(entry.content_text, structured.articleBody);
   assert.equal(entry.url, structured.url);
-  assert.equal(entry.title, reader.title);
-  assert.equal(structured.headline, reader.title);
-  assert.ok(markdown.startsWith("# " + reader.title + "\n"));
+  assert.equal(entry.title, headline);
+  assert.equal(structured.headline, headline);
+  assert.ok(markdown.startsWith("# " + headline + "\n"));
   assert.doesNotMatch(markdown, byline);
   for (const body of [markdown, entry.content_text, html]) {
     for (const part of [opening, note, ending]) assert.equal(body.split(part).length, 2, part);
@@ -158,14 +161,14 @@ test("The e-book is self-contained and the PDF offers tags and bookmarks", async
   for (const item of find(book(opf), "manifest item"))
     assert.ok(files["EPUB/" + item.getAttribute("href")]);
   const doc = book("EPUB/article.xhtml");
-  assert.equal(text(doc.querySelector("h1")), reader.title);
+  assert.equal(text(doc.querySelector("h1")), headline);
   assert.doesNotMatch(text(doc.querySelector("article")), byline);
   assert.equal(find(doc, "pre").length, 3);
   for (const img of find(doc, "img")) assert.ok(files["EPUB/" + img.getAttribute("src")]);
   for (const a of find(book("EPUB/nav.xhtml"), "a"))
     assert.ok(doc.getElementById(a.getAttribute("href").split("#")[1]));
   const pdf = await PDFDocument.load(read(post + "article.pdf"));
-  assert.equal(pdf.getTitle(), reader.title);
+  assert.equal(pdf.getTitle(), headline);
   for (const key of ["StructTreeRoot", "Outlines"]) assert.ok(pdf.catalog.has(PDFName.of(key)));
 });
 

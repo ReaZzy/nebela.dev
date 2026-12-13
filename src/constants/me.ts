@@ -3,6 +3,7 @@ export const ME = {
   position: "Software engineer at Veeam",
   location: "Prague, Czechia",
   email: "mailto:maxim.nebela@gmail.com",
+  x: "https://x.com/maksymnebela",
   github: "https://github.com/ReaZzy",
   linkedIn: "https://www.linkedin.com/in/maksym-nebela/",
   cv: "/cv.pdf",

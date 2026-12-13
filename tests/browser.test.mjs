@@ -144,7 +144,7 @@ for (const engine of [chromium, webkit]) {
     );
 
     await suite.test(
-      "The reader carries the selected waterline and signs the last page",
+      "The reader carries the selected waterline",
       async (t) => {
         const page = await visit(browser, t, { reducedMotion: "no-preference" });
         await page.goto(host + "/");
@@ -155,10 +155,6 @@ for (const engine of [chromium, webkit]) {
         await page.locator('.meter img[src$="trail-water.webp"]').waitFor({ state: "attached" });
         await page.waitForFunction(
           () => document.querySelector(".cut .body").style.display === "none"
-        );
-        await page.evaluate(() => document.querySelector(".signature").scrollIntoView());
-        await page.waitForFunction(
-          () => document.querySelector(".signature").getAnimations({ subtree: true }).length > 0
         );
       }
     );
@@ -193,6 +189,8 @@ for (const engine of [chromium, webkit]) {
         const page = await visit(browser, t, { width: 1440 });
         await page.goto(host + post);
         await page.evaluate(() => document.fonts.ready);
+        assert.ok(await page.locator(".way .formats").isVisible());
+        assert.ok(await page.locator("article").evaluate((el) => el.offsetWidth > 680));
         async function checkSection(id) {
           await page.locator("#" + id).evaluate((heading) => heading.scrollIntoView());
           await page
@@ -245,7 +243,6 @@ for (const engine of [chromium, webkit]) {
         for (const [family] of titles) assert.match(family, /Geist Pixel/);
         assert.match(titles[0][1], /ELSH["']? 1$/);
         assert.equal(titles[1][1], "normal");
-        await page.locator(".formats summary").click();
         await page.evaluate(() =>
           Object.defineProperty(navigator, "clipboard", {
             value: {
@@ -257,7 +254,8 @@ for (const engine of [chromium, webkit]) {
         );
         assert.equal(await page.locator('.formats a[type="text/markdown"]').count(), 0);
         await page.getByRole("button", { name: "Copy Markdown" }).click();
-        await page.waitForFunction(() => window.copied);
+        await page.getByRole("button", { name: "Copied", exact: true }).waitFor();
+        await page.getByRole("button", { name: "Copy Markdown" }).waitFor();
         assert.ok(
           (await page.evaluate(() => window.copied)).includes("Software Developer in Test")
         );
@@ -328,8 +326,7 @@ for (const engine of [chromium, webkit]) {
             .locator("#coming-back")
             .evaluate((el) => el.getBoundingClientRect().top < innerHeight / 2)
         );
-        await page.locator(".formats summary").click();
-        assert.ok(await page.locator('.formats a[type="application/pdf"]').isVisible());
+        assert.ok(await page.locator('.after .formats a[type="application/pdf"]').isVisible());
         assert.equal(await page.locator('.formats a[type="text/markdown"]').count(), 0);
         await page.goto(host + "/");
         await page.locator('[data-place="steam"]').click();

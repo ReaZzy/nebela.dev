@@ -247,38 +247,3 @@ function enhance() {
 }
 
 if (typeof dialog.showModal === "function") enhance();
-
-const ink = document.querySelector<SVGElement>(".signature")!;
-const sign = new IntersectionObserver(
-  ([entry]) => {
-    if (entry.intersectionRatio < 0.95) return;
-    sign.disconnect();
-    if (reduced.matches) return;
-    const letters = [...ink.querySelectorAll<SVGPathElement>(":scope > g:first-child path")];
-
-    const lengths = letters.map((el) => el.getTotalLength()),
-      total = lengths.reduce((n, v) => n + v, 0);
-    let delay = 0;
-    letters.forEach((letter, i) => {
-      const n = lengths[i],
-        duration = (468 * n) / total;
-      letter.animate(
-        [
-          { strokeDasharray: n + " " + n, strokeDashoffset: n, opacity: 0.08 },
-          { strokeDasharray: n + " " + n, strokeDashoffset: 0, opacity: 1 },
-        ],
-        { duration, delay, fill: "backwards", easing: "ease-out" }
-      );
-      delay += duration;
-    });
-    ink.querySelector(":scope > g:last-child")!.animate(
-      [
-        { clipPath: "inset(0 100% 0 0)", opacity: 0.1 },
-        { clipPath: "inset(0)", opacity: 1 },
-      ],
-      { duration: 236, delay: 345, fill: "backwards", easing: "cubic-bezier(.15,.55,.3,1)" }
-    );
-  },
-  { threshold: 0.95 }
-);
-sign.observe(ink);

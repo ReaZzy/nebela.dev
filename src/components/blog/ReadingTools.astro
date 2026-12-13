@@ -93,6 +93,7 @@ const line = "M" + trail.ground.map((y, i) => `${i + 0.5} ${y}`).join("L");
         </ol>
       </nav>
     </details>
+    <slot />
   </div>
 </aside>
 <dialog id="sections" aria-labelledby="section-title">

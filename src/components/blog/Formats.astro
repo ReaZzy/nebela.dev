@@ -7,10 +7,7 @@ interface Props {
 const { post } = Astro.props;
 ---
 
-<details class="formats">
-  <summary>
-    Formats <Icon name="chev" />
-  </summary>
+<div class="formats" role="group" aria-label="Formats">
   <div>
     {post.downloads.map((ext) => (
       <a
@@ -21,18 +18,19 @@ const { post } = Astro.props;
         {ext.toUpperCase()} <Icon name="download" />
       </a>
     ))}
-    <button type="button" data-source={post.path + "article.md"} hidden>
+    <button aria-live="polite" type="button" data-source={post.path + "article.md"} hidden>
       Copy Markdown
     </button>
     <span role="status"></span>
     <textarea hidden readonly aria-label="Markdown source"></textarea>
   </div>
-</details>
+</div>
 <script>
   for (const formats of document.querySelectorAll(".formats")) {
     const button = formats.querySelector("button")!;
     const manual = formats.querySelector("textarea")!;
     const status = formats.querySelector<HTMLElement>('[role="status"]')!;
+    let reset: number;
     button.hidden = false;
     button.addEventListener("click", async () => {
       manual.hidden = true;
@@ -44,7 +42,11 @@ const { post } = Astro.props;
         text = await response.text();
         if (!text.startsWith("# ")) throw new Error();
         await navigator.clipboard.writeText(text);
-        status.textContent = "Copied";
+        window.clearTimeout(reset);
+        button.textContent = "Copied";
+        reset = window.setTimeout(() => {
+          button.textContent = "Copy Markdown";
+        }, 1500);
       } catch {
         if (!text.startsWith("# ")) {
           status.textContent = "Couldn’t load Markdown. Try again.";
