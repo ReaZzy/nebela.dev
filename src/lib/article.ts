@@ -1,0 +1,184 @@
+import { fromHtml } from "hast-util-from-html";
+import { toHtml } from "hast-util-to-html";
+import { toText } from "hast-util-to-text";
+import { h, s } from "hastscript";
+import { visit } from "unist-util-visit";
+import type { Element, Root } from "hast";
+import { absolute, person } from "@/constants/me";
+import { sourceFor, type BlogPost } from "@/utils/blog";
+import { readFile } from "node:fs/promises";
+const chart = await readFile("public/writing/visibility.svg", "utf8");
+
+export interface Chapter {
+  id: string;
+  text: string;
+  items: { id: string; text: string }[];
+}
+
+const icon = (d: string) =>
+  s(
+    "svg.icon",
+    {
+      width: 20,
+      height: 20,
+      viewBox: "0 0 24 24",
+      fill: "none",
+      stroke: "currentColor",
+      strokeWidth: 1.8,
+      strokeLinecap: "round",
+      strokeLinejoin: "round",
+      ariaHidden: "true",
+      focusable: "false",
+    },
+    s("path", { d })
+  );
+
+function permalink({ id, text }: Pick<Chapter, "id" | "text">) {
+  return h(
+    "a.permalink",
+    { href: "#" + id, ariaLabel: "Link to " + text, title: "Link to this section" },
+    icon(
+      "M10 14a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7L12 6m2 4a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12 18"
+    )
+  );
+}
+
+// Preserve the public fragment IDs, including the original notes and backlinks.
+function noteId(id: string) {
+  return id.replace(/^user-content-fnref-/, "ref-").replace(/^user-content-fn-/, "note-");
+}
+
+function notes(el: Element) {
+  const props = el.properties;
+  if (props.id === "footnote-label") {
+    props.id = "footnotes";
+    delete props.className;
+    el.children = [{ type: "text", value: "Notes" }];
+  }
+  if ("dataFootnotes" in props) props.ariaLabelledBy = "footnotes";
+  if (typeof props.id === "string" && props.id.startsWith("user-content-fn")) {
+    props.id = noteId(props.id);
+    if (el.tagName === "li") props.tabIndex = -1;
+  }
+  if ("dataFootnoteRef" in props) {
+    delete props.ariaDescribedBy;
+    props.role = "doc-noteref";
+    props.ariaLabel = "Footnote " + toText(el);
+  }
+  if ("dataFootnoteBackref" in props) props.role = "doc-backlink";
+}
+
+const dimensions: Record<string, [number, number]> = {
+  "/writing/pipeline.png": [1413, 332],
+  "/writing/testing.png": [844, 510],
+};
+
+function captionedImage(block: Element) {
+  const [img] = block.children;
+  if (
+    block.children.length !== 1 ||
+    img?.type !== "element" ||
+    img.tagName !== "img" ||
+    !img.properties.title
+  )
+    return;
+  const src = String(img.properties.src);
+  const [caption, comment] = String(img.properties.title).split("*");
+  delete img.properties.title;
+  if (dimensions[src]) [img.properties.width, img.properties.height] = dimensions[src];
+  const figure = h("figure", { className: src.endsWith(".svg") ? "graph" : "sketch" }, [
+    img,
+    h("figcaption", h("p", comment ? [caption, h("em", comment)] : caption)),
+  ]);
+  Object.assign(block, figure);
+}
+
+function feedBody(root: Root, url: string) {
+  const feed = structuredClone(root);
+  visit(feed, "element", (el) => {
+    for (const key of ["src", "href"]) {
+      const value = el.properties[key];
+      if (typeof value === "string") el.properties[key] = new URL(value, url).href;
+    }
+    delete el.properties.tabIndex;
+  });
+  return toHtml(feed);
+}
+
+// Make a web edition from the same semantic body that feeds and text parsers receive.
+function enhance(root: Root) {
+  const chapters: Chapter[] = [{ id: "opening", text: "Opening", items: [] }];
+  visit(root, "element", (el) => {
+    const { tagName, properties: props } = el;
+    if (/^h[234]$/.test(tagName)) {
+      const heading = { id: String(props.id), text: toText(el) };
+      props.tabIndex = -1;
+      if (tagName === "h2") chapters.push({ ...heading, items: [] });
+      if (tagName === "h3") chapters.at(-1)!.items.push(heading);
+      if (heading.id !== "footnotes") el.children.push(permalink(heading));
+    }
+    if (props.role === "doc-backlink") {
+      // Text-only readers can discard a whole note if its last link has no text.
+      el.children = [
+        icon("M20 5v6a4 4 0 0 1-4 4H4m5 5-5-5 5-5"),
+        h("span.visually-hidden", String(props.ariaLabel)),
+      ];
+    }
+    if (tagName === "figure") {
+      const image = el.children[0];
+      if (image?.type !== "element" || image.tagName !== "img" || !image.properties.src) return;
+      const src = String(image.properties.src);
+      if (src === "/writing/visibility.svg") {
+        const svg = fromHtml(chart.trim(), { fragment: true }).children[0] as Element;
+        svg.properties = { ...svg.properties, ariaHidden: "true", focusable: "false" };
+        delete svg.properties.ariaLabel;
+        delete svg.properties.role;
+        el.children[0] = svg;
+      } else {
+        el.children[0] = h("a.enlarge", { href: src, title: "Enlarge drawing" }, image);
+      }
+    }
+  });
+  return chapters;
+}
+
+export async function renderPost(post: BlogPost) {
+  const source = sourceFor(post);
+  const { anchors = {} } = source.frontmatter;
+  const url = absolute(post.path);
+  const root = fromHtml(await source.compiledContent(), { fragment: true });
+  const images: string[] = [];
+  visit(root, "element", (el) => {
+    const p = el.properties;
+    if (el.tagName === "p") captionedImage(el);
+    if (el.tagName === "img") images.push(absolute(String(p.src)));
+    if (typeof p.id === "string") p.id = anchors[p.id] ?? p.id;
+    if (typeof p.href === "string" && p.href.startsWith("#")) {
+      const id = p.href.slice(1);
+      p.href = "#" + (anchors[id] ?? noteId(id));
+    }
+    notes(el);
+  });
+  const text = toText(root).trim();
+  const content = feedBody(root, url);
+  const chapters = enhance(root);
+  const schema = {
+    "@context": "https://schema.org",
+    "@type": "BlogPosting",
+    "@id": url,
+    headline: post.title,
+    description: post.description,
+    author: person,
+    url,
+    mainEntityOfPage: url,
+    datePublished: post.published,
+    inLanguage: "en",
+    timeRequired: `PT${post.minutes}M`,
+    image: images,
+    articleSection: chapters
+      .filter((c) => c.id !== "opening" && c.id !== "footnotes")
+      .map((c) => c.text),
+    wordCount: text.split(/\s+/).length,
+  };
+  return { html: toHtml(root), chapters, content, text, schema };
+}

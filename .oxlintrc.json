@@ -13,5 +13,17 @@
     "jsx-a11y/aria-props": "warn",
     "jsx-a11y/aria-role": "warn"
   },
+  "overrides": [
+    {
+      "files": ["**/*.astro"],
+      "rules": {
+        "import/no-unassigned-import": ["warn", { "allow": ["@/styles/*.css", "@/scripts/*"] }]
+      }
+    },
+    {
+      "files": ["**/*.tsx"],
+      "rules": { "react/react-in-jsx-scope": "off" }
+    }
+  ],
   "ignorePatterns": ["node_modules", "dist", ".astro"]
 }

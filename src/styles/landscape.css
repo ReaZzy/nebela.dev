@@ -1,0 +1,176 @@
+.land {
+  position: relative;
+  margin-top: auto;
+  isolation: isolate;
+  overflow: clip;
+  width: 100%;
+  height: min(30vw, 55svh);
+  --art: var(--wide);
+  --fade: 25%;
+}
+[data-theme="dark"] .land {
+  --art: var(--night);
+}
+.plate,
+.plate::before {
+  position: absolute;
+  inset: 0;
+}
+.plate::before {
+  content: "";
+  background: var(--art) center bottom / 100% 100% no-repeat;
+  mask-image: linear-gradient(transparent var(--start, 0%), black var(--fade));
+}
+.actor {
+  position: absolute;
+  min-width: 44px;
+  min-height: 44px;
+  width: 7.3%;
+  left: 10.8%;
+  top: 60.5%;
+  translate: -50% -88.8%;
+  filter: drop-shadow(0 1px 1.6px var(--paper));
+}
+.actor:disabled {
+  cursor: default;
+}
+.actor:focus-visible {
+  border-radius: 1em;
+  outline-color: var(--paper);
+  box-shadow: 0 0 0 7px var(--ink);
+}
+.pose,
+.pose .figure {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.land .pose .figure {
+  display: none;
+}
+[data-character="walk"] .figure:first-child,
+[data-character="photo"] .figure:nth-child(2),
+[data-character="run"] .figure:nth-child(3),
+[data-character="code"] .figure:last-child {
+  display: block;
+}
+[data-character="code"] .actor {
+  translate: -50% -84%;
+}
+[data-art="desk"] .actor {
+  left: 22.2%;
+  top: 55.4%;
+  width: 8.5%;
+}
+.land .pose {
+  transform: scaleX(var(--facing, 1));
+  transform-origin: 50% 88%;
+}
+.smoke {
+  pointer-events: none;
+  position: absolute;
+}
+.smoke i {
+  position: absolute;
+  font: 500 clamp(8px, 0.77vw, 12px)/1 var(--mono);
+  color: var(--fir);
+}
+.motion {
+  position: absolute;
+  bottom: max(4px, env(safe-area-inset-bottom));
+  right: max(4px, env(safe-area-inset-right));
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+}
+.motion .icon {
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: 0 1px 5px #1113;
+  padding: 6px;
+  width: 28px;
+  height: 28px;
+}
+.motion .play {
+  fill: currentColor;
+}
+.motion .pause {
+  stroke-width: 3;
+}
+[data-paused="true"] .pause,
+[data-paused="false"] .play {
+  display: none;
+}
+.motion:focus-visible {
+  outline-offset: -3px;
+  border-radius: 50%;
+}
+@media (max-width: 48rem) {
+  .land {
+    height: min(82vw, 25rem);
+    --start: 20%;
+    --fade: 55%;
+    --art: var(--phone);
+  }
+  [data-theme="dark"] .land {
+    --art: var(--dim-phone);
+  }
+  .plate {
+    top: auto;
+    height: min(101.86vw, 30rem);
+  }
+  .actor {
+    width: 14.2%;
+    top: 64.7%;
+    left: 11.2%;
+  }
+  [data-art="desk"] .actor {
+    width: 18.1%;
+    left: 19.5%;
+    top: 64.9%;
+  }
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .land {
+    --art: var(--night);
+  }
+  @media (max-width: 48rem) {
+    :root:not([data-theme]) .land {
+      --art: var(--dim-phone);
+    }
+  }
+}
+@media (forced-colors: active), print {
+  .land {
+    display: none !important;
+  }
+}
+.smoke i::before {
+  content: attr(data-glyph);
+}
+.swimming .pose {
+  clip-path: inset(0 0 52% 0);
+}
+.swimming .wake {
+  display: block;
+  position: absolute;
+  top: 47%;
+  width: 82%;
+  left: 9%;
+  height: 4%;
+  border-block: 1.5px solid var(--ink);
+  border-radius: 50%;
+}
+.profile .actor {
+  width: 10.8%;
+}
+.archive .field {
+  margin-bottom: max(-3.5vw, -3rem);
+}
+@media (max-width: 48rem) {
+  .profile .actor {
+    width: 21%;
+  }
+}

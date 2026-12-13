@@ -1,0 +1,153 @@
+.intro > p,
+.cv header p,
+.life {
+  font-size: 1.18rem;
+  line-height: 1.56;
+  margin-top: 0.85rem;
+  max-width: 56ch;
+}
+:is(.intro, .cv header) .contact {
+  margin-top: 0.75rem;
+}
+.section-title,
+.cv h2 {
+  font-size: 1.62rem;
+  margin: 1.85em 0 0.8em;
+}
+#experience {
+  list-style: none;
+  padding: 0;
+}
+#experience li {
+  display: grid;
+  grid-template-columns: minmax(10rem, 1fr) 3.2fr;
+  column-gap: 1.6rem;
+  border-top: 1px solid var(--rule);
+  padding: 1rem 0 1.24rem;
+}
+#experience :is(h3, h4) {
+  letter-spacing: -0.02em;
+  line-height: 1.5;
+  font-size: 1.04rem;
+}
+#experience a,
+.life a {
+  color: var(--fir);
+}
+#experience p,
+.life {
+  color: var(--dim);
+  line-height: 1.55;
+  font-size: 1.025rem;
+  margin-top: 0.32rem;
+}
+#experience h4 span,
+#experience small {
+  display: block;
+  color: var(--dim);
+  font: 440 0.825rem/1.5 var(--mono);
+  letter-spacing: -0.035em;
+  margin-top: 0.14rem;
+}
+
+.roles > div + div {
+  margin-top: 1rem;
+}
+.profile .land {
+  margin-top: max(-5.4vw, -6rem);
+}
+.cv main {
+  margin: 0 auto 6rem;
+  max-width: 43rem;
+}
+.cv h3 {
+  margin: 1.8rem 0 0.32em;
+  font-size: 1.2rem;
+  border-top: 1px solid var(--rule);
+  padding-top: 1.35rem;
+}
+.cv h3 + p {
+  margin: 0 0 0.75rem;
+  font-weight: 510;
+  color: var(--fir);
+}
+
+.cv li::marker {
+  color: var(--fir);
+}
+@media (max-width: 48rem) {
+  .intro h1,
+  .cv h1 {
+    font-size: clamp(2.35rem, 9.3vw, 3.2rem);
+  }
+  .intro > p,
+  .cv header p {
+    font-size: 1.1rem;
+  }
+  .section-title,
+  .cv h2 {
+    font-size: 1.5rem;
+    margin: 1.35em 0 0.7em;
+  }
+  #experience li {
+    display: block;
+    padding: 1.12rem 0 1.2rem;
+  }
+  #experience li > * + * {
+    margin-top: 0.65rem;
+  }
+  #experience h3 {
+    font-weight: 600;
+    font-size: 1.16rem;
+  }
+  #experience p,
+  .life {
+    font-size: 1rem;
+  }
+  .profile .contact {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(7.5rem, 100%), 1fr));
+    gap: 0 1.1rem;
+    max-width: 100%;
+  }
+  .profile .contact a {
+    white-space: normal;
+  }
+}
+
+.cv main ul + p {
+  margin: 1rem 0 0.75rem;
+  font-weight: 510;
+  color: var(--fir);
+}
+.cv main li {
+  margin-top: 0.32rem;
+  color: var(--ink);
+  font-size: 1.04rem;
+  line-height: 1.59;
+}
+.cv main ul {
+  max-width: 62ch;
+}
+.cv h2 + h3 {
+  margin-top: 0.7rem;
+}
+.cv main li + li {
+  margin-top: 0.62rem;
+}
+.cv .role {
+  font-size: 1.06rem;
+  color: var(--ink);
+  font-weight: 550;
+  letter-spacing: -0.02em;
+  margin-top: 1.22rem;
+}
+.cv .role + .dates {
+  color: var(--fir);
+  font: 440 0.91rem/1.5 var(--mono);
+  letter-spacing: -0.02em;
+  margin: 0.32rem 0 0.58rem;
+}
+.cv h3 + .role {
+  margin-top: 1rem;
+}

@@ -1,33 +1,66 @@
 ---
-import RandomAsciiImage from "@/components/ascii/random-ascii-image";
-import MediaQuery from "@/components/MediaQuery";
-import { ASCII_IMAGE_PATHS } from "@/components/ascii/constants/random-ascii-images.config";
 import Layout from "@/layouts/Layout.astro";
 import Header from "@/components/Header.astro";
-import Footer from "@/components/Footer.astro";
-import RecentBlogPosts from "@/components/RecentBlogPosts.astro";
-import WorkExperience from "@/components/WorkExperience.astro";
-import PersonalInfo from "@/components/PersonalInfo.astro";
-import { ME } from "@/constants/me";
+import Icon from "@/components/Icon.astro";
+import Landscape from "@/components/Landscape.astro";
+import ReadTime from "@/components/blog/ReadTime.astro";
+import { getBlogPosts } from "@/utils/blog";
+import { ME, person, absolute } from "@/constants/me";
+import { ridge, pathFor, numberLabel } from "@/utils/photos";
+
+const [latest] = getBlogPosts();
+const gallery = pathFor(ridge);
+const schema = { "@type": "WebSite", url: absolute("/"), name: ME.name, author: person };
 ---
 
-<Layout title={ME.name} description={`personal website of ${ME.name}`}>
-  <div class="relative z-10 min-h-dvh flex flex-col">
-    <Header currentPage="home" />
-
-    <main
-      class="w-full max-w-4xl mx-auto px-4 flex-1 flex flex-col justify-center gap-12"
-      transition:name="main-content"
-    >
-      <PersonalInfo />
-      <RecentBlogPosts />
-      <WorkExperience />
+<Layout
+  page="cover"
+  title="Maksym Nebela · Writing and photos"
+  description="Software engineer in Prague. Writing on frontend work, testing and developer tools, alongside photographs from my travels."
+  schema={schema}
+>
+  <div class="field">
+    <Header />
+    <main id="main" tabindex="-1">
+      <section class="lead" aria-labelledby="latest">
+        <div class="meta"><span class="kicker">Latest</span><ReadTime post={latest} /></div>
+        <a class="read" href={latest.path}>
+          <h1 id="latest">{latest.title}</h1>
+          <p>{latest.description}</p>
+          <span class="action">Read <Icon name="forward" /></span>
+        </a>
+      </section>
+      <div class="prints">
+        <div class="rail" role="group" aria-label="Landscape previews">
+          {
+            ridge.frames.map((frame, i) => (
+              <a
+                class="frame"
+                href={gallery + "#" + frame.id}
+                data-place={frame.id}
+                data-label={frame.caption}
+                aria-label={`${numberLabel(i)} · ${frame.caption}`}
+              >
+                <span>{numberLabel(i)}</span>
+                <img src={frame.thumb} width="120" height="80" alt="" />
+              </a>
+            ))
+          }
+        </div>
+        <div class="place">
+          <a class="with-icon" id="view" href={gallery + "#" + ridge.frames[0].id}
+            ><span>View {ridge.frames[0].caption}</span><Icon name="forward" /></a
+          >
+          <div class="arrows" hidden>
+            <button type="button" aria-label="Previous landscape"><Icon name="back" /></button>
+            <button type="button" aria-label="Next landscape"><Icon name="forward" /></button>
+          </div>
+        </div>
+      </div>
     </main>
-
-    <Footer />
   </div>
-  <MediaQuery client:only="react" minWidth="3xl">
-    <RandomAsciiImage client:idle images={ASCII_IMAGE_PATHS.left} />
-  </MediaQuery>
-  <RandomAsciiImage client:idle images={ASCII_IMAGE_PATHS.right} />
+  <Landscape />
 </Layout>
+<script>
+  import "@/scripts/cover";
+</script>

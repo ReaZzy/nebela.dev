@@ -1,0 +1,175 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, existsSync } from "node:fs";
+import { resolve, sep } from "node:path";
+import { createRequire } from "node:module";
+import { chromium, webkit } from "playwright-core";
+
+// Use the published paths and actual build output without starting a server.
+const root = resolve("dist");
+const host = "https://nebela.dev";
+const post = "/blog/fe-sdet-fe-here-is-why/";
+const axe = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
+
+async function visit(browser, t, { width = 390, script = true } = {}) {
+  const page = await browser.newPage({
+    viewport: { width, height: width < 360 ? 568 : 844 },
+    javaScriptEnabled: script,
+    colorScheme: width < 800 ? "dark" : "light",
+    reducedMotion: "reduce",
+  });
+  const errors = [];
+  page.setDefaultTimeout(7500);
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.route("**/*", (route) => {
+    const url = new URL(route.request().url());
+    const path = decodeURIComponent(url.pathname);
+    const file = resolve(root, "." + path + (path.endsWith("/") ? "index.html" : ""));
+    if (url.origin !== host || !file.startsWith(root + sep) || !existsSync(file)) {
+      errors.push("Unknown resource " + url);
+      return route.abort();
+    }
+    return route.fulfill({ path: file });
+  });
+  t.after(async () => {
+    await page.close();
+    assert.deepEqual(errors, []);
+  });
+  return page;
+}
+
+for (const engine of [chromium, webkit]) {
+  test(engine.name(), async (t) => {
+    const browser = await engine.launch();
+    t.after(() => browser.close());
+
+    await t.test("Writing keeps the pixel titles, and reading works with a keyboard", async (t) => {
+      const page = await visit(browser, t);
+      await page.goto(host + "/");
+      await page.locator('.mast a[href="/blog/"]').click();
+      await page.locator(".posts h2").waitFor();
+      await page.evaluate(() => document.fonts.ready);
+      const titles = await page
+        .locator(".archive-title h1,.posts h2")
+        .evaluateAll((nodes) =>
+          nodes.map((el) => [
+            getComputedStyle(el).fontFamily,
+            getComputedStyle(el).fontVariationSettings,
+          ])
+        );
+      assert.ok(titles.length >= 2);
+      for (const [family] of titles) assert.match(family, /Geist Pixel/);
+      assert.match(titles[0][1], /ELSH["']? 1$/);
+      assert.equal(titles[1][1], "normal");
+      await page.locator(".formats summary").click();
+      await page.evaluate(() =>
+        Object.defineProperty(navigator, "clipboard", {
+          value: {
+            writeText: async (text) => {
+              window.copied = text;
+            },
+          },
+        })
+      );
+      await page.locator(".formats button").click();
+      await page.waitForFunction(() => window.copied);
+      assert.equal(
+        await page.evaluate(() => window.copied),
+        readFileSync("dist" + post + "article.md", "utf8")
+      );
+      await page.locator(".posts h2 a").click();
+      await page.locator(".open-menu").click();
+      await page.keyboard.press("Escape");
+      await page.locator(".open-menu:focus").waitFor();
+      await page.keyboard.press("Enter");
+      const id = "have-meaningful-error-messages";
+      await page.locator(`.outline a[href="#${id}"]`).press("Enter");
+      await page.locator("#" + id + ":focus").waitFor();
+      await page.locator(`.outline a[aria-current][href="#${id}"]`).waitFor({ state: "attached" });
+      await page.locator(".sketch a").first().click();
+      await page.locator("#picture[open]").waitFor();
+      await page.keyboard.press("Escape");
+      await page.locator("#picture[open]").waitFor({ state: "detached" });
+      await page.locator(".after .return").click();
+      await page.waitForURL(host + "/blog/");
+    });
+
+    await t.test(
+      "The landscape opens the selected frame and browser Back restores it",
+      async (t) => {
+        const page = await visit(browser, t, { width: 1440 });
+        await page.goto(host + "/");
+        await page.locator('.land[data-paused="true"] .motion:not([hidden])').waitFor();
+        await page.locator(".actor").click();
+        assert.equal(await page.locator(".land").getAttribute("data-character"), "photo");
+        await page.locator(".rail a").first().press("ArrowRight");
+        await page.keyboard.press("ArrowRight");
+        const selected = await page.locator('.rail a[aria-pressed="true"]').getAttribute("href");
+        await page.locator("#view").click();
+        await page.waitForURL(host + selected);
+        await page.locator(".enhanced").waitFor();
+        const id = selected.split("#")[1];
+        const current = page.locator(".album figure:not([hidden])");
+        assert.equal(await current.getAttribute("id"), id);
+        await page.keyboard.press("ArrowRight");
+        await page.waitForFunction((id) => location.hash !== "#" + id, id);
+        await page.goBack();
+        await page.locator("#" + id + ":visible").waitFor();
+        await page.goBack();
+        await page.waitForURL(host + "/");
+        assert.equal(await page.locator("#view").getAttribute("href"), host + selected);
+      }
+    );
+
+    await t.test(
+      "Without scripts a reader can reach a section, a download or a specific picture",
+      async (t) => {
+        const page = await visit(browser, t, { width: 320, script: false });
+        await page.goto(host + post);
+        await page.locator(".contents-link").click();
+        await page.locator('.outline a[href="#coming-back"]').click();
+        await page.waitForURL(host + post + "#coming-back");
+        await page.locator("#coming-back:target").waitFor();
+        assert.ok(
+          await page
+            .locator("#coming-back")
+            .evaluate((el) => el.getBoundingClientRect().top < innerHeight / 2)
+        );
+        await page.locator(".formats summary").click();
+        assert.ok(await page.locator('.formats a[type="text/markdown"]').isVisible());
+        await page.goto(host + "/");
+        await page.locator('[data-place="steam"]').click();
+        await page.locator("#steam:target").waitFor();
+        assert.equal(await page.locator(".album figure:visible").count(), 8);
+      }
+    );
+
+    if (engine === chromium)
+      await t.test("No axe violations or horizontal overflow in either color scheme", async (t) => {
+        const pages = ["/", "/blog/", post, "/photos/", "/photos/on-the-ridge/", "/about/", "/cv/"];
+        await Promise.all(
+          [390, 1440].map(async (width) => {
+            const page = await visit(browser, t, { width });
+            const checkPage = async (path) => {
+              await page.goto(host + path);
+              await page.addScriptTag({ path: axe });
+              const errors = await page.evaluate(async () => {
+                await document.fonts.ready;
+                const { violations } = await window.axe.run();
+                const issues = violations.map((v) => [v.id, v.nodes.map((n) => n.target)]);
+                if (document.documentElement.scrollWidth > innerWidth + 1)
+                  issues.push("horizontal overflow");
+                return issues;
+              });
+              assert.deepEqual(errors, [], width + " " + path + " " + JSON.stringify(errors));
+            };
+            for (const path of pages) {
+              // Keep navigation sequential within a tab, with one tab per color scheme.
+              // oxlint-disable-next-line no-await-in-loop
+              await checkPage(path);
+            }
+          })
+        );
+      });
+  });
+}

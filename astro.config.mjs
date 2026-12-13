@@ -9,13 +9,16 @@ import cloudflare from "@astrojs/cloudflare";
 export default defineConfig({
   site: "https://nebela.dev",
   integrations: [react()],
+  // Keep the text layout available on the first paint, including direct section links.
+  build: { inlineStylesheets: "always" },
 
-  prefetch: {
-    prefetchAll: true,
-    defaultStrategy: "viewport",
+  markdown: {
+    syntaxHighlight: false,
+    smartypants: false,
   },
 
   vite: {
+    ssr: { external: ["node:fs/promises", "node:path"] },
     plugins: [tailwindcss()],
     build: {
       minify: "esbuild",
@@ -33,5 +36,5 @@ export default defineConfig({
     },
   },
 
-  adapter: cloudflare()
+  adapter: cloudflare({ imageService: "compile" }),
 });

@@ -15,6 +15,7 @@
       "@/assets/*": ["src/assets/*"],
       "@/content/*": ["src/content/*"],
       "@/styles/*": ["src/styles/*"],
+      "@/scripts/*": ["src/scripts/*"],
       "@/lib/*": ["src/lib/*"]
     }
   }
