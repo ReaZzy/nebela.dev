@@ -19,6 +19,8 @@
   max-width: 56ch;
 }
 .intro [data-interest] {
+  font-weight: 520;
+  border-radius: 0.18em;
   display: inline;
   max-width: calc(100% - 1em);
   white-space: normal;
@@ -27,11 +29,11 @@
 .intro [data-interest]:disabled {
   cursor: text;
 }
-.intro [data-interest="code"] {
-  text-decoration-line: line-through;
-}
-.intro .interest-link:enabled:is(:hover, :focus-visible, [aria-pressed="true"]) {
+.intro [data-interest]:enabled {
   color: var(--fir);
+}
+.intro [data-interest][aria-pressed="true"] {
+  background-color: color-mix(in srgb, var(--fir) 10%, transparent);
 }
 :is(.intro, .cv header) .contact {
   margin-top: 0.55rem;

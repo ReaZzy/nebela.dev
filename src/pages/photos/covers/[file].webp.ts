@@ -16,7 +16,7 @@ export const GET: APIRoute<InferGetStaticPropsType<typeof getStaticPaths>> = asy
   const image = await sharp(source)
     .resize(width + 2 * left, height + 2 * top)
     .extract({ left, top, width, height })
-    .webp({ quality: 84 })
+    .webp({ quality: 76, effort: 6 })
     .toBuffer();
   return new Response(new Uint8Array(image), { headers: { "Content-Type": "image/webp" } });
 };

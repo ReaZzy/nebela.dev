@@ -1,7 +1,8 @@
-import { draw, interp, clamp, beat, phase, fract, mix } from "./math.js";
-import { grain } from "./texture.js";
+import type { Place, Frame } from "./types.ts";
+import { draw, interp, clamp, beat, phase, fract, mix } from "./math.ts";
+import { grain } from "./texture.ts";
 
-const rgbSwatch = (hex) => [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const rgbSwatch = (hex: string) => [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
 
 // End the sky softly before any foreground subject, house wire or power line.
 // This separate, loose boundary prevents the detailed ridge being stamped twice.
@@ -19,7 +20,13 @@ const openAir = {
 
 // A single underprint. Use the sky above the chosen shoreline and print it
 // progressively more faintly toward the title. All grain is fixed on the sheet.
-function* skyImpression(cfg, m, altitude, stock, dark) {
+function* skyImpression(
+  cfg: Place,
+  m: Frame,
+  altitude: number,
+  stock: (typeof import("./palette.ts").skyPalette)[Place["id"]],
+  dark: boolean
+) {
   const modest = navigator.hardwareConcurrency <= 4;
   const scale = modest
     ? Math.min(0.47, 332 / m.W, 247 / altitude)
@@ -31,7 +38,7 @@ function* skyImpression(cfg, m, altitude, stock, dark) {
   const [ink, mid, glow] = (dark ? stock.graphite : stock.paper).map(rgbSwatch);
   const negative = draw(500, 333);
   negative.imageSmoothingQuality = modest ? "medium" : "high";
-  negative.drawImage(pic, 0, 0, 500, 333);
+  negative.drawImage(pic as import("./types.ts").Photo, 0, 0, 500, 333);
   yield;
   const sky = negative.getImageData(0, 0, 500, 333).data;
   const [lo, hi] = range;
@@ -58,7 +65,7 @@ function* skyImpression(cfg, m, altitude, stock, dark) {
   const hot = cfg.id === "sunlight",
     dusk = cfg.id === "evening";
   const falloff = clamp((altitude - m.caption) * 0.44, 62, 162);
-  function paintRow(j) {
+  function paintRow(j: number) {
     const v = (j + 0.5) / h;
     const py = m.fromY(v * altitude - landTop);
     const at = clamp(py * (333 / 1333) - 0.5, 0, 331.99),

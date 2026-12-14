@@ -4,9 +4,9 @@ import { readFile, mkdir, writeFile, readdir } from "node:fs/promises";
 import sharp from "sharp";
 import { JSDOM, VirtualConsole } from "jsdom";
 import { chromium } from "playwright-core";
-import { PDFDocument, PDFHexString, PDFName } from "pdf-lib";
+import { PDFDocument, PDFDict, PDFHexString, PDFName } from "pdf-lib";
 
-const dataUrl = async (type, path) =>
+const dataUrl = async (type: string, path: string) =>
   `data:${type};base64,${(await readFile(path)).toString("base64")}`;
 const faces = [
   ["NText", "scripts/print/newsreader-420.ttf", "100 449"],
@@ -23,31 +23,35 @@ const fonts = await Promise.all(
 const style = fonts.join("\n") + (await readFile("scripts/print/article.css", "utf8"));
 const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined });
 
-async function print(slug) {
+async function print(slug: string) {
   const source = await readFile(`dist/blog/${slug}/index.html`, "utf8");
   const dom = new JSDOM(source, { virtualConsole: new VirtualConsole() });
   const doc = dom.window.document;
-  if (!doc.querySelector('link[rel="alternate"][type="application/pdf"]')) {
+  if (!doc.querySelector<HTMLLinkElement>('link[rel="alternate"][type="application/pdf"]')) {
     dom.window.close();
     return;
   }
   const { author, headline, description } = JSON.parse(
-    doc.querySelector('script[type="application/ld+json"]').textContent
+    doc.querySelector<HTMLElement>('script[type="application/ld+json"]')!.textContent
   );
-  const article = doc.querySelector("article");
-  const header = article.querySelector("header");
-  header.prepend(header.querySelector(".stamp"));
-  article.querySelectorAll(".permalink").forEach((link) => link.remove());
-  article.querySelectorAll("a.enlarge").forEach((link) => link.replaceWith(...link.childNodes));
-  article.querySelectorAll('[role="doc-backlink"]').forEach((link) => {
+  const article = doc.querySelector("article")!;
+  const header = article.querySelector("header")!;
+  header.prepend(header.querySelector<HTMLElement>(".stamp")!);
+  article.querySelectorAll<HTMLAnchorElement>(".permalink").forEach((link) => link.remove());
+  article
+    .querySelectorAll<HTMLAnchorElement>("a.enlarge")
+    .forEach((link) => link.replaceWith(...link.childNodes));
+  article.querySelectorAll<HTMLElement>('[role="doc-backlink"]').forEach((link) => {
     link.textContent = "↩";
   });
-  article.querySelectorAll("[tabindex]").forEach((el) => el.removeAttribute("tabindex"));
+  article
+    .querySelectorAll<HTMLElement>("[tabindex]")
+    .forEach((el) => el.removeAttribute("tabindex"));
   await Promise.all(
-    [...article.querySelectorAll("figure img")].map(async (img) => {
+    [...article.querySelectorAll<HTMLImageElement>("figure img")].map(async (img) => {
       img.removeAttribute("loading");
-      const src = img.getAttribute("src");
-      img.closest("figure").classList.add(src.split("/").pop().split(".")[0]);
+      const src = img.getAttribute("src")!;
+      img.closest("figure")!.classList.add(src.split("/").pop()!.split(".")[0]);
       const { format } = await sharp("dist" + src).metadata();
       img.src = await dataUrl(format === "svg" ? "image/svg+xml" : "image/" + format, "dist" + src);
     })
@@ -79,7 +83,7 @@ async function print(slug) {
         const canvas = document.createElement("canvas");
         canvas.width = img.naturalWidth;
         canvas.height = img.naturalHeight;
-        const ctx = canvas.getContext("2d");
+        const ctx = canvas.getContext("2d")!;
         ctx.filter = ink;
         ctx.drawImage(img, 0, 0);
         img.src = canvas.toDataURL();
@@ -102,7 +106,7 @@ async function print(slug) {
   pdf.setLanguage("en");
   const key = PDFName.of;
   for (const sheet of pdf.getPages()) sheet.node.set(key("Tabs"), key("S"));
-  const first = pdf.catalog.lookup(key("Outlines")).lookup(key("First"));
+  const first = pdf.catalog.lookup(key("Outlines"), PDFDict).lookup(key("First"), PDFDict);
   first.set(key("Title"), PDFHexString.fromText(headline));
   const file = await pdf.save({ useObjectStreams: false });
   const output = `blog/${slug}`;

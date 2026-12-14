@@ -5,10 +5,13 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
-    "check": "astro check",
-    "test": "astro build && node --test tests/site.test.mjs",
-    "test:browser": "astro build && node --test tests/browser.test.mjs",
-    "pdf": "astro build && node scripts/print/export.mjs",
+    "check": "astro check && bun run tsc --noEmit",
+    "tsc": "node node_modules/typescript7/bin/tsc",
+    "test": "astro build && node --test tests/site.test.ts && bun run test:oracles",
+    "test:oracles": "vitest run",
+    "test:gaps": "oracle-gaps --package . --source src/scripts/album.ts,src/scripts/reading-position.ts --contexts 2",
+    "test:browser": "astro build && node --test tests/browser.test.ts",
+    "pdf": "astro build && node scripts/print/export.ts",
     "astro": "astro",
     "lint": "oxlint src scripts tests",
     "format": "prettier --write .",
@@ -30,8 +33,12 @@
   "devDependencies": {
     "@astrojs/check": "0.9.12",
     "@mozilla/readability": "0.6.0",
+    "@tanstack/oracles": "0.0.7",
     "@types/hast": "3.0.5",
+    "@types/jsdom": "30.0.0",
+    "@types/node": "24.19.5",
     "axe-core": "4.14.1",
+    "fast-check": "4.11.0",
     "jsdom": "31.3.0",
     "oxlint": "1.97.0",
     "pdf-lib": "1.17.1",
@@ -39,6 +46,8 @@
     "prettier": "3.10.2",
     "prettier-plugin-astro": "1.1.2",
     "typescript": "6.0.3",
+    "typescript7": "npm:typescript@7.0.2",
+    "vitest": "5.1.2",
     "wrangler": "4.173.1"
   }
 }

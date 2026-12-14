@@ -1,8 +1,8 @@
-import { mix, smooth, phase, beat, fract, wave } from "./math.js";
+import { mix, smooth, phase, beat, fract, wave } from "./math.ts";
 
 // Each negative has two inks. The first describes relief, the second is
 // reserved for its subject.
-function inkScale(colors) {
+function inkScale(colors: string) {
   const values = colors.split(" ").map((c) => parseInt(c, 16));
   const table = new Uint8ClampedArray(256 * 3);
   for (let i = 0; i < 256; i++) {
@@ -13,7 +13,7 @@ function inkScale(colors) {
       table[3 * i + k] = mix((values[j] >> s) & 255, (values[j + 1] >> s) & 255, p - j);
     }
   }
-  return { table, glint: values.at(-1) };
+  return { table, glint: values.at(-1)! };
 }
 
 const rawPalette = {
@@ -43,7 +43,15 @@ const palette = Object.fromEntries(
   Object.entries(rawPalette).map(([id, ramps]) => [id, ramps.map(inkScale)])
 );
 
-function plateWeight(id, red, green, blue, l, x, y) {
+function plateWeight(
+  id: string,
+  red: number,
+  green: number,
+  blue: number,
+  l: number,
+  x: number,
+  y: number
+) {
   switch (id) {
     case "cottage":
       return smooth((green - blue - 4) / 24);
@@ -151,7 +159,13 @@ const skyPalette = {
   },
 };
 
-function crosswind(t, x, id, W, direction) {
+function crosswind(
+  t: number,
+  x: number,
+  id: keyof typeof skyPalette,
+  W: number,
+  direction: number
+) {
   let gust;
   if (id === "glacier")
     gust = phase(wave(t * 0.084 - Math.round((2 * x) / W) * 0.082), -0.89, 0.85);

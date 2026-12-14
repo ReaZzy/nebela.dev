@@ -13,6 +13,8 @@ import {
   nightInk,
   fg,
   saveForeground,
+  saveBackground,
+  crosswind,
   direction,
   rig,
   $,
@@ -32,7 +34,7 @@ import {
   hopHeight,
   bg,
   typing,
-} from "./engine.js";
+} from "./engine.ts";
 import {
   wave,
   phase,
@@ -52,25 +54,35 @@ import {
   xy,
   smooth,
   spring,
-} from "./math.js";
-import { onFeet } from "./rig.js";
+} from "./math.ts";
+import { onFeet } from "./rig.ts";
 // All distances in the animation are either source positions in the photograph,
 // CSS pixels on the ridge, or strokes in the character's 120-unit sketchbook.
+type Stop = { bottom: number; swimmer: boolean };
+export interface SeaRig {
+  land: SVGGElement;
+  swimmer: SVGGElement;
+  stroke: SVGElement;
+  bones: Element[];
+  hair: SVGElement;
+  eye: SVGElement;
+  clip: SVGElement;
+}
 const trek = {
   place: "",
   diveAt: -10,
   entering: false,
   stroke: 0,
-  spray: [],
+  spray: [] as { x: number; at: number; power: number }[],
   climb: 0,
   sail: 0,
-  flight: null,
+  flight: null as ReturnType<typeof landingAhead> | null,
   landedAt: -20,
   swimming: false,
   afloat: false,
   slide: 0,
-  previous: null,
-  last: null,
+  previous: null as Stop | null,
+  last: null as Stop | null,
 };
 function onLake() {
   return places[pick].id === "water";
@@ -78,8 +90,9 @@ function onLake() {
 function onCoast() {
   return places[pick].id === "cliff";
 }
-const roaming = () => kind === "travel" || kind === "run";
-function inWater(x) {
+const roaming = () =>
+  (kind === "travel" || kind === "run") && !document.body.classList.contains("archive");
+function inWater(x: number) {
   return onLake() || (onCoast() && x < map.toX(1040));
 }
 function waterLimit() {
@@ -87,7 +100,7 @@ function waterLimit() {
   // above the swans. The swimmer follows one level lane, even on ultrawide.
   return Math.min(H - 12 * u, onLake() ? map.toY(800) - 13 * u : Infinity);
 }
-function surfaceAt(x) {
+function surfaceAt(x: number) {
   const coast = onCoast();
   let lane = map.toY(coast ? 928 : 674);
   for (const [, , space] of map.room) lane = Math.max(lane, space + (roaming() ? -12 : 7) * u);
@@ -101,7 +114,7 @@ function skiffWidth() {
 }
 // Where a high ridge passes behind the caption, take a continuous path a
 // little farther down its face. Never move the photograph to clear the type.
-function trackHeight(x, y) {
+function trackHeight(x: number, y: number) {
   const shoulder = 17 * u;
   for (const [left, right, space] of map.room) {
     const away = Math.max(left - x, x - right, 0);
@@ -149,7 +162,7 @@ const iceLedge = [
   [520, 633],
   [530, 628],
 ];
-function trailY(x) {
+function trailY(x: number) {
   if (onLake()) return surfaceAt(x);
   if (places[pick].id === "glacier" && map.fromX(x) < 550) {
     // At the saddle, join the shelf to the ice continuously, even when
@@ -197,10 +210,10 @@ function courseLimits() {
   }
   return [left / W, right / W];
 }
-function onCourse(point) {
+function onCourse(point: number) {
   return clamp(point, ...courseLimits());
 }
-function splashAt(x, power) {
+function splashAt(x: number, power: number) {
   if (onCoast()) {
     // Foam belongs to the channel, away from the hull and the rock face.
     const inset = 33 * power * u;
@@ -250,7 +263,7 @@ function drawSpray() {
   }
   fg.restore();
 }
-function contactWake(x, y, travel, intensity) {
+function contactWake(x: number, y: number, travel: boolean, intensity: number) {
   const paper = !nightInk();
   const width = travel ? 42 : 62 * skiffWidth();
   saveForeground();
@@ -258,7 +271,14 @@ function contactWake(x, y, travel, intensity) {
   fg.scale(direction * u, u);
   fg.lineCap = "round";
   const waterColor = paper ? "#1e473d" : "#e0f3ef";
-  const stroke = (s, dy, len, weight, opacity, tone) => {
+  const stroke = (
+    s: number,
+    dy: number,
+    len: number,
+    weight: number,
+    opacity: number,
+    tone: string
+  ) => {
     fg.globalAlpha = opacity;
     fg.strokeStyle = tone;
     fg.lineWidth = weight;
@@ -288,7 +308,7 @@ let crestId = 0;
 function seaRig() {
   if (rig.sea) return rig.sea;
   const figure = $(".figure", flip);
-  const group = () => document.createElementNS(figure.namespaceURI, "g");
+  const group = () => document.createElementNS("http://www.w3.org/2000/svg", "g");
   const land = group();
   land.append(...figure.children);
   figure.append(land);
@@ -320,22 +340,22 @@ function seaRig() {
     (run ? "#CCF655" : "#83df9e") +
     '" stroke-width="3"/>' +
     "</g></g>";
-  const stroke = $(".strokePose", swimmer);
+  const stroke = $<SVGElement>(".strokePose", swimmer);
   const bones = [...stroke.children];
-  const face = rig.head.cloneNode(true);
+  const face = rig.head.cloneNode(true) as SVGElement;
   face.removeAttribute("transform");
   bones[5].appendChild(face);
   figure.appendChild(swimmer);
-  const hair = $(".hairTail", face),
-    eye = $(".blink", face);
-  const defs = document.createElementNS(figure.namespaceURI, "defs");
+  const hair = $<SVGElement>(".hairTail", face),
+    eye = $<SVGElement>(".blink", face);
+  const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
   defs.innerHTML = '<clipPath id="' + id + 'Bank"><path/></clipPath>';
   figure.prepend(defs);
-  const clip = $("path", defs);
+  const clip = $<SVGElement>("path", defs);
   rig.sea = { land, swimmer, stroke, bones, hair, eye, clip };
   return rig.sea;
 }
-function swimPose(x, y, delta) {
+function swimPose(x: number, y: number, delta: number) {
   const { land, swimmer, stroke, bones, hair, eye } = seaRig();
   land.style.display = "none";
   swimmer.style.display = "";
@@ -429,7 +449,7 @@ function swimPose(x, y, delta) {
   if (!entering || age > 0.39) contactWake(x, y, true, pull);
 }
 // The two quiet characters need somewhere dry for a camera and a laptop.
-function skiff(x, y) {
+function skiff(x: number, y: number) {
   saveForeground();
   fg.translate(x, y);
   fg.scale(direction * u * skiffWidth(), u);
@@ -457,7 +477,15 @@ function skiff(x, y) {
 
 // The same footfall that raises a knee advances the opposite hand. On steep
 // rock, solve for a hold on the contour, then convert it to torso coordinates.
-function climbingArm(x, shoulder, far, hx, hy, height, posture) {
+function climbingArm(
+  x: number,
+  shoulder: number[],
+  far: boolean,
+  hx: number,
+  hy: number,
+  height: number,
+  posture: number
+) {
   const phaseOfGrip = fract(footCycle + (far ? 0.5 : 0));
   const contact = 0.57;
   const swing = clamp((phaseOfGrip - contact) / (1 - contact));
@@ -486,10 +514,10 @@ function climbingArm(x, shoulder, far, hx, hy, height, posture) {
     wy,
   };
 }
-function legLength(run) {
+function legLength(run: boolean) {
   return (run ? 116 : 63) * (1 - (run ? 0.5 : 0.38) * trek.climb);
 }
-function availableRise(x, y, halfWidth) {
+function availableRise(x: number, y: number, halfWidth: number) {
   let cap = y + ctxTop - 110 * u;
   for (const [left, right, space] of map.room) {
     const away = Math.max(left - x - halfWidth, x - halfWidth - right, 0);
@@ -499,10 +527,10 @@ function availableRise(x, y, halfWidth) {
 }
 // Look down the actual route, stopping at the requested destination. A
 // single crag or a shallow dip should cost a step, never a deployment.
-function landingAhead(x, y) {
+function landingAhead(x: number, y: number) {
   const reach = Math.min(120, Math.abs(goal * W - x) / u);
   if (reach < 47) return null;
-  const drop = (n) => (trailY(x + direction * n * u) - y) / u;
+  const drop = (n: number) => (trailY(x + direction * n * u) - y) / u;
   if (drop(32) < 10) return null;
   let fall = 0,
     span = 0;
@@ -518,14 +546,14 @@ function landingAhead(x, y) {
   if (fall < 45 || span < 42 || fall < span * 0.4) return null;
   return { side: direction, end: (x + direction * span * u) / W };
 }
-function glide(x, y, delta) {
+function glide(x: number, y: number, delta: number) {
   if (kind !== "travel" || handoff) {
     trek.flight = null;
     return 0;
   }
   const room = availableRise(x, y, 77 * u) / u;
   const moving = !pressed && drive > 0.48 && time > restUntil;
-  if (!trek.flight && moving && room > 52 && time - trek.landedAt > 16) {
+  if (!trek.flight && moving && room > 52 && time - trek.landedAt > 9) {
     trek.flight = landingAhead(x, y);
   }
   let lift = 0;
@@ -540,7 +568,7 @@ function glide(x, y, delta) {
   const support = spring(trek.sail, lift, lift > trek.sail ? 6.4 : 7, delta);
   return Math.min(support, phase(room, 24, 55), clamp((room + 10) / 89));
 }
-function terrainStep(x, y, delta, wet) {
+function terrainStep(x: number, y: number, delta: number, wet: boolean) {
   if (
     wet &&
     !trek.swimming &&
@@ -563,7 +591,7 @@ function terrainStep(x, y, delta, wet) {
     trek.climb = trek.sail = trek.slide = 0;
     return 0;
   }
-  const front = (n) => trailY(x + direction * n * u);
+  const front = (n: number) => trailY(x + direction * n * u);
   const slope = (front(27) - front(-10)) / (37 * u);
   const faceSlope =
     (groundAt(x - 12 * direction * u) - groundAt(x + 30 * direction * u)) / (42 * u);
@@ -573,12 +601,14 @@ function terrainStep(x, y, delta, wet) {
   const amount = uphill * (0.6 + 0.4 * speed);
   trek.climb = delta ? spring(trek.climb, amount, 13, delta) : amount;
   trek.sail = glide(x, y, delta);
-  const ice = kind === "run" && places[pick].id === "glacier" && !handoff;
-  const coast = ice ? speed * phase(slope, 0.04, 0.32) * (1 - hopHeight) : 0;
+  const ice = roaming() && places[pick].id === "glacier" && !handoff;
+  const coast = ice
+    ? speed * phase(slope, 0.04, 0.32) * (1 - hopHeight) * (kind === "run" ? 1 : 0.55)
+    : 0;
   trek.slide = ice ? spring(trek.slide, coast, 7, delta) : 0;
   return trek.sail * (27 + 1.9 * wave(time, 0.54)) * u;
 }
-function canopy(x, baseY, spread) {
+function canopy(x: number, baseY: number, spread: number) {
   if (spread < 0.015) return;
   const roll = wave(time, 0.5) * 0.045;
   bg.save();
@@ -589,7 +619,7 @@ function canopy(x, baseY, spread) {
   const dx = -18 + 12 * spread;
   bg.lineCap = bg.lineJoin = "round";
   bg.globalAlpha = phase(spread, 0.01, 0.46);
-  const cord = (i, start, end) => {
+  const cord = (i: number, start: number, end: number) => {
     const sx = dx + i * width;
     bg.beginPath();
     bg.moveTo(start, end);
@@ -633,7 +663,7 @@ function canopy(x, baseY, spread) {
   }
   bg.restore();
 }
-function iceSkim(x, y) {
+function iceSkim(x: number, y: number) {
   const n = trek.slide;
   if (n < 0.04) return;
   saveForeground();
@@ -655,10 +685,10 @@ function iceSkim(x, y) {
   }
   fg.restore();
 }
-function landPose(x, y) {
+function landPose(x: number, y: number) {
   const leaving = handoff && trek.previous?.swimmer && roaming();
   const shore = leaving
-    ? 1 - phase(handoff.elapsed, 0.06, 0.69)
+    ? 1 - phase(handoff!.elapsed, 0.06, 0.69)
     : !handoff && onCoast() && roaming() && direction > 0
       ? 1 - phase(x, map.toX(1040), map.toX(1040) + 36 * u)
       : 0;
@@ -674,7 +704,7 @@ function landPose(x, y) {
       const level = leaving ? y : surfaceAt(x);
       const lip = 103 - dip + (level - y) / u;
       setSVG(clip, "d", "M-50 -128H170V" + round(lip) + "H-50Z");
-      land.setAttribute("clip-path", "url(#" + clip.parentElement.id + ")");
+      land.setAttribute("clip-path", "url(#" + clip.parentElement!.id + ")");
       if (shore > 0.45) contactWake(x, level, true, shore);
     } else {
       land.removeAttribute("transform");
@@ -686,7 +716,7 @@ function landPose(x, y) {
   if (trek.afloat) skiff(x, y);
   if (trek.slide > 0) iceSkim(x, y);
 }
-function travelGrip(x, hx, hy, height, posture) {
+function travelGrip(x: number, hx: number, hy: number, height: number, posture: number) {
   const grip = climbingArm(x, [46, 50], false, hx, hy, height, posture);
   const climb = trek.climb;
   const ex = mix(mix(42, grip.ex, climb), 32, trek.sail);
@@ -714,6 +744,115 @@ function travelGrip(x, hx, hy, height, posture) {
   setSVG(hand, "d", "M" + xy(wx, wy) + "l" + xy(2 * dx, 2 * dy));
 }
 
+function terrainAtmosphere(x: number, y: number, baseY: number) {
+  if (handoff || !map) return;
+  const id = places[pick].id;
+  const dark = nightInk();
+  const sourceX = map.fromX(x);
+
+  // Alpine dusk: warm sunset backlight halo as the actor crosses the bright saddle.
+  if (id === "evening") {
+    const saddle = beat(sourceX, 820, 1080, 1520, 1740);
+    if (saddle > 0.02) {
+      saveBackground();
+      const gy = baseY + 56 * u;
+      const r = 46 * u;
+      const g = bg.createRadialGradient(x, gy, 0, x, gy, r);
+      g.addColorStop(0, "rgba(255, 168, 106, " + (dark ? 0.28 : 0.18) * saddle + ")");
+      g.addColorStop(0.55, "rgba(255, 138, 86, " + (dark ? 0.12 : 0.07) * saddle + ")");
+      g.addColorStop(1, "rgba(255, 138, 86, 0)");
+      bg.fillStyle = g;
+      bg.fillRect(x - r, gy - r, r * 2, r * 2);
+      bg.restore();
+    }
+  }
+
+  // Irish hills: soft directional ground shadow stretching leftward away from the low sun.
+  if (id === "sunlight" && !trek.swimming && hopHeight < 0.05) {
+    saveBackground();
+    bg.translate(x - 16 * u, y + 1.5 * u);
+    bg.globalAlpha = dark ? 0.36 : 0.22;
+    bg.fillStyle = dark ? "#0b140d" : "#2f3d21";
+    bg.beginPath();
+    bg.ellipse(0, 0, 26 * u, 2.2 * u, 0, 0, fullTurn);
+    bg.fill();
+    bg.restore();
+  }
+
+  // Steep rock/ice climbing: tiny dislodged dust or snow flecks beneath the boots.
+  if (trek.climb > 0.42 && drive > 0.15 && !trek.swimming) {
+    saveForeground();
+    fg.fillStyle = id === "glacier" ? (dark ? "#dcf6ff" : "#5e8599") : dark ? "#b9c7c2" : "#3a4c47";
+    const strength = phase(trek.climb, 0.42, 0.85) * phase(drive, 0.15, 0.7);
+    for (let i = 0; i < 4; i++) {
+      const p = fract(time * 1.45 + i * 0.25 + rand(i + 40));
+      const r = rand(i + 12);
+      const px = x - direction * (6 + 16 * p + 8 * r) * u;
+      const py = y + (p * p * 18 - 4 * p * (1 - p) * 6) * u;
+      const sz = Math.max(1, (1.1 + 1.1 * r) * u);
+      fg.globalAlpha = strength * (1 - p) * 0.72;
+      fg.fillRect(px, py, sz, sz);
+    }
+    fg.restore();
+  }
+
+  // Rotorua: foreground steam veil drifting gently over the boots near active vents.
+  if (id === "steam" && !trek.swimming) {
+    const vents = [190, 543, 810, 1008, 1282];
+    let near = 0;
+    for (const vx of vents) near = Math.max(near, 1 - phase(Math.abs(sourceX - vx), 45, 195));
+    if (near > 0.04) {
+      saveForeground();
+      for (let i = 0; i < 2; i++) {
+        const p = fract(time * 0.26 + i * 0.5);
+        const a = near * beat(p, 0, 0.28, 0.58, 1) * (dark ? 0.22 : 0.26);
+        if (a <= 0.005) continue;
+        const wx = x + (-24 * p + 12 * wave(p + i)) * u;
+        const wy = y - (6 + 24 * p) * u;
+        const rx = (22 + 18 * p) * u,
+          ry = (7 + 8 * p) * u;
+        const g = fg.createRadialGradient(wx, wy, 0, wx, wy, rx);
+        g.addColorStop(0, "rgba(246, 236, 220, " + a + ")");
+        g.addColorStop(1, "rgba(246, 236, 220, 0)");
+        fg.fillStyle = g;
+        fg.save();
+        fg.translate(wx, wy);
+        fg.scale(1, ry / rx);
+        fg.beginPath();
+        fg.arc(0, 0, rx, 0, fullTurn);
+        fg.fill();
+        fg.restore();
+      }
+      fg.restore();
+    }
+  }
+
+  // Glacier & cold coast: rhythmic visible breath puffs drifting in the crosswind.
+  if ((id === "glacier" || (id === "cliff" && !trek.swimming)) && !trek.afloat) {
+    const cycle = fract(time / 3.4);
+    const p = clamp(cycle / 0.52);
+    if (p < 1) {
+      const a = beat(p, 0, 0.16, 0.42, 1) * (id === "glacier" ? 0.44 : 0.26);
+      if (a > 0.008) {
+        const windDrift = crosswind(time, x) * direction;
+        const bx = x + (direction * (11 + 10 * p) + windDrift * 18 * p) * u;
+        const by = baseY + (28 - 9 * p + 2 * wave(p * 1.4)) * u;
+        const r = (2.4 + 6.8 * out(p)) * u;
+        saveForeground();
+        const g = fg.createRadialGradient(bx, by, 0, bx, by, r);
+        const rgb = dark ? "225, 246, 255" : "248, 253, 255";
+        g.addColorStop(0, "rgba(" + rgb + ", " + a + ")");
+        g.addColorStop(1, "rgba(" + rgb + ", 0)");
+        fg.fillStyle = g;
+        fg.beginPath();
+        fg.arc(bx, by, r, 0, fullTurn);
+        fg.fill();
+        fg.restore();
+      }
+    }
+  }
+}
+
 export {
   trek,
   roaming,
@@ -730,6 +869,7 @@ export {
   swimPose,
   landPose,
   drawSpray,
+  terrainAtmosphere,
   climbingArm,
   travelGrip,
 };

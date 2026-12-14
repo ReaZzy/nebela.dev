@@ -1,12 +1,19 @@
-import { mix, phase, interp, draw, clamp, beat } from "./math.js";
-import { grain } from "./texture.js";
-import { palette, plateWeight } from "./palette.js";
+import type { Place, Frame, Brush, Photo } from "./types.ts";
+import { mix, phase, interp, draw, clamp, beat } from "./math.ts";
+import { grain } from "./texture.ts";
+import { palette, plateWeight } from "./palette.ts";
 
 // The matte carries the full Select Landscape silhouette, including
 // overhangs and gaps between branches. Only the walker needs a single path.
 // Follow the closest half-coverage crossing to the surveyed route, so the
 // walker never climbs onto the gull, a lone branch, or a distant skyline.
-function traceTerrain(cfg, frame, pixels, w, h) {
+function traceTerrain(
+  cfg: Place,
+  frame: Frame,
+  pixels: ImageData["data"] | undefined,
+  w: number,
+  h: number
+) {
   const edge = new Float32Array(w);
   const reach = (15 * (frame.toY(1) - frame.toY(0)) * h) / frame.H;
   for (let x = 0; x < w; x++) {
@@ -43,18 +50,19 @@ function traceTerrain(cfg, frame, pixels, w, h) {
 
 // Tall crops can start above the file. Clip the source explicitly so the
 // HTML image and bitmap paths keep the preview's scale and waterline.
-function exposePaper(plate, photo, [x, y, w, h]) {
+function exposePaper(plate: Brush, photo: Photo, [x, y, w, h]: number[]) {
   const { width, height } = plate.canvas;
   const top = Math.max(0, -y);
   const offset = (top * height) / h;
   plate.drawImage(photo, x, y + top, w, h - top, 0, offset, width, height - offset);
 }
-function* inkRows(frame, cfg, dark, dpr) {
-  const { pic: photo, sx, sy, sw, sh, W, H } = frame;
+function* inkRows(frame: Frame, cfg: Place, dark: boolean, dpr: number) {
+  const { pic, sx, sy, sw, sh, W, H } = frame;
   // Keep the full-resolution silhouette and ink grid. Only the colour wash
   // comes from the smaller album image, whose aspect ratio can round slightly.
-  const scaleX = photo.width / frame.matte.width;
-  const scaleY = photo.height / frame.matte.height;
+  const photo = pic as Photo;
+  const scaleX = photo.width / frame.matte!.width;
+  const scaleY = photo.height / frame.matte!.height;
   const region = [sx * scaleX, sy * scaleY, sw * scaleX, sh * scaleY];
   const factor = Math.min(
     2.5,
@@ -88,7 +96,7 @@ function* inkRows(frame, cfg, dark, dpr) {
   // Use exactly the same sampling transform for both. Reuse the blur
   // canvas after reading it. Alpha is coverage. Grey is the local material
   // (water, vegetation, snow or rock), used to place the light.
-  let selection;
+  let selection: ImageData["data"] | undefined;
   if (frame.matte?.width) {
     soft.clearRect(0, 0, w, h);
     soft.imageSmoothingQuality = "high";
@@ -144,7 +152,7 @@ function* inkRows(frame, cfg, dark, dpr) {
     saxer = id === "saxer",
     warm = id === "cottage" || id === "sunlight";
 
-  function printRow(y) {
+  function printRow(y: number) {
     const sourceY = Y[y];
     const channel = 1 - phase(sourceY, 508, 565);
     const lakeFog = 1 - phase(sourceY, 499, 683);
@@ -177,7 +185,7 @@ function* inkRows(frame, cfg, dark, dpr) {
       const weight = water
         ? channel
         : cliff
-          ? near * west[x] + east[x] * far
+          ? near * west![x] + east![x] * far
           : plateWeight(id, r, g, b, avg, X[x], sourceY);
       let stock = weight;
       if (selection) {
@@ -185,7 +193,7 @@ function* inkRows(frame, cfg, dark, dpr) {
         else if (saxer) stock *= material;
         else if (warm) stock *= 0.88 + 0.12 * material;
       }
-      const hull = cliff ? boat[x] * hullHeight : 0;
+      const hull = cliff ? boat![x] * hullHeight : 0;
       const exposure = clamp((l - black + detail * (l - avg)) / (white - black));
       const lift = hull ? mix(exposure, clamp((l - 64 + 0.48 * (l - avg)) / 84), hull) : exposure;
       const t = clamp(lift + accentStrength * lift * (1 - lift));
@@ -197,12 +205,12 @@ function* inkRows(frame, cfg, dark, dpr) {
       // bank in the air behind the boat and the near chop, with the darkest
       // feathers printed at full density across the fog.
       if (cliff && X[x] < 1140 && sourceY < 943) {
-        const sea = inlet[x] * (1 - hull * phase(l, 142, 57));
+        const sea = inlet![x] * (1 - hull * phase(l, 142, 57));
         opacity *= 1 - sea * seaFade;
       }
       if (water && sourceY < 683) {
         const fog = phase(l, 54, 112) * lakeFog;
-        opacity *= 1 - fog * haze[x];
+        opacity *= 1 - fog * haze![x];
       }
       if (saxer && selection && material < 1) {
         opacity *= mix(phase(sourceY, 259, 420), 1, material);
@@ -248,7 +256,7 @@ function* inkRows(frame, cfg, dark, dpr) {
   wash.putImageData(src, 0, 0);
   return { print: wash.canvas, pixels: src, edge: raw, feet };
 }
-function ground(raw, w, h) {
+function ground(raw: Float32Array, w: number, h: number) {
   const result = new Float32Array(w),
     r = Math.max(2, Math.floor(w * 0.007));
   for (let i = 0; i < w; i++) {
@@ -266,7 +274,7 @@ function ground(raw, w, h) {
   return result;
 }
 
-function* paperScreen(print, W, H, dark) {
+function* paperScreen(print: CanvasImageSource, W: number, H: number, dark: boolean) {
   // One fixed screen for the whole ridge. Keep the photograph's alpha
   // intact so even the first grey impression has the final silhouette.
   const w = Math.min(W, 800, Math.round(Math.sqrt((320000 * W) / H)));

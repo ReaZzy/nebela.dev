@@ -1,15 +1,3 @@
----
-const pixels = [
-  ...Array.from({ length: 9 }, (_, column) => [column, 0]),
-  [7, -1],
-  [6, -2],
-  [5, -3],
-  [7, 1],
-  [6, 2],
-  [5, 3],
-];
----
-
 <svg
   class="pen-arrow forward"
   aria-hidden="true"
@@ -17,15 +5,8 @@ const pixels = [
   viewBox="0 0 52 36"
   fill="currentColor"
 >
-  {pixels.map(([column, row], i) => (
-    <rect
-      x={4 + column * 5}
-      y={16 + row * 5}
-      width="5.1"
-      height="5"
-      style={{ "--column": column, "--scatter": i % 2 ? "7px" : "-7px" }}
-    />
-  ))}
+  <path d="M4 16h40v5H4Z" />
+  <path d="M39 16h10v5H39ZM39 11h5v5h-5ZM34 6h5v5h-5ZM29 1h5v5h-5ZM39 21h5v5h-5ZM34 26h5v5h-5ZM29 31h5v5h-5Z" />
 </svg>
 
 <style>
@@ -39,16 +20,5 @@ const pixels = [
   :global(.posts) svg {
     width: 0.88em;
     vertical-align: 0.035em;
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    :global(a:is(:hover, :focus-visible, :active)) rect {
-      animation: scatter 245ms ease-in-out calc(var(--column) * 18ms);
-    }
-  }
-  @keyframes scatter {
-    35% {
-      transform: translateY(var(--scatter));
-      opacity: 0.28;
-    }
   }
 </style>

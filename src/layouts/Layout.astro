@@ -1,7 +1,16 @@
 ---
+import {
+  inline,
+  registerFonts,
+  preparePage,
+  loadScene,
+  restoreScroll,
+} from "@/scripts/first-paint";
+import pixel from "@/assets/geist-pixel-latin.woff2?inline";
+import sans from "@/assets/geist-latin.woff2?inline";
 import { ClientRouter } from "astro:transitions";
 import { ME, absolute } from "@/constants/me";
-import { skyPalette } from "@/scripts/scene/palette.js";
+import { skyPalette } from "@/scripts/scene/palette.ts";
 import "@/styles/global.css";
 import "@/styles/motion.css";
 
@@ -31,9 +40,11 @@ const swatches = Object.fromEntries(
 const edges = Object.entries(skyPalette)
   .map(
     ([id, { paper, graphite }]) =>
-      `[data-scene="${id}"]{--sky-edge:light-dark(#${paper[0]},#${graphite[0]});--land-edge:light-dark(#${paper[2]},#${graphite[2]})}`
+      `[data-scene="${id}"]{--sky-edge:light-dark(#${paper[0]},#${graphite[0]});}`
   )
   .join("");
+const faces = [["Geist Latin", sans, "100 900"]];
+if (page !== "reader") faces.push(["Geist Pixel Latin", pixel, "400"]);
 const error = page === "lost";
 const morphable = page === "cover" || page === "archive" || page === "profile";
 const path = error ? "" : Astro.url.pathname.replace(/\/?$/, "/");
@@ -47,9 +58,9 @@ const preview = image || `/og/${path.slice(1, -1) || "home"}.png`;
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <link rel="preload" href="/fonts/text.js" as="script" />
-    {page !== "reader" && <link rel="preload" href="/fonts/pixel.js" as="script" />}
-    <!-- Opt in before external stylesheets load so the browser can start the page transition. -->
+    <link rel="preload" href="/fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin />
+    <script is:inline set:html={inline(registerFonts, faces)} />
+    <!-- Set the page background before the first navigation snapshot. -->
     <style is:inline>
       html[data-theme="dark"] {
         color-scheme: dark;
@@ -66,60 +77,8 @@ const preview = image || `/og/${path.slice(1, -1) || "home"}.png`;
       }
     </style>
     {landscape && <style is:inline set:html={edges} />}
-    <script is:inline>
-      // Match the saved theme before first paint, even if the storage API is blocked.
-      (() => {
-        const root = document.documentElement;
-        root.dataset.js = "";
-        if (performance.getEntriesByType("navigation")[0]?.type === "reload")
-          root.dataset.reload = "";
-        window.addEventListener("pagereveal", (event) => {
-          if (event.viewTransition) root.dataset.navigation = "";
-        });
-        let theme;
-        try {
-          theme = localStorage.getItem("theme");
-        } catch {}
-        document.documentElement.dataset.theme =
-          theme === "light" || theme === "dark"
-            ? theme
-            : matchMedia("(prefers-color-scheme: dark)").matches
-              ? "dark"
-              : "light";
-      })();
-    </script>
-    {landscape && <script is:inline define:vars={{ swatches, cover: page === "cover" }}>
-      // Discover the actual negative and mask before fonts and the landscape
-      // module finish downloading. The preview and toolbar use this same id.
-      if (!document.querySelector(".land[data-persisted]")) {
-        const root = document.documentElement;
-        let stored;
-        try {
-          stored = sessionStorage.getItem("reading-scene");
-        } catch {}
-        const saved = cover
-          ? (new URLSearchParams(location.search).get("scene") ?? history.state?.scene ?? stored)
-          : stored;
-        const id = typeof saved === "string" && Object.hasOwn(swatches, saved) ? saved : "cottage";
-        root.dataset.scene = id;
-        if (cover) {
-          root.style.setProperty("--scene-green", swatches[id][0]);
-          root.style.setProperty("--scene-key", swatches[id][1]);
-        }
-        if (!matchMedia("(forced-colors: active), print").matches) {
-          // Reuse these exact requests. Some engines download a fetch
-          // preload a second time when the module requests the same URL.
-          const pair = Promise.all([
-            fetch("/photos/" + id + "-small.webp", { priority: "high" }),
-            fetch("/scenes/" + id + ".png", { priority: "high" }),
-          ]);
-          window.landscapeRequest = { id, pair };
-          pair.catch(() => {}); // The module handles a failed or unavailable network.
-        }
-      }
-    </script>}
-    <script is:inline src="/fonts/text.js"></script>
-    {page !== "reader" && <script is:inline src="/fonts/pixel.js"></script>}
+    <script is:inline set:html={inline(preparePage)} />
+    {landscape && <script is:inline set:html={inline(loadScene, swatches, page === "cover")} />}
     {morphable && <ClientRouter fallback="swap" />}
     <title>{title}</title>
     <meta name="description" content={description} />
@@ -176,6 +135,15 @@ const preview = image || `/og/${path.slice(1, -1) || "home"}.png`;
     </a>
     <slot />
     <script>
+      // Some touch browsers only apply :active after the finger lifts.
+      document.addEventListener("pointerdown", (event) => {
+        if (event.pointerType !== "touch" || !(event.target instanceof Element)) return;
+        const link = event.target.closest("a[href], button:enabled, summary");
+        if (!link) return;
+        link.setAttribute("data-tapped", "");
+        window.setTimeout(() => link.removeAttribute("data-tapped"), 290);
+      });
+
       // Only late images need their own reveal. Cached images arrive with
       // their layout, and subsequent album changes use the gallery dissolve.
       if (
@@ -186,7 +154,7 @@ const preview = image || `/og/${path.slice(1, -1) || "home"}.png`;
           ".frame img, .cover-thumbnail img, .photo-index img, .sketch img, .album figure:not([hidden]) img"
         );
         for (const image of images) {
-          if (image.complete) continue;
+          if (image.complete || image.naturalWidth) continue;
           image.dataset.developing = "";
           const reveal = () => delete image.dataset.developing;
           image.addEventListener("load", reveal, { once: true });
@@ -194,37 +162,6 @@ const preview = image || `/og/${path.slice(1, -1) || "home"}.png`;
         }
       }
     </script>
-    <script is:inline>
-      // Some engines restore before the new document is tall enough. Apply
-      // the last offset only to a reload of this exact URL, never Back or links.
-      (() => {
-        const key = "reload-position";
-        window.addEventListener("pagehide", () => {
-          try {
-            sessionStorage.setItem(key, JSON.stringify([location.href, scrollY]));
-          } catch {}
-        });
-        if (!document.documentElement.hasAttribute("data-reload")) return;
-        try {
-          const [url, y] = JSON.parse(sessionStorage.getItem(key) || "[]");
-          sessionStorage.removeItem(key);
-          if (url !== location.href || !Number.isFinite(y)) return;
-          history.scrollRestoration = "manual";
-          window.scrollTo(0, y);
-          // A fragment can otherwise scroll a second time when images finish.
-          const target = document.getElementById(location.hash.slice(1));
-          if (target) target.style.scrollMarginTop = target.getBoundingClientRect().top + "px";
-          window.addEventListener(
-            "pageshow",
-            () =>
-              requestAnimationFrame(() => {
-                history.scrollRestoration = "auto";
-                if (target) target.style.removeProperty("scroll-margin-top");
-              }),
-            { once: true }
-          );
-        } catch {}
-      })();
-    </script>
+    <script is:inline set:html={inline(restoreScroll)} />
   </body>
 </html>

@@ -1,20 +1,20 @@
 @font-face {
-  font-family: "Geist fallback";
+  font-family: "Geist";
   src: url(/fonts/geist.woff2) format("woff2");
   font-weight: 100 900;
-  font-display: optional;
+  font-display: swap;
 }
 @font-face {
-  font-family: "Mono fallback";
+  font-family: "Mono";
   src: url(/fonts/geist-mono.woff2) format("woff2");
   font-weight: 100 900;
-  font-display: optional;
+  font-display: swap;
 }
 @font-face {
-  font-family: "Geist Pixel fallback";
+  font-family: "Geist Pixel";
   src: url(/fonts/GeistPixelVF.woff2) format("woff2");
   font-weight: 400;
-  font-display: optional;
+  font-display: swap;
 }
 :root {
   color-scheme: light dark;
@@ -26,9 +26,9 @@
   --tint: #e4efe5;
   --code: #edf0e9;
   --rule: #cbd5ca;
-  --mono: Mono, "Mono fallback", ui-monospace, monospace;
-  --pixel: "Geist Pixel", "Geist Pixel fallback", var(--mono);
-  --sans: Geist, "Geist fallback", Arial, sans-serif;
+  --mono: Mono, ui-monospace, monospace;
+  --pixel: "Geist Pixel Latin", "Geist Pixel", var(--mono);
+  --sans: "Geist Latin", Geist, Arial, sans-serif;
   --frame: min(100vw - 2 * clamp(20px, 5.5vw, 80px), 66rem);
   font-family: var(--sans);
   background: var(--paper);
@@ -79,8 +79,27 @@ body {
   line-height: 1.55;
   letter-spacing: -0.012em;
   font-weight: 420;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
   min-height: 100svh;
+  min-height: 100dvh;
+  background-color: var(--paper);
   overflow-wrap: break-word;
+}
+/* Keep the paper behind Safari's translucent controls. Only content
+   needs to stay inside the cutout and home indicator. */
+@media screen and (pointer: coarse) {
+  body:is(.reader, .photos, .cv) {
+    min-height: max(100dvh, var(--screen-height, 100lvh) - var(--safe-top));
+    padding-bottom: var(--safe-bottom);
+  }
+  body > .field,
+  body > .spread {
+    max-width: calc(
+      100% - 2 * max(env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px))
+    );
+    margin-inline: auto;
+  }
 }
 :where(button, a, summary) {
   touch-action: manipulation;
@@ -371,7 +390,7 @@ a .external {
     --frame: min(100vw - 2.5rem, 36rem);
   }
   .mast {
-    padding-top: max(1rem, env(safe-area-inset-top));
+    padding-top: max(1rem, var(--safe-top));
     gap: 0.25rem 1rem;
   }
   .mast nav {

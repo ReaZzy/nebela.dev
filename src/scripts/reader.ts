@@ -1,3 +1,4 @@
+import { readingPosition } from "./reading-position";
 import { attachZoom } from "./zoom";
 import trails from "@/content/reading-trail.json";
 
@@ -141,13 +142,7 @@ function refresh(now: number) {
       section.top = section.heading.getBoundingClientRect().top + position;
     measureSections = false;
   }
-  const done = distance - position < 2;
-  // Track the anchor just below the sticky bar. A viewport percentage
-  // skips a chapter when its first subheading immediately follows it.
-  const threshold = inset + 44;
-  const current =
-    (done ? sections.at(-1) : sections.findLast(({ top }) => top <= position + threshold)) ??
-    sections[0];
+  const { current, fraction } = readingPosition(sections, position, distance, inset);
   if (current !== active) {
     for (const { row, branch, expand } of groups) {
       const reading = row.contains(current.link);
@@ -164,7 +159,7 @@ function refresh(now: number) {
     // Let the browser lay out the newly expanded row before reading the pane.
     if (!compact) requestAnimationFrame(revealCurrent);
   }
-  drawProgress(done ? 1 : Math.max(0, position / Math.max(1, distance)), now);
+  drawProgress(fraction, now);
 }
 
 function queue() {

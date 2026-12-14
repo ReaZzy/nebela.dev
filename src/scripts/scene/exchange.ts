@@ -1,8 +1,20 @@
-import { clamp, phase, mix, rand, draw, smooth } from "./math.js";
+import type { Previous } from "./types.ts";
+import { clamp, phase, mix, rand, draw, smooth } from "./math.ts";
 // Develop a whole character at a time. Ink at the lip of an ascending
 // ridge sets from the foot up. A receding peak clears in the other direction.
 // Every mark keeps the very same coordinates in both exposures.
-function exchangeTimes(old, target, w, h, height, sheetDelay, across, a, b, W) {
+function exchangeTimes(
+  old: Previous,
+  target: Float32Array,
+  w: number,
+  h: number,
+  height: number,
+  sheetDelay: Float32Array,
+  across: number,
+  a: Uint32Array,
+  b: Uint32Array,
+  W: number
+) {
   const size = clamp(W * 0.0057, 4.35, 6.12);
   const dx = Math.max(1, (size * 0.602 * w) / W);
   const dy = Math.max(1, (size * 1.04 * h) / height);
@@ -41,7 +53,14 @@ function exchangeTimes(old, target, w, h, height, sheetDelay, across, a, b, W) {
 }
 
 // This canvas keeps the original fixed ink coordinates throughout the turn.
-export function dissolve(old, ink, W, H, dir, dpr) {
+export function dissolve(
+  old: Previous,
+  ink: { print: CanvasImageSource; edge: Float32Array },
+  W: number,
+  H: number,
+  dir: number,
+  dpr: number
+) {
   const height = Math.max(old.H, H);
   // Only the moving dissolve uses a lighter buffer. Its final frame is
   // replaced with the full-resolution ink canvas.
@@ -49,7 +68,7 @@ export function dissolve(old, ink, W, H, dir, dpr) {
   const w = Math.ceil(W * density),
     h = Math.ceil(height * density);
   const ctx = draw(w, h);
-  const plane = (print, size) => {
+  const plane = (print: CanvasImageSource, size: number) => {
     ctx.clearRect(0, 0, w, h);
     ctx.drawImage(print, 0, h - (size * h) / height, w, (size * h) / height);
     return new Uint32Array(ctx.getImageData(0, 0, w, h).data.buffer);
@@ -71,7 +90,7 @@ export function dissolve(old, ink, W, H, dir, dpr) {
   const onset = exchangeTimes(old, target, w, h, height, sheetDelay, across, a, b, W);
   const fade = Float32Array.from({ length: 41 }, (_, i) => smooth(i / 40));
   img.set(a);
-  function paint(elapsed) {
+  function paint(elapsed: number) {
     // Only a narrow range of marks is wet at once. Preserve the colour
     // of partially covered edge pixels against transparent paper.
     const now = Math.round(elapsed * 255);

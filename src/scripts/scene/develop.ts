@@ -1,28 +1,30 @@
-import { writeCachedLand } from "./cache.js";
-import { composition } from "./frame.js";
-import { draw } from "./math.js";
-import { inkRows, paperScreen } from "./print.js";
-import { skyImpression } from "./sky.js";
-import { skyPalette } from "./palette.js";
-import { cloudStamp } from "./texture.js";
-import { weather } from "./weather.js";
-import { dissolve } from "./exchange.js";
+import type { Job, Decoded, Live } from "./types.ts";
+import { writeCachedLand } from "./cache.ts";
+import { composition } from "./frame.ts";
+import { draw } from "./math.ts";
+import { inkRows, paperScreen } from "./print.ts";
+import { skyImpression } from "./sky.ts";
+import { skyPalette } from "./palette.ts";
+import { cloudStamp } from "./texture.ts";
+import { weather } from "./weather.ts";
+import { dissolve } from "./exchange.ts";
 
 // No DOM reads here. Both renderers use exactly the same projection, pixel
 // density, palettes, grain and timing. Only the fallback yields between batches.
-export function* develop(input) {
+export function* develop(input: Decoded) {
   const { cfg, altitude, dpr, dark, opening, previous, dir, fxHeight, density } = input;
   const frame = composition(input);
   const { W, H } = frame;
-  const { pixels, ...ink } = input.cached || (yield* inkRows(frame, cfg, dark, dpr));
+  const fresh = input.cached ? undefined : yield* inkRows(frame, cfg, dark, dpr);
+  const ink = input.cached ?? fresh!;
   const skyPixels = input.cached
     ? null
     : yield* skyImpression(cfg, frame, altitude, skyPalette[cfg.id], dark);
   const sky = skyPixels && draw(skyPixels.width, skyPixels.height, false);
-  sky?.putImageData(skyPixels, 0, 0);
-  const screen = opening ? yield* paperScreen(ink.print, W, H, dark) : null;
+  sky?.putImageData(skyPixels!, 0, 0);
+  const screen = opening ? yield* paperScreen(ink.print!, W, H, dark) : null;
   yield;
-  let turn = previous && dissolve(previous, ink, W, H, dir, dpr);
+  let turn = previous && dissolve(previous, { print: ink.print!, edge: ink.edge! }, W, H, dir, dpr);
   const overlay = turn?.paint(0);
   yield;
   const air = draw(Math.floor(W * density), Math.floor(fxHeight * density), false);
@@ -34,20 +36,22 @@ export function* develop(input) {
   if (!opening && typeof document === "undefined") animate(input.time, 1);
   const { width, height } = input.matte ?? input.pic;
   const size = { width, height };
-  if (input.cacheKey) {
+  if (input.cacheKey && fresh && skyPixels) {
     // The paint pass already produced these pixels. Reuse them directly,
     // keeping only copies of the paths that transfer to the actor.
     writeCachedLand(input.cacheKey, {
-      print: pixels,
+      print: fresh.pixels,
       sky: skyPixels,
-      edge: ink.edge.slice(),
-      feet: ink.feet.slice(),
+      edge: fresh.edge.slice(),
+      feet: fresh.feet.slice(),
       size,
       taps: highlights.taps,
     });
   }
   return {
-    ...ink,
+    print: ink.print,
+    edge: ink.edge,
+    feet: fresh?.feet,
     taps: highlights.taps,
     chimney,
     size,
@@ -56,8 +60,8 @@ export function* develop(input) {
     overlay,
     timing: turn?.timing,
     air: air.canvas,
-    paint(layer, time, alpha) {
-      if (layer === "overlay") return turn.paint(time);
+    paint(layer: "air" | "overlay", time: number, alpha = 1) {
+      if (layer === "overlay") return turn!.paint(time);
       turn = null;
       animate(time, alpha);
       return air.canvas;
@@ -65,7 +69,7 @@ export function* develop(input) {
   };
 }
 
-async function decode(blob) {
+async function decode(blob: Blob) {
   const image = new Image();
   image.src = URL.createObjectURL(blob);
   try {
@@ -80,7 +84,7 @@ async function decode(blob) {
 // batches, even on a browser without a usable canvas worker.
 function yieldTask() {
   if (globalThis.scheduler?.yield) return globalThis.scheduler.yield();
-  return new Promise((resolve) => {
+  return new Promise<void>((resolve) => {
     const { port1, port2 } = new MessageChannel();
     port1.onmessage = () => {
       port1.close();
@@ -91,17 +95,20 @@ function yieldTask() {
   });
 }
 
-export async function localPrint(input, current) {
+export async function localPrint(input: Job, current: () => boolean) {
   if (!input.cached) {
     const [pic, matte] = await Promise.all([decode(input.pic), decode(input.matte)]);
-    input = { ...input, pic, matte };
+    return run({ ...input, pic, matte }, current);
   }
+  return run(input, current);
+}
+async function run(input: Decoded, current: () => boolean) {
   const job = develop(input);
   const budget = input.morph ? 4 : 5;
   let start = performance.now();
   while (current()) {
     const next = job.next();
-    if (next.done) return next.value;
+    if (next.done) return next.value as Live;
     if (performance.now() - start < budget) continue;
     // Keep input and animation frames responsive without worker support.
     // oxlint-disable-next-line no-await-in-loop

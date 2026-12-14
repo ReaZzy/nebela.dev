@@ -23,18 +23,19 @@ import "@/styles/profile.css";
           I’m interested in software architecture, distributed systems, and applied AI.{" "}
           <span class="keep">
             I{" "}
-            <button type="button" disabled class="interest-link" data-interest="code">
-              use nvim btw,
+            <button type="button" disabled data-interest="code">
+              use nvim btw
             </button>
+            ,
           </span>{" "}
           <span class="keep">
-            <button type="button" disabled class="interest-link" data-interest="run">
+            <button type="button" disabled data-interest="run">
               run marathons
             </button>
             ,
           </span>{" "}
           <span class="keep">
-            <button type="button" disabled class="interest-link" data-interest="photo">
+            <button type="button" disabled data-interest="photo">
               enjoy photography
             </button>
             ,
@@ -73,16 +74,21 @@ import "@/styles/profile.css";
   </div>
   <template id="reading-prop">
     <svg xmlns="http://www.w3.org/2000/svg">
-      <g class="book" stroke-width="1.7" stroke-linejoin="round">
-        <path d="M66 51 84 57 103 50 98 72 80 77 63 71Z" fill="#b65c39" stroke="#572f20" />
-        <path
-          d="M67 52 69 48Q80 49 84 55Q93 48 102 48L102 52 84 58Z"
-          fill="#fff1cd"
-          stroke="#765338"
-        />
-        <path d="M84 58 80 76M68 57 78 60M68 61 74 63" stroke="#ffda94" />
-        <path d="M64 68 69 69" stroke="#F3F0E7" stroke-width="4" />
-        <path d="M94 51 93 60 96 58 98 60 99 50Z" fill="#285346" />
+      <g class="book" stroke-linejoin="round">
+        <path d="M66 51 69 48Q80 49 84 55Q94 48 102 48L103 51" fill="#fffdf7" stroke="#766f65" />
+        <path d="M84 57 103 50 99 71 80 78Z" fill="#e1dfd7" stroke="#353832" stroke-width="1.3" />
+        <!-- Draw the cover flat, then tilt it into the reader's hand. -->
+        <g transform="matrix(1 .333 -.19 1 66 51)">
+          <path d="M0 0H18V21H0Z" fill="#fffdf8" stroke="#353832" stroke-width="1.2" />
+          <path d="M1 1H17" stroke="#ce1438" stroke-width="1.2" stroke-linecap="butt" />
+          <path d="M1 2.5H17V11H1Z" fill="#ce1438" />
+          <path d="M3 4.5H11M3 6.7H15M3 8.9H13" stroke="white" stroke-width="1.1" />
+          <path
+            d="M2 19 4 16Q3 13 8 12L11 10 13 11 16 12.5 15 13.5 12 13.5 15 15 10 14.5 6 16 4 19Z"
+            fill="#343437"
+          />
+        </g>
+        <path d="M64 68 68 69" stroke="#f3f0e7" stroke-width="4" />
       </g>
     </svg>
   </template>

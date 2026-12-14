@@ -195,6 +195,9 @@
     animation: var(--entry, unfold) 190ms var(--settle) backwards;
     animation-delay: calc(var(--index) * 19ms);
   }
+  .series-grid li {
+    animation-delay: calc(var(--index, 0) * 24ms);
+  }
   /* A reload restores the finished page. Navigation has its own transition. */
   :root:is([data-navigation], [data-reload]) {
     --entry: none;
@@ -227,19 +230,20 @@
     scale: 1.012;
   }
   .read h1,
-  .mast .brand,
-  .posts h2 {
-    transition:
-      font-variation-settings 180ms ease-out,
-      color 145ms;
-  }
-  .read:is(:hover, :focus-visible) h1,
-  .posts h2:has(a:is(:hover, :focus-visible)) {
-    font-variation-settings: "ELSH" 1;
+  .read .action,
+  .posts h2,
+  .pen-arrow {
+    transition: color 180ms ease-out;
   }
   a,
   button:not(.actor),
-  summary,
+  summary {
+    transition:
+      color 145ms,
+      opacity 135ms ease-out,
+      background-color 155ms,
+      scale 150ms var(--settle);
+  }
   .frame span,
   .permalink,
   .icon,
@@ -247,11 +251,58 @@
     transition:
       color 145ms,
       opacity 145ms,
-      background-color 155ms,
       scale 160ms var(--settle),
       translate 180ms var(--settle),
       rotate 180ms var(--settle),
       transform 180ms var(--settle);
+  }
+  /* Keep the hit box and label fixed. Only the tip extends, in SVG units. */
+  @media (hover: hover) {
+    :is(a[href], button:enabled, summary):hover {
+      --reach: 1;
+    }
+  }
+  :is(a[href], button:enabled, summary):is(:focus-visible, :active, [data-tapped]) {
+    --reach: 1;
+  }
+  :is(a[href], button:enabled, summary):is(:hover, :focus-visible, :active, [data-tapped]):not(
+      .frame,
+      .enlarge,
+      .actor,
+      .skip
+    ),
+  .read:is(:hover, :focus-visible, :active, [data-tapped]) .action,
+  a:is(:hover, :focus-visible, :active, [data-tapped]) .pen-arrow {
+    color: color-mix(in srgb, var(--fir) 48%, var(--ink));
+  }
+  .icon:is(.forward, .back, .external, .download) {
+    overflow: visible;
+  }
+  .icon path,
+  .pen-arrow path:last-child {
+    transition:
+      transform 290ms var(--settle),
+      stroke-width 190ms ease-out;
+  }
+  :is(.icon, .pen-arrow).forward path:last-child {
+    transform: translateX(calc(4px * var(--reach, 0)));
+  }
+  .icon.back path:last-child {
+    transform: translateX(calc(-4px * var(--reach, 0)));
+  }
+  .icon.external path:last-child {
+    transform: translate(calc(4px * var(--reach, 0)), calc(-4px * var(--reach, 0)));
+  }
+  .icon.download path:last-child {
+    transform-origin: center;
+    transform: scaleX(calc(1 + 0.34 * var(--reach, 0)));
+  }
+  .icon:is(.sun, .moon) path {
+    transform-origin: center;
+    transform: rotate(calc(22.5deg * var(--reach, 0)));
+  }
+  .icon:not(.forward, .back, .external) path {
+    stroke-width: calc(1.8 + 0.65 * var(--reach, 0));
   }
   /* Change the complete palette as one image. Interpolating ink and
      paper separately produces grey-on-grey frames halfway through. */

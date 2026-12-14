@@ -23,7 +23,7 @@ export const covers = Promise.all(
         width,
         source,
         zoom,
-        cacheKey: `${digest}-${width}-${zoom}`,
+        cacheKey: `${digest}-${width}-${zoom}-q76`,
       };
     });
     return { album, frame, variants };

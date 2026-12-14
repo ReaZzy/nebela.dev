@@ -16,7 +16,7 @@ export interface Chapter {
   items: { id: string; text: string }[];
 }
 
-const icon = (d: string, name = "") =>
+const icon = (parts: string[], name = "") =>
   s(
     name ? `svg.icon.${name}` : "svg.icon",
     {
@@ -31,16 +31,16 @@ const icon = (d: string, name = "") =>
       ariaHidden: "true",
       focusable: "false",
     },
-    s("path", { d })
+    parts.map((d) => s("path", { d }))
   );
 
 function permalink({ id, text }: Pick<Chapter, "id" | "text">) {
   return h(
     "a.permalink",
     { href: "#" + id, ariaLabel: "Link to " + text, title: "Link to this section" },
-    icon(
-      "M10 14a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7L12 6m2 4a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12 18"
-    )
+    icon([
+      "M10 14a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7L12 6m2 4a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7L12 18",
+    ])
   );
 }
 
@@ -143,7 +143,7 @@ function enhance(root: Root, chart: string | undefined) {
     if (props.role === "doc-backlink") {
       // Text-only readers can discard a whole note if its last link has no text.
       el.children = [
-        icon("M20 5v6a4 4 0 0 1-4 4H4m5 5-5-5 5-5"),
+        icon(["M20 5v6a4 4 0 0 1-4 4H4m5 5-5-5 5-5"]),
         h("span.visually-hidden", String(props.ariaLabel)),
       ];
     }

@@ -1,3 +1,28 @@
+declare global {
+  interface Window {
+    find(text: string): boolean;
+    axe: typeof import("axe-core");
+    gaps: number[];
+    unstyled: boolean;
+    removals: string[];
+    swaps: (string | boolean | number)[][];
+    initialLand: HTMLElement;
+    initialSky: HTMLCanvasElement;
+    skyShifts: number[];
+    blend: number[][];
+    printSaved: boolean;
+    ridgeFrames: { ink: number; opacity: number; bottom: number; inkBottom: number }[];
+    previewFlashed: boolean;
+    firstInk: boolean[];
+    entries: string[];
+    pageAnimations: string[];
+    ridgeOpened: boolean;
+    paletteGaps: (string | undefined)[][];
+    copyCount: number;
+    copied: string;
+  }
+}
+import type { Page } from "playwright-core";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
@@ -11,14 +36,38 @@ const host = "https://nebela.dev";
 const post = "/blog/fe-sdet-fe-here-is-why/";
 const axe = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 
-async function visit(browser, t, { width = 390, script = true, reducedMotion = "reduce" } = {}) {
+async function visit(
+  browser: import("playwright-core").Browser,
+  t: import("node:test").TestContext,
+  {
+    width = 390,
+    script = true,
+    reducedMotion = "reduce",
+    phone = false,
+  }: {
+    width?: number;
+    script?: boolean;
+    reducedMotion?: "reduce" | "no-preference";
+    phone?: boolean;
+  } = {}
+) {
   const page = await browser.newPage({
-    viewport: { width, height: width < 360 ? 568 : 844 },
+    ...(phone && { isMobile: true, hasTouch: true, screen: { width: 393, height: 852 } }),
+    viewport: { width, height: phone ? 695 : width < 360 ? 568 : 844 },
     javaScriptEnabled: script,
     colorScheme: width < 800 ? "dark" : "light",
     reducedMotion,
   });
-  const errors = [];
+  if (phone) {
+    // Playwright's desktop WebKit lacks the iOS-only CSS feature.
+    await page.addInitScript(() => {
+      const supports = CSS.supports.bind(CSS);
+      CSS.supports = (property: string, value?: string) =>
+        property === "-webkit-touch-callout" ||
+        (value === undefined ? supports(property) : supports(property, value));
+    });
+  }
+  const errors: string[] = [];
   page.setDefaultTimeout(7500);
   page.on("pageerror", (error) => errors.push(error.message));
   await page.route("**/*", (route) => {
@@ -42,8 +91,13 @@ async function visit(browser, t, { width = 390, script = true, reducedMotion = "
 
 // A parser-blocking resource lets us check the actual partial layout even
 // on a fast local build. Always resume parsing, including on assertion failure.
-async function interruptHTML(page, path, before, inspect) {
-  const pause = Promise.withResolvers();
+async function interruptHTML<T>(
+  page: Page,
+  path: string,
+  before: string,
+  inspect: () => Promise<T>
+) {
+  const pause = Promise.withResolvers<void>();
   const document = readFileSync(resolve(root, "." + path, "index.html"), "utf8");
   assert.ok(document.includes(before));
   const body = document.replace(before, '<script src="/next-chunk.js"></script>' + before);
@@ -61,11 +115,11 @@ async function interruptHTML(page, path, before, inspect) {
 }
 
 // Allow font loading, ResizeObserver delivery and the batched layout to finish.
-async function settleType(page) {
+async function settleType(page: Page) {
   await page.evaluate(async () => {
     await document.fonts.ready;
-    await new Promise((done) =>
-      requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(done)))
+    await new Promise<void>((done) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => done())))
     );
   });
 }
@@ -84,13 +138,14 @@ for (const engine of [chromium, webkit]) {
         const original = readFileSync(resolve(root, "." + post, "index.html"), "utf8");
         const text = await page.evaluate((html) => {
           const source = new DOMParser().parseFromString(html, "text/html");
-          const prose = document.querySelector(".prose");
-          if (prose.textContent !== source.querySelector(".prose").textContent) return;
-          const p = prose.querySelector("p");
+          const prose = document.querySelector<HTMLElement>(".prose")!;
+          if (prose.textContent !== source.querySelector<HTMLElement>(".prose")!.textContent)
+            return;
+          const p = prose.querySelector("p")!;
           if (p.children.length || p.clientHeight <= parseFloat(getComputedStyle(p).lineHeight))
             return;
           const phrase = p.textContent;
-          const selection = getSelection();
+          const selection = getSelection()!;
           if (!window.find(phrase)) return;
           selection.removeAllRanges();
           const range = new Range();
@@ -101,8 +156,8 @@ for (const engine of [chromium, webkit]) {
         assert.ok(text, "The original words must remain searchable across a line break");
         await page.setViewportSize({ width: 440, height: 844 });
         await settleType(page);
-        assert.equal(await page.evaluate(() => getSelection().toString()), text);
-        await page.evaluate(() => getSelection().removeAllRanges());
+        assert.equal(await page.evaluate(() => getSelection()!.toString()), text);
+        await page.evaluate(() => getSelection()!.removeAllRanges());
         await page.locator("#ref-1").focus();
         await page.setViewportSize({ width: 375, height: 844 });
         await settleType(page);
@@ -122,7 +177,7 @@ for (const engine of [chromium, webkit]) {
 
     await suite.test("Shared typography adapts to narrow screens and enlarged text", async (t) => {
       const page = await visit(browser, t);
-      const checkPage = async (path, selector) => {
+      const checkPage = async (path: string, selector?: string) => {
         await page.setViewportSize({ width: 390, height: 844 });
         await page.goto(host + path);
         await settleType(page);
@@ -157,8 +212,8 @@ for (const engine of [chromium, webkit]) {
       await page.setViewportSize({ width: 910, height: 844 });
       await page.locator('[data-place="water"]').click();
       await settleType(page);
-      const controls = await page.locator(".place").boundingBox();
-      const previews = await page.locator(".rail").boundingBox();
+      const controls = (await page.locator(".place").boundingBox())!;
+      const previews = (await page.locator(".rail").boundingBox())!;
       assert.ok(controls.y >= previews.y + previews.height);
     });
 
@@ -167,12 +222,12 @@ for (const engine of [chromium, webkit]) {
       async (t) => {
         const page = await visit(browser, t, { width: 1440, reducedMotion: "no-preference" });
         await page.goto(host + "/");
-        const transitionName = (el) => getComputedStyle(el).viewTransitionName;
+        const transitionName = (el: HTMLElement) => getComputedStyle(el).viewTransitionName;
         assert.equal(
           await page.locator(".frame[aria-pressed=true] img").evaluate(transitionName),
           "none"
         );
-        const gate = Promise.withResolvers();
+        const gate = Promise.withResolvers<void>();
         await page.route("**/photos/saxer-small.webp", async (route) => {
           await gate.promise;
           await route.fallback();
@@ -202,23 +257,24 @@ for (const engine of [chromium, webkit]) {
         const page = await visit(browser, t, { width: 1280 });
         await page.goto(host + "/about/");
         await page.locator(".land[data-ready]").waitFor();
-        const checkSize = async (width, height) => {
+        const checkSize = async (width: number, height: number) => {
           await page.setViewportSize({ width, height });
           await page.waitForFunction(
             () =>
-              document.querySelector(".sky canvas").getBoundingClientRect().height ===
-              document.documentElement.scrollHeight
+              document.querySelector<HTMLCanvasElement>(".sky canvas")!.getBoundingClientRect()
+                .height === document.documentElement.scrollHeight
           );
           await settleType(page);
           const layout = await page.evaluate(() => {
             const viewport = document.documentElement;
-            const before = document.querySelector(".mast").getBoundingClientRect();
+            const before = document.querySelector<HTMLElement>(".mast")!.getBoundingClientRect();
             viewport.style.overflowY = "scroll";
-            const after = document.querySelector(".mast").getBoundingClientRect();
+            const after = document.querySelector<HTMLElement>(".mast")!.getBoundingClientRect();
             viewport.style.removeProperty("overflow-y");
             return [
               viewport.scrollWidth - innerWidth,
-              document.querySelector(".land").getBoundingClientRect().right - innerWidth,
+              document.querySelector<HTMLElement>(".land")!.getBoundingClientRect().right -
+                innerWidth,
               after.x - before.x,
               after.width - before.width,
             ];
@@ -232,7 +288,7 @@ for (const engine of [chromium, webkit]) {
             .evaluateAll((roles) =>
               roles.map((role) => [
                 role.getBoundingClientRect().left,
-                role.querySelector("span").getBoundingClientRect().right,
+                role.querySelector("span")!.getBoundingClientRect().right,
               ])
             );
           assert.equal(columns.length, await companies.locator("p").count());
@@ -272,7 +328,7 @@ for (const engine of [chromium, webkit]) {
               await page.locator(".read h1").evaluate((el) => getComputedStyle(el).color),
               "rgb(7, 20, 14)"
             );
-            async function compare(path) {
+            async function compare(path: string) {
               await page.goto(host + path);
               assert.deepEqual(await positions(), home, path);
             }
@@ -284,7 +340,7 @@ for (const engine of [chromium, webkit]) {
             await compare("/404.html");
             await page.goto(host + post);
             const drawing = page.locator(".sketch img").first();
-            const ink = (el) => getComputedStyle(el).filter;
+            const ink = (el: HTMLElement) => getComputedStyle(el).filter;
             assert.match(await drawing.evaluate(ink), /brightness\(0\.23\)/);
             await drawing.click();
             assert.equal(
@@ -302,9 +358,9 @@ for (const engine of [chromium, webkit]) {
       await page.locator(".land[data-ready]:not([data-boot])").waitFor();
       await page.evaluate(() => {
         window.gaps = [];
-        const land = document.querySelector(".land");
+        const land = document.querySelector<HTMLElement>(".land")!;
         function sample() {
-          const canvas = land.querySelector(".print canvas");
+          const canvas = land.querySelector<HTMLCanvasElement>(".print canvas")!;
           if (canvas.style.height) {
             window.gaps.push(
               land.getBoundingClientRect().bottom - canvas.getBoundingClientRect().bottom
@@ -316,23 +372,179 @@ for (const engine of [chromium, webkit]) {
       });
       await page.click("[data-place=cottage]");
       await page.waitForFunction(
-        () => window.gaps.length && !document.querySelector(".print canvas").style.height
+        () =>
+          window.gaps.length &&
+          !document.querySelector<HTMLCanvasElement>(".print canvas")!.style.height
       );
       assert.ok(await page.evaluate(() => window.gaps.every((gap) => Math.abs(gap) < 1)));
     });
+
+    await suite.test(
+      "Every mobile page paints a styled surface to both screen edges",
+      async (t) => {
+        const page = await visit(browser, t, { width: 393, phone: true });
+        const sitemap = readFileSync(resolve(root, "sitemap.xml"), "utf8");
+        const paths = [...sitemap.matchAll(/<loc>(.*?)<\/loc>/g)].map(
+          ([, url]) => new URL(url).pathname
+        );
+        await page.addInitScript(() => {
+          window.unstyled = false;
+          function sample() {
+            const main = document.querySelector("main")!;
+            if (main && !getComputedStyle(main).getPropertyValue("--paper")) window.unstyled = true;
+            requestAnimationFrame(sample);
+          }
+          requestAnimationFrame(sample);
+        });
+        // Follow each navigation in one tab so WebKit can reuse styles and fonts.
+        /* oxlint-disable no-await-in-loop */
+        for (const path of [...paths, "/404.html"]) {
+          await page.goto(host + path);
+          await page.addStyleTag({ content: "body { --safe-top: 59px; --safe-bottom: 34px }" });
+          await page.evaluate(() => window.dispatchEvent(new Event("resize")));
+          await settleType(page);
+          const metrics = await page.evaluate(() => {
+            const body = document.body;
+            const header = document.querySelector<HTMLElement>(".mast, .topline")!;
+            const surface = document.querySelector<HTMLElement>(".land") || body;
+            return {
+              flash: window.unstyled,
+              top:
+                getComputedStyle(body).backgroundColor ===
+                getComputedStyle(document.documentElement).backgroundColor,
+              bottom: surface.getBoundingClientRect().bottom + scrollY >= screen.height - 59 - 1,
+              inset: parseFloat(getComputedStyle(header).paddingTop) >= 59,
+              width: document.documentElement.scrollWidth <= innerWidth + 1,
+            };
+          });
+          assert.deepEqual(
+            metrics,
+            { flash: false, top: true, bottom: true, inset: true, width: true },
+            path
+          );
+        }
+        /* oxlint-enable no-await-in-loop */
+      }
+    );
+
+    await suite.test(
+      "Warm landscapes skip the preview even when Safari starts modules late",
+      async (t) => {
+        const page = await visit(browser, t, { width: 393, phone: true });
+        const wait = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+        let slow = false;
+        await page.route("**/_astro/*.js", async (route) => {
+          if (slow) await wait(300);
+          await route.fallback();
+        });
+        /* oxlint-disable no-await-in-loop */
+        for (const path of ["/", "/blog/", "/about/", "/404.html"]) {
+          slow = false;
+          await page.goto(host + path);
+          await page.locator(".land[data-ready]").waitFor();
+          slow = true;
+          await page.reload();
+          await page.locator(".land[data-ready]").waitFor();
+          assert.equal(await page.locator(".land[data-preview]").count(), 0, path);
+        }
+        /* oxlint-enable no-await-in-loop */
+      }
+    );
+
+    await suite.test(
+      "Phone navigation keeps the scrolling body and artwork attached",
+      async (t) => {
+        const page = await visit(browser, t, {
+          width: 393,
+          phone: true,
+          reducedMotion: "no-preference",
+        });
+        await page.goto(host + "/?scene=saxer");
+        await page.locator(".land[data-ready]:not([data-boot])").waitFor();
+        // A linked sheet must still style the old field after the head swap.
+        await page.route("**/transition.css", (route) =>
+          route.fulfill({ contentType: "text/css", body: ".field { --linked-style: loaded }" })
+        );
+        await page.addStyleTag({ url: host + "/transition.css" });
+        await page.evaluate(() => {
+          const body = document.body;
+          const land = document.querySelector<HTMLElement>(".land")!;
+          window.removals = [];
+          new MutationObserver((records) => {
+            for (const record of records) {
+              for (const node of record.removedNodes) {
+                if (node instanceof Element && (node === body || node === land))
+                  window.removals.push(node.className);
+              }
+            }
+          }).observe(document.documentElement, { subtree: true, childList: true });
+          window.swaps = [];
+          let outgoing: Element;
+          document.addEventListener("astro:before-swap", () => {
+            outgoing = document.querySelector<HTMLElement>("body > .field")!;
+          });
+          document.addEventListener("astro:after-swap", () => {
+            window.swaps.push([
+              document.body.className,
+              document.body === body,
+              land.querySelector<HTMLCanvasElement>(".print canvas")!.getBoundingClientRect()
+                .bottom > innerHeight,
+              !!document.querySelector<HTMLElement>(".leaving-page[inert]"),
+              getComputedStyle(outgoing.querySelector<HTMLElement>(".mast")!).visibility,
+              getComputedStyle(document.querySelector<HTMLElement>("body > .field .mast")!).display,
+              getComputedStyle(outgoing).getPropertyValue("--linked-style").trim(),
+            ]);
+          });
+        });
+        const navigate = async (path: string, back = false) => {
+          if (back) await page.goBack();
+          else await page.click(`body > .field .mast a[href="${path}"]`);
+          await page.waitForURL((url) => url.pathname === path);
+          await page.waitForFunction(
+            () =>
+              !document.querySelector<HTMLElement>(".leaving-page, [data-land-morph]") &&
+              document.querySelector<HTMLElement>(".sky")?.children.length === 1
+          );
+        };
+        await navigate("/blog/");
+        await navigate("/about/");
+        assert.equal(await page.locator("#reading-prop").count(), 1);
+        await navigate("/");
+        assert.equal(await page.locator("#reading-prop").count(), 0);
+        await navigate("/about/", true);
+        assert.deepEqual(await page.evaluate(() => window.removals), []);
+        assert.deepEqual(
+          await page.evaluate(() => window.swaps),
+          ["archive", "profile", "cover", "profile"].map((name, i) => [
+            name,
+            true,
+            true,
+            true,
+            "hidden",
+            "flex",
+            i === 0 ? "loaded" : "",
+          ])
+        );
+        await page.click(".tone");
+        await page.locator('html[data-theme="light"]:not([data-switching])').waitFor();
+      }
+    );
 
     await suite.test("Landscape morphs persist across Home, About and Writing", async (t) => {
       const page = await visit(browser, t, { width: 1440, reducedMotion: "no-preference" });
       await page.goto(host + "/?scene=saxer");
       await page.locator(".land[data-ready]:not([data-boot])").waitFor();
       await page.evaluate(() => {
-        window.initialLand = document.querySelector(".land");
-        window.initialSky = document.querySelector(".sky canvas");
+        window.initialLand = document.querySelector<HTMLElement>(".land")!;
+        window.initialSky = document.querySelector<HTMLCanvasElement>(".sky canvas")!;
         window.skyShifts = [];
         if (PerformanceObserver.supportedEntryTypes.includes("layout-shift")) {
-          const sky = document.querySelector(".sky");
+          const sky = document.querySelector<HTMLElement>(".sky")!;
           new PerformanceObserver((list) => {
-            for (const entry of list.getEntries()) {
+            for (const entry of list.getEntries() as (PerformanceEntry & {
+              sources: { node: Node | null }[];
+              value: number;
+            })[]) {
               if (entry.sources.some(({ node }) => sky.contains(node))) {
                 window.skyShifts.push(entry.value);
               }
@@ -347,15 +559,15 @@ for (const engine of [chromium, webkit]) {
         () =>
           document.body.classList.contains("profile") &&
           !document.documentElement.hasAttribute("data-land-morph") &&
-          !document.querySelector(".print canvas")?.style.height &&
-          document.querySelector(".sky")?.children.length === 1
+          !document.querySelector<HTMLCanvasElement>(".print canvas")?.style.height &&
+          document.querySelector<HTMLElement>(".sky")?.children.length === 1
       );
       assert.deepEqual(
         await page.evaluate(() => ({
-          sameNode: document.querySelector(".land") === window.initialLand,
-          boot: document.querySelector(".land").hasAttribute("data-boot"),
-          art: document.querySelector(".land").dataset.art,
-          character: document.querySelector(".land").dataset.character,
+          sameNode: document.querySelector<HTMLElement>(".land") === window.initialLand,
+          boot: document.querySelector<HTMLElement>(".land")!.hasAttribute("data-boot"),
+          art: document.querySelector<HTMLElement>(".land")!.dataset.art,
+          character: document.querySelector<HTMLElement>(".land")!.dataset.character,
         })),
         { sameNode: true, boot: false, art: "saxer", character: "walk" }
       );
@@ -365,16 +577,16 @@ for (const engine of [chromium, webkit]) {
       await page.waitForFunction(
         () =>
           document.body.classList.contains("archive") &&
-          document.querySelector(".land")?.dataset.character === "code" &&
+          document.querySelector<HTMLElement>(".land")?.dataset.character === "code" &&
           !document.documentElement.hasAttribute("data-land-morph") &&
-          !document.querySelector(".print canvas")?.style.height &&
-          document.querySelector(".sky")?.children.length === 1
+          !document.querySelector<HTMLCanvasElement>(".print canvas")?.style.height &&
+          document.querySelector<HTMLElement>(".sky")?.children.length === 1
       );
       assert.deepEqual(
         await page.evaluate(() => ({
-          sameNode: document.querySelector(".land") === window.initialLand,
-          art: document.querySelector(".land").dataset.art,
-          character: document.querySelector(".land").dataset.character,
+          sameNode: document.querySelector<HTMLElement>(".land") === window.initialLand,
+          art: document.querySelector<HTMLElement>(".land")!.dataset.art,
+          character: document.querySelector<HTMLElement>(".land")!.dataset.character,
         })),
         { sameNode: true, art: "saxer", character: "code" }
       );
@@ -385,19 +597,19 @@ for (const engine of [chromium, webkit]) {
       await page.waitForFunction(
         () =>
           document.body.classList.contains("cover") &&
-          document.querySelector(".land")?.dataset.character === "walk" &&
+          document.querySelector<HTMLElement>(".land")?.dataset.character === "walk" &&
           !document.documentElement.hasAttribute("data-land-morph") &&
-          !document.querySelector(".print canvas")?.style.height &&
-          document.querySelector(".sky")?.children.length === 1
+          !document.querySelector<HTMLCanvasElement>(".print canvas")?.style.height &&
+          document.querySelector<HTMLElement>(".sky")?.children.length === 1
       );
       assert.deepEqual(
         await page.evaluate(() => ({
-          sameNode: document.querySelector(".land") === window.initialLand,
-          sameSky: document.querySelector(".sky canvas") === window.initialSky,
-          hasRail: Boolean(document.querySelector(".rail")),
-          art: document.querySelector(".land").dataset.art,
-          pressed: document.querySelector(".frame[aria-pressed=true]")?.dataset.place,
-          character: document.querySelector(".land").dataset.character,
+          sameNode: document.querySelector<HTMLElement>(".land") === window.initialLand,
+          sameSky: document.querySelector<HTMLCanvasElement>(".sky canvas") === window.initialSky,
+          hasRail: Boolean(document.querySelector<HTMLElement>(".rail")!),
+          art: document.querySelector<HTMLElement>(".land")!.dataset.art,
+          pressed: document.querySelector<HTMLElement>(".frame[aria-pressed=true]")?.dataset.place,
+          character: document.querySelector<HTMLElement>(".land")!.dataset.character,
         })),
         {
           sameNode: true,
@@ -408,15 +620,15 @@ for (const engine of [chromium, webkit]) {
           character: "walk",
         }
       );
-      const traverse = async (direction, path, character) => {
+      const traverse = async (direction: "back" | "forward", path: string, character: string) => {
         await page.evaluate((method) => history[method](), direction);
         await page.waitForURL(host + path);
         await page.waitForFunction(
           (role) =>
             window.initialLand.dataset.character === role &&
             !document.documentElement.hasAttribute("data-land-morph") &&
-            !document.querySelector(".outgoing") &&
-            document.querySelector(".sky")?.children.length === 1,
+            !document.querySelector<HTMLElement>(".outgoing") &&
+            document.querySelector<HTMLElement>(".sky")?.children.length === 1,
           character
         );
       };
@@ -428,7 +640,7 @@ for (const engine of [chromium, webkit]) {
     await suite.test("The footer blends a delayed landscape into the page", async (t) => {
       const page = await visit(browser, t, { reducedMotion: "no-preference" });
       await page.goto(host + "/photos/");
-      const gate = Promise.withResolvers();
+      const gate = Promise.withResolvers<void>();
       await page.route("**/scenes/cottage.png", async (route) => {
         await gate.promise;
         await route.fallback();
@@ -436,10 +648,14 @@ for (const engine of [chromium, webkit]) {
       await page.addInitScript(() => {
         window.blend = [];
         document.addEventListener("animationstart", (event) => {
-          if (event.animationName !== "develop-scene" || !event.target.matches(".plate")) return;
+          if (
+            event.animationName !== "develop-scene" ||
+            !(event.target as Element).matches(".plate")
+          )
+            return;
           const sample = () => {
-            const opacity = (selector) =>
-              Number(getComputedStyle(document.querySelector(selector)).opacity);
+            const opacity = (selector: string) =>
+              Number(getComputedStyle(document.querySelector<HTMLElement>(selector)!).opacity);
             const live = opacity(".plate");
             window.blend.push([
               live,
@@ -490,28 +706,31 @@ for (const engine of [chromium, webkit]) {
         page.evaluate(() => {
           const canvas = document.createElement("canvas");
           canvas.width = canvas.height = 32;
-          const ctx = canvas.getContext("2d");
+          const ctx = canvas.getContext("2d")!;
           return [".sky canvas", ".print canvas"].map((selector) => {
             ctx.clearRect(0, 0, 32, 32);
-            ctx.drawImage(document.querySelector(selector), 0, 0, 32, 32);
+            ctx.drawImage(document.querySelector<HTMLCanvasElement>(selector)!, 0, 0, 32, 32);
             return canvas.toDataURL();
           });
         });
       const original = await readLayers();
       await page.addInitScript(() => {
         window.ridgeFrames = [];
+        window.previewFlashed = false;
         // Sample the painted layers so the assertion covers the actual blend
         // and placement, independently of how often the canvas is redrawn.
         function sample() {
-          const opening = document.querySelector(".land[data-boot] .opening");
+          if (document.querySelector<HTMLElement>(".impression:not([hidden])"))
+            window.previewFlashed = true;
+          const opening = document.querySelector<HTMLCanvasElement>(".land[data-boot] .opening")!;
           if (opening) {
-            const ink = document.querySelector(".print canvas:not(.opening)");
+            const ink = document.querySelector<HTMLCanvasElement>(".print canvas:not(.opening)")!;
             if (!window.ridgeFrames.length) {
               const { width, height } = opening;
               const strip = document.createElement("canvas");
               strip.width = width;
               strip.height = 1;
-              const ctx = strip.getContext("2d");
+              const ctx = strip.getContext("2d")!;
               ctx.drawImage(opening, 0, height - 2, width, 1, 0, 0, width, 1);
               const row = ctx.getImageData(0, 0, width, 1).data;
               window.firstInk = [0.1, 0.5, 0.9].map((fraction) => {
@@ -532,7 +751,7 @@ for (const engine of [chromium, webkit]) {
       });
       // The persisted layers can replay the full opening while both
       // originals are still in flight, even when the network is stalled.
-      const gate = Promise.withResolvers();
+      const gate = Promise.withResolvers<void>();
       await page.route(/\/(photos|scenes)\/cottage(-small\.webp|\.png)$/, async (route) => {
         await gate.promise;
         await route.fallback();
@@ -541,6 +760,7 @@ for (const engine of [chromium, webkit]) {
         await page.reload({ waitUntil: "commit" });
         await page.locator(".land[data-ready]:not([data-boot])").waitFor();
         assert.deepEqual(await readLayers(), original);
+        assert.equal(await page.evaluate(() => window.previewFlashed), false);
       } finally {
         gate.resolve();
       }
@@ -553,7 +773,7 @@ for (const engine of [chromium, webkit]) {
       assert.equal(frames[0].opacity, 1);
       assert.equal(frames[0].ink, 0);
       assert.ok(frames.some(({ ink }) => ink > 0 && ink < 1));
-      assert.ok(frames.at(-1).ink > 0.9);
+      assert.ok(frames.at(-1)!.ink > 0.9);
       assert.ok(frames.every(({ ink, opacity }) => Math.abs(ink + opacity - 1) < 0.001));
       assert.ok(
         frames.every(
@@ -562,12 +782,14 @@ for (const engine of [chromium, webkit]) {
       );
       const pose = await page.locator(".actor").evaluate((el) => el.style.transform);
       await page.waitForFunction(
-        (initial) => document.querySelector(".actor").style.transform !== initial,
+        (initial) => document.querySelector<HTMLElement>(".actor")!.style.transform !== initial,
         pose
       );
-      const sky = await page.locator(".outside").evaluate((canvas) => canvas.toDataURL());
+      const sky = await page
+        .locator(".outside")
+        .evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
       await page.waitForFunction(
-        (initial) => document.querySelector(".outside").toDataURL() !== initial,
+        (initial) => document.querySelector<HTMLCanvasElement>(".outside")!.toDataURL() !== initial,
         sky
       );
     });
@@ -600,7 +822,7 @@ for (const engine of [chromium, webkit]) {
           const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
           let node;
           while ((node = walker.nextNode())) {
-            for (const match of node.data.matchAll(/\S+/gu)) {
+            for (const match of (node as Text).data.matchAll(/\S+/gu)) {
               range.setStart(node, match.index);
               range.setEnd(node, match.index + match[0].length);
               const rect = range.getBoundingClientRect();
@@ -620,15 +842,15 @@ for (const engine of [chromium, webkit]) {
             window.entries = [];
             document.addEventListener("animationstart", (event) => {
               if (["unfold", "chapter-in"].includes(event.animationName))
-                window.entries.push(event.target.className);
+                window.entries.push((event.target as Element).className);
             });
           }, scene);
           // The same tab must finish each reload before visiting the next URL.
           /* oxlint-disable no-await-in-loop */
           for (const path of paths) {
             await page.goto(host + path);
-            const { promise, resolve: resume } = Promise.withResolvers();
-            const hold = async (route) => {
+            const { promise, resolve: resume } = Promise.withResolvers<void>();
+            const hold = async (route: import("playwright-core").Route) => {
               await promise;
               await route.fallback();
             };
@@ -642,9 +864,10 @@ for (const engine of [chromium, webkit]) {
               initial = await page.evaluate(measure);
               const preview = page.locator(".land .impression");
               if (await preview.count()) {
-                const impression = await preview.evaluate((canvas) => {
+                await preview.waitFor();
+                const impression = await preview.evaluate((canvas: HTMLCanvasElement) => {
                   const { width: w, height } = canvas;
-                  const { data } = canvas.getContext("2d").getImageData(0, 0, w, height);
+                  const { data } = canvas.getContext("2d")!.getImageData(0, 0, w, height);
                   if (!canvas.checkVisibility() || !data.some((value, i) => i % 4 === 3 && value))
                     return null;
                   return canvas.toDataURL();
@@ -671,7 +894,7 @@ for (const engine of [chromium, webkit]) {
             }
             await page.evaluate(
               () =>
-                new Promise((done) =>
+                new Promise<void>((done) =>
                   requestAnimationFrame(() => requestAnimationFrame(() => done()))
                 )
             );
@@ -686,7 +909,9 @@ for (const engine of [chromium, webkit]) {
           });
           assert.ok(position > 0);
           await page.reload();
-          await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => done())));
+          await page.evaluate(
+            () => new Promise<void>((done) => requestAnimationFrame(() => done()))
+          );
           assert.equal(await page.evaluate(() => scrollY), position);
         })
       );
@@ -710,7 +935,8 @@ for (const engine of [chromium, webkit]) {
             await page.goto(host + "/");
             await page.locator(".land[data-ready] .sky canvas").waitFor();
             const layout = await page.evaluate(() => {
-              const box = (selector) => document.querySelector(selector).getBoundingClientRect();
+              const box = (selector: string) =>
+                document.querySelector<HTMLElement>(selector)!.getBoundingClientRect();
               return {
                 right: box(".land").right,
                 sky: Math.round(box(".sky canvas").height),
@@ -730,7 +956,9 @@ for (const engine of [chromium, webkit]) {
                         : rect.left === previous.left && rect.top >= previous.bottom))
                   );
                 }),
-                orientation: document.querySelector(".rail").getAttribute("aria-orientation"),
+                orientation: document
+                  .querySelector<HTMLElement>(".rail")!
+                  .getAttribute("aria-orientation"),
               };
             });
             assert.equal(layout.right, width, "landscape edge at " + width);
@@ -760,13 +988,16 @@ for (const engine of [chromium, webkit]) {
           window.addEventListener("pagereveal", (event) => {
             event.viewTransition?.ready.then(() => {
               window.pageAnimations.push(
-                ...document.getAnimations().map((animation) => animation.animationName)
+                ...document
+                  .getAnimations()
+                  .map((animation) => (animation as CSSAnimation).animationName)
               );
             });
           });
           window.ridgeOpened = false;
           new MutationObserver(() => {
-            if (document.querySelector(".land[data-boot] .opening")) window.ridgeOpened = true;
+            if (document.querySelector<HTMLCanvasElement>(".land[data-boot] .opening"))
+              window.ridgeOpened = true;
           }).observe(document, { subtree: true, childList: true });
         });
         await page.goto(host + "/");
@@ -774,28 +1005,38 @@ for (const engine of [chromium, webkit]) {
         await page.locator(".land[data-running=true]").waitFor();
         const initial = await page.locator(".actor").evaluate((el) => el.style.transform);
         await page.waitForFunction(
-          (before) => document.querySelector(".actor").style.transform !== before,
+          (before) => document.querySelector<HTMLElement>(".actor")!.style.transform !== before,
           initial
         );
         await page.locator("[data-place=steam]").click();
         await page.evaluate(() => {
-          for (let i = 0; i < 10; i++) document.querySelector(".arrows button:last-child").click();
+          for (let i = 0; i < 10; i++)
+            document.querySelector<HTMLButtonElement>(".arrows button:last-child")!.click();
         });
         assert.equal(await page.locator(".land").getAttribute("data-art"), "steam");
         await page.waitForFunction(
-          () => document.querySelector(".land[data-art=steam] .print canvas")?.style.height
+          () =>
+            document.querySelector<HTMLCanvasElement>(".land[data-art=steam] .print canvas")?.style
+              .height
         );
-        await page.waitForFunction(() => !document.querySelector(".print canvas").style.height);
-        const pixels = () => page.locator(".outside").evaluate((canvas) => canvas.toDataURL());
+        await page.waitForFunction(
+          () => !document.querySelector<HTMLCanvasElement>(".print canvas")!.style.height
+        );
+        const pixels = () =>
+          page.locator(".outside").evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
         const weather = await pixels();
         await page.waitForFunction(
-          (previous) => document.querySelector(".outside").toDataURL() !== previous,
+          (previous) =>
+            document.querySelector<HTMLCanvasElement>(".outside")!.toDataURL() !== previous,
           weather
         );
         await page.locator(".motion").click();
         const paused = await pixels();
         await page.evaluate(
-          () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+          () =>
+            new Promise<void>((done) =>
+              requestAnimationFrame(() => requestAnimationFrame(() => done()))
+            )
         );
         assert.ok((await pixels()) === paused);
         await page.locator(".motion").click();
@@ -810,8 +1051,8 @@ for (const engine of [chromium, webkit]) {
         await page.keyboard.press("ArrowRight");
         await page.waitForFunction(
           () =>
-            document.querySelector(".album figure:not([hidden])").id !== "steam" &&
-            !document.querySelector(".album > img")
+            document.querySelector<HTMLElement>(".album figure:not([hidden])")!.id !== "steam" &&
+            !document.querySelector<HTMLImageElement>(".album > img")
         );
       }
     );
@@ -838,7 +1079,7 @@ for (const engine of [chromium, webkit]) {
 
     await suite.test("A restored thumbnail is in view before the toolbar loads", async (t) => {
       const page = await visit(browser, t, { width: 320 });
-      const modules = Promise.withResolvers();
+      const modules = Promise.withResolvers<void>();
       await page.route("**/_astro/*.js", async (route) => {
         await modules.promise;
         await route.fallback();
@@ -849,6 +1090,7 @@ for (const engine of [chromium, webkit]) {
         await page.goto(host + "/?scene=glacier", { waitUntil: "commit" });
         await selected.waitFor();
         box = await selected.boundingBox();
+        assert.ok(box);
         assert.ok(box.x >= 0 && box.x + box.width <= 320);
       } finally {
         modules.resolve();
@@ -857,34 +1099,57 @@ for (const engine of [chromium, webkit]) {
       assert.deepEqual(await selected.boundingBox(), box);
     });
 
-    await suite.test("Landscape arrows stay centered beneath the thumbnails", async (t) => {
-      async function checkArrows(width, direction) {
-        const page = await visit(browser, t, { width });
-        await page.goto(host + "/");
-        const arrows = page.locator(".place button:enabled");
-        await arrows.first().waitFor();
-        assert.equal(await page.locator("#view").count(), 0);
-        await settleType(page);
-        const rail = await page.locator(".rail").boundingBox();
-        const left = await arrows.first().boundingBox();
-        const right = await arrows.last().boundingBox();
-        assert.ok(left.y >= rail.y + rail.height && left.y === right.y);
-        assert.ok(Math.abs((left.x + right.x + right.width) / 2 - (rail.x + rail.width / 2)) < 1);
-        const active = page.locator('.frame[aria-pressed="true"]');
-        await arrows.nth(direction).click();
-        const expected = direction === 1 ? "saxer" : "glacier";
-        assert.equal(await active.getAttribute("data-place"), expected);
+    await suite.test(
+      "Landscape arrows flank the mobile strip and sit below desktop thumbnails",
+      async (t) => {
+        async function checkArrows(width: number, direction: number) {
+          const page = await visit(browser, t, { width });
+          await page.goto(host + "/");
+          const arrows = page.locator(".place button:enabled");
+          await arrows.first().waitFor();
+          assert.equal(await page.locator("#view").count(), 0);
+          await settleType(page);
+          const rail = (await page.locator(".rail").boundingBox())!;
+          const left = (await arrows.first().boundingBox())!;
+          const right = (await arrows.last().boundingBox())!;
+          assert.equal(left.y, right.y);
+          if (width <= 768) {
+            assert.equal(left.x + left.width, rail.x);
+            assert.equal(right.x, rail.x + rail.width);
+            assert.ok(Math.abs(left.y + left.height / 2 - rail.y - rail.height / 2) < 1);
+            await page.locator(".rail[data-after]:not([data-before])").waitFor();
+          } else {
+            assert.ok(left.y >= rail.y + rail.height);
+          }
+          assert.ok(Math.abs((left.x + right.x + right.width) / 2 - (rail.x + rail.width / 2)) < 1);
+          const active = page.locator('.frame[aria-pressed="true"]');
+          await arrows.nth(direction).click();
+          const expected = direction === 1 ? "saxer" : "glacier";
+          assert.equal(await active.getAttribute("data-place"), expected);
+          if (width <= 768) {
+            await page.locator(".rail[data-before]:not([data-after])").waitFor();
+            const last = (await active.boundingBox())!;
+            assert.ok(last.x >= rail.x && last.x + last.width <= right.x + 1);
+            await page.locator(".rail").evaluate((el) => (el.scrollLeft = 65));
+            await page.locator(".rail[data-before][data-after]").waitFor();
+            assert.equal(await active.getAttribute("data-place"), expected);
+            assert.deepEqual(await arrows.first().boundingBox(), left);
+            assert.deepEqual(await arrows.last().boundingBox(), right);
+          }
+        }
+        await checkArrows(1088, 1);
+        await checkArrows(390, 0);
       }
-      await checkArrows(1088, 1);
-      await checkArrows(390, 0);
-    });
+    );
 
     await suite.test("The album title stays put while the pager arrives", async (t) => {
       await Promise.all(
-        [
-          [320, '<span role="status"'],
-          [390, '<div class="pager"'],
-        ].map(async ([width, before]) => {
+        (
+          [
+            [320, '<span role="status"'],
+            [390, '<div class="pager"'],
+          ] as const
+        ).map(async ([width, before]) => {
           const page = await visit(browser, t, { width });
           const title = page.locator(".photo-head h1");
           const initial = await interruptHTML(page, "/photos/coast-and-city/", before, async () => {
@@ -907,8 +1172,8 @@ for (const engine of [chromium, webkit]) {
           assert.equal(await index.isVisible(), false);
         });
         await index.waitFor();
-        const stage = await page.locator(".album").boundingBox();
-        assert.ok((await index.boundingBox()).y >= stage.y + stage.height);
+        const stage = (await page.locator(".album").boundingBox())!;
+        assert.ok((await index.boundingBox())!.y >= stage.y + stage.height);
       }
     );
 
@@ -916,32 +1181,37 @@ for (const engine of [chromium, webkit]) {
       "A linked photo loads before its neighbors and keeps its zoom box during a slow download",
       async (t) => {
         const page = await visit(browser, t, { width: 1440, reducedMotion: "no-preference" });
-        const previews = [];
+        const previews: string[] = [];
         page.on("request", (request) => {
           const path = new URL(request.url()).pathname;
           if (path.endsWith("-small.webp")) previews.push(path);
         });
-        const preview = Promise.withResolvers();
+        const preview = Promise.withResolvers<void>();
         await page.route("**/photos/steam-small.webp", async (route) => {
           await preview.promise;
           await route.fallback();
         });
-        const original = Promise.withResolvers();
+        const original = Promise.withResolvers<void>();
         await page.route("**/photos/steam.jpg", async (route) => {
           await original.promise;
           await route.fallback();
         });
         const image = page.locator("#lightbox[open] img");
-        const box = (el) => [el.offsetLeft, el.offsetTop, el.offsetWidth, el.offsetHeight];
+        const box = (el: HTMLElement) => [
+          el.offsetLeft,
+          el.offsetTop,
+          el.offsetWidth,
+          el.offsetHeight,
+        ];
         let before;
         try {
           await page.goto(host + "/photos/on-the-ridge/#steam", { waitUntil: "domcontentloaded" });
           await page.locator(".album figure[hidden]").first().waitFor({ state: "attached" });
           assert.deepEqual(previews, ["/photos/steam-small.webp"]);
           preview.resolve();
-          await page.locator("#steam img").evaluate((el) => el.decode());
+          await page.locator("#steam img").evaluate((el: HTMLImageElement) => el.decode());
           await page.locator("#steam .enlarge").click();
-          await image.evaluate((el) => el.decode());
+          await image.evaluate((el: HTMLImageElement) => el.decode());
           before = await image.evaluate(box);
           assert.ok(before[2] > 912, "The preview should occupy the full zoom width");
         } finally {
@@ -949,7 +1219,7 @@ for (const engine of [chromium, webkit]) {
           original.resolve();
         }
         await page.waitForFunction(() => {
-          const photo = document.querySelector("#lightbox img");
+          const photo = document.querySelector<HTMLImageElement>("#lightbox img")!;
           return photo.complete && photo.currentSrc.endsWith("/steam.jpg");
         });
         assert.deepEqual(await image.evaluate(box), before);
@@ -963,15 +1233,15 @@ for (const engine of [chromium, webkit]) {
       async (t) => {
         const page = await visit(browser, t, { width: 768 });
         await page.addInitScript(() => sessionStorage.setItem("reading-scene", "steam"));
-        const modules = Promise.withResolvers();
+        const modules = Promise.withResolvers<void>();
         await page.route("**/_astro/*.js", async (route) => {
           await modules.promise;
           await route.fallback();
         });
         const geometry = () => [
-          document.querySelector(".topline").offsetHeight,
-          document.querySelector("#opening").offsetTop,
-          document.querySelector(".meter .cut").offsetWidth,
+          document.querySelector<HTMLElement>(".topline")!.offsetHeight,
+          document.querySelector<HTMLElement>("#opening")!.offsetTop,
+          document.querySelector<HTMLElement>(".meter .cut")!.offsetWidth,
         ];
         let initial;
         try {
@@ -992,7 +1262,7 @@ for (const engine of [chromium, webkit]) {
       "The selected negative is fetched once and the palette changes as a unit",
       async (t) => {
         const page = await visit(browser, t, { width: 1200, reducedMotion: "no-preference" });
-        const requests = [];
+        const requests: string[] = [];
         page.on("request", (request) => {
           const path = new URL(request.url()).pathname;
           if (/^\/(photos\/[^/]+(?:\.jpg|-small\.webp)|scenes\/[^/]+\.png)$/.test(path))
@@ -1007,7 +1277,7 @@ for (const engine of [chromium, webkit]) {
         );
         await page.evaluate(() => {
           window.paletteGaps = [];
-          const land = document.querySelector(".land");
+          const land = document.querySelector<HTMLElement>(".land")!;
           const html = document.documentElement;
           new MutationObserver(() => {
             if (html.dataset.theme !== land.dataset.exposure)
@@ -1023,7 +1293,7 @@ for (const engine of [chromium, webkit]) {
         ]);
         assert.equal(await page.locator(".land").getAttribute("data-art"), "glacier");
         const glacier = await page.locator(".print canvas").elementHandle();
-        const turn = async (id) => {
+        const turn = async (id: string) => {
           await page.locator(`[data-place="${id}"]`).click();
           await page.locator(`html[data-scene="${id}"] .outgoing`).waitFor({ state: "attached" });
           await page.locator(".outgoing").waitFor({ state: "detached" });
@@ -1031,7 +1301,9 @@ for (const engine of [chromium, webkit]) {
         await turn("water");
         await turn("glacier");
         assert.ok(
-          await glacier.evaluate((node) => node === document.querySelector(".print canvas"))
+          await glacier.evaluate(
+            (node) => node === document.querySelector<HTMLCanvasElement>(".print canvas")
+          )
         );
         assert.equal(new Set(requests).size, requests.length);
         assert.deepEqual([...requests].sort(), [
@@ -1046,7 +1318,7 @@ for (const engine of [chromium, webkit]) {
 
     await suite.test("An immediate selection survives a theme switch and slow photo", async (t) => {
       const page = await visit(browser, t, { width: 1088 });
-      const photo = Promise.withResolvers();
+      const photo = Promise.withResolvers<void>();
       await page.route("**/photos/water-small.webp", async (route) => {
         await photo.promise;
         await route.fallback();
@@ -1076,7 +1348,7 @@ for (const engine of [chromium, webkit]) {
         const page = await visit(browser, t, { reducedMotion: "no-preference" });
         await page.addInitScript(() => {
           const observer = new MutationObserver(() => {
-            const pause = document.querySelector(".land[data-boot] .motion");
+            const pause = document.querySelector<HTMLElement>(".land[data-boot] .motion")!;
             if (!pause) return;
             observer.disconnect();
             pause.click();
@@ -1092,11 +1364,12 @@ for (const engine of [chromium, webkit]) {
         await page.waitForFunction(() => {
           const canvas = document.createElement("canvas");
           canvas.width = canvas.height = 64;
-          const ctx = canvas.getContext("2d");
-          ctx.drawImage(document.querySelector(".outside"), 0, 0, 64, 64);
+          const ctx = canvas.getContext("2d")!;
+          ctx.drawImage(document.querySelector<HTMLCanvasElement>(".outside")!, 0, 0, 64, 64);
           return ctx.getImageData(0, 0, 64, 64).data.some((v, i) => i % 4 === 3 && v);
         });
-        const weather = () => page.locator(".outside").evaluate((canvas) => canvas.toDataURL());
+        const weather = () =>
+          page.locator(".outside").evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
         const paused = await weather();
         await settleType(page);
         assert.ok((await weather()) === paused);
@@ -1115,7 +1388,7 @@ for (const engine of [chromium, webkit]) {
       const actor = page.locator(".actor");
       const initial = await actor.evaluate((el) => el.style.transform);
       await page.waitForFunction(
-        (pose) => document.querySelector(".actor").style.transform !== pose,
+        (pose) => document.querySelector<HTMLElement>(".actor")!.style.transform !== pose,
         initial
       );
       await page.locator(".motion").click();
@@ -1148,12 +1421,122 @@ for (const engine of [chromium, webkit]) {
           scrollTo(0, document.body.scrollHeight);
           return (
             scrollY > 0 &&
-            document.querySelector(".place").getBoundingClientRect().bottom <= innerHeight
+            document.querySelector<HTMLElement>(".place")!.getBoundingClientRect().bottom <=
+              innerHeight
           );
         })
       );
     });
 
+    await suite.test(
+      "Phone artwork continues below the toolbar without moving controls",
+      async (t) => {
+        const page = await visit(browser, t, { width: 393, phone: true });
+        await page.goto(host + "/?scene=saxer");
+        await page.locator(".land[data-ready]").waitFor();
+        const measure = () =>
+          page.evaluate(() => {
+            const bottom = (s: string) =>
+              document.querySelector<HTMLElement>(s)!.getBoundingClientRect().bottom;
+            return [
+              scrollY,
+              bottom(".print canvas") - innerHeight,
+              bottom(".motion") <= innerHeight,
+              bottom(".actor") <= innerHeight,
+            ];
+          });
+        await page.evaluate(() => scrollTo(0, 100));
+        await settleType(page);
+        assert.deepEqual(await measure(), [0, 157, true, true]);
+        await page.click("[data-place=cliff]");
+        await page.waitForFunction(() => document.documentElement.dataset.scene === "cliff");
+        assert.deepEqual(await measure(), [0, 157, true, true]);
+        // A nonzero top inset already belongs to the status bar. Only the
+        // remaining space belongs below the visual viewport.
+        await page.addStyleTag({ content: "body.cover { --safe-top: 59px }" });
+        // Playwright resizes the simulated screen along with the viewport.
+        await page.evaluate(() =>
+          Object.defineProperty(screen, "height", { value: screen.height })
+        );
+        await page.setViewportSize({ width: 393, height: 745 });
+        await page.waitForFunction(
+          () => document.body.style.getPropertyValue("--glass") === "48px"
+        );
+        await page.waitForFunction(() => {
+          const sky = document.querySelector<HTMLCanvasElement>(".sky canvas")!;
+          return sky && Math.abs(sky.getBoundingClientRect().top) < 1;
+        });
+        assert.deepEqual(await measure(), [0, 48, true, true]);
+        assert.equal(
+          await page.evaluate(
+            () =>
+              getComputedStyle(document.documentElement).backgroundColor ===
+              getComputedStyle(document.body).backgroundColor
+          ),
+          true
+        );
+        await page.addStyleTag({ content: "html {font-size:200%}" });
+        await page.locator("body:not([data-glass])").waitFor();
+        assert.ok(
+          await page.evaluate(() => {
+            scrollTo(0, 200);
+            return scrollY > 0;
+          })
+        );
+      }
+    );
+
+    for (const route of ["/?scene=saxer", "/blog/", "/about/", "/404.html", "/blog/?short"]) {
+      // oxlint-disable-next-line no-await-in-loop
+      await suite.test(
+        `The phone theme reveal keeps the foreground under Safari's toolbar on ${route}`,
+        async (t) => {
+          const page = await visit(browser, t, {
+            width: 393,
+            phone: true,
+            reducedMotion: "no-preference",
+          });
+          if (route.endsWith("?short")) await page.setViewportSize({ width: 393, height: 510 });
+          await page.goto(host + route);
+          await page.locator(".land[data-ready]:not([data-boot])").waitFor();
+          const switchTheme = async (theme: string) => {
+            const coverage = await page.evaluate(async () => {
+              const land = document.querySelector<HTMLElement>(".land")!;
+              const old = land.querySelector<HTMLCanvasElement>(".print canvas")!;
+              const bottom = old.getBoundingClientRect().bottom;
+              const switched = new Promise((report) => {
+                const observer = new MutationObserver(() => {
+                  const previous = land.querySelector<HTMLElement>(".previous-palette")!;
+                  if (!previous && document.documentElement.hasAttribute("data-switching")) return;
+                  observer.disconnect();
+                  const next = land.querySelector<HTMLCanvasElement>(".print canvas")!;
+                  report([
+                    previous?.contains(old),
+                    old.getBoundingClientRect().bottom === bottom,
+                    next !== old && next.getBoundingClientRect().bottom === bottom,
+                    bottom > innerHeight && Math.abs(previous?.getBoundingClientRect().top) < 1,
+                    Math.abs(
+                      previous?.querySelector<HTMLElement>(".field")!.offsetHeight -
+                        document.querySelector<HTMLElement>("body > .field")!.offsetHeight
+                    ) <= 1,
+                    next.getAnimations().length > 0,
+                  ]);
+                });
+                observer.observe(land, { childList: true });
+                observer.observe(document.documentElement, { attributeFilter: ["data-switching"] });
+              });
+              document.querySelector<HTMLElement>(".tone")!.click();
+              return switched;
+            });
+            assert.deepEqual(coverage, [true, true, true, true, true, true]);
+            await page.locator(`html[data-theme="${theme}"]:not([data-switching])`).waitFor();
+            assert.equal(await page.locator(".previous-palette").count(), 0);
+          };
+          await switchTheme("light");
+          await switchTheme("dark");
+        }
+      );
+    }
     await suite.test("Writing uses a full sky and only the circular theme reveal", async (t) => {
       const page = await visit(browser, t, { width: 393, reducedMotion: "no-preference" });
       await page.setViewportSize({ width: 393, height: 695 });
@@ -1162,7 +1545,9 @@ for (const engine of [chromium, webkit]) {
       const geometry = () =>
         page.evaluate(() =>
           [".mast", ".posts", ".land", ".plate"].map((selector) => {
-            const { top, bottom } = document.querySelector(selector).getBoundingClientRect();
+            const { top, bottom } = document
+              .querySelector<HTMLElement>(selector)!
+              .getBoundingClientRect();
             return [top, bottom];
           })
         );
@@ -1192,8 +1577,8 @@ for (const engine of [chromium, webkit]) {
       await page.goto(host + post);
       await settleType(page);
       const result = await page.evaluate(async () => {
-        const figure = document.querySelector(".meter .figure");
-        const percent = document.querySelector(".meter .percent");
+        const figure = document.querySelector<HTMLElement>(".meter .figure")!;
+        const percent = document.querySelector<HTMLElement>(".meter .percent")!;
         const start = figure.style.transform;
         scrollTo(0, (document.documentElement.scrollHeight - innerHeight) * 0.125);
         const positions = new Set();
@@ -1204,7 +1589,7 @@ for (const engine of [chromium, webkit]) {
           await new Promise(requestAnimationFrame);
           if (percent.textContent === "12%") positions.add(figure.style.transform);
         } while (performance.now() < end);
-        return [positions.size, positions.has(start), percent.textContent];
+        return [positions.size, positions.has(start), percent.textContent] as const;
       });
       assert.ok(result[0] > 1);
       assert.deepEqual(result.slice(1), [false, "12%"]);
@@ -1219,8 +1604,83 @@ for (const engine of [chromium, webkit]) {
       await page.waitForURL(host + post);
       await page.locator('.meter img[src$="trail-water.webp"]').waitFor({ state: "attached" });
       await page.waitForFunction(
-        () => document.querySelector(".cut .body").style.display === "none"
+        () => document.querySelector<HTMLElement>(".cut .body")!.style.display === "none"
       );
+    });
+
+    await suite.test(
+      "Compact toolbar labels share a baseline at every progress width",
+      async (t) => {
+        const page = await visit(browser, t, { width: 810 });
+        await page.goto(host + post);
+        await page.locator(".reader.ready").waitFor();
+        /* oxlint-disable no-await-in-loop -- resize the same toolbar in sequence */
+        for (const width of [810, 390, 337, 320]) {
+          await page.setViewportSize({ width, height: 844 });
+          await settleType(page);
+          const positions = await page.locator(".topline").evaluate((bar) => {
+            const percent = bar.querySelector<HTMLElement>(".percent")!;
+            return ["0%", "51%", "100%"].map((label) => {
+              percent.textContent = label;
+              return [".return", ".percent", ".open-menu"].map((selector) => {
+                const el = bar.querySelector<HTMLElement>(selector)!;
+                const range = document.createRange();
+                range.selectNodeContents(
+                  [...el.childNodes].find(
+                    (node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim()
+                  )!
+                );
+                return [el.getBoundingClientRect().left, range.getBoundingClientRect().bottom];
+              });
+            });
+          });
+          for (const row of positions) {
+            assert.deepEqual(row, positions[0]);
+            const bottoms = row.map(([, y]) => y);
+            assert.ok(Math.max(...bottoms) - Math.min(...bottoms) <= 1, JSON.stringify(row));
+          }
+        }
+        /* oxlint-enable no-await-in-loop */
+      }
+    );
+
+    await suite.test("Link feedback keeps the label and icon in place", async (t) => {
+      const page = await visit(browser, t, { width: 810, reducedMotion: "no-preference" });
+      await page.goto(host + post);
+      await page.locator(".reader.ready").waitFor();
+      await settleType(page);
+      const link = page.locator(".topline .return");
+      await page.evaluate(() =>
+        Promise.allSettled(
+          document
+            .getAnimations()
+            .filter((a) => a.effect!.getTiming().iterations !== Infinity)
+            .map((a) => a.finished)
+        )
+      );
+      const geometry = async () => [
+        await link.boundingBox(),
+        await link.locator(".icon").boundingBox(),
+      ];
+      const bounds = await geometry();
+      const check = async (offset: number) => {
+        await page.waitForFunction((x) => {
+          const tip = document.querySelector<HTMLElement>(
+            ".topline .return .back path:last-child"
+          )!;
+          const matrix = new DOMMatrix(getComputedStyle(tip).transform);
+          return matrix.e === x && matrix.f === 0;
+        }, offset);
+        assert.deepEqual(await geometry(), bounds);
+      };
+      await link.focus();
+      await check(-4);
+      await link.blur();
+      await check(0);
+      await link.hover();
+      await check(-4);
+      await page.mouse.move(0, 200);
+      await check(0);
     });
 
     await suite.test(
@@ -1229,7 +1689,7 @@ for (const engine of [chromium, webkit]) {
         const page = await visit(browser, t);
         await page.goto(host + "/about/");
         const land = page.locator(".land");
-        const choose = async (name, part) => {
+        const choose = async (name: string, part: string) => {
           const button = page.locator('[data-interest="' + name + '"]');
           await button.click();
           assert.equal(await button.getAttribute("aria-pressed"), "true");
@@ -1248,32 +1708,28 @@ for (const engine of [chromium, webkit]) {
         assert.deepEqual(
           await intro
             .locator("button")
-            .evaluateAll((buttons) =>
+            .evaluateAll((buttons: HTMLElement[]) =>
               buttons.map((button) => [
                 button.innerText.trim(),
                 getComputedStyle(button).textDecorationLine,
               ])
             ),
           [
-            ["use nvim btw,", "line-through"],
+            ["use nvim btw", "none"],
             ["run marathons", "none"],
             ["enjoy photography", "none"],
             ["love traveling", "none"],
             ["read technical books", "none"],
           ]
         );
-        const code = intro.locator('[data-interest="code"]');
-        const color = (el) => getComputedStyle(el).color;
-        const ink = await intro.evaluate(color);
-        assert.equal(await code.evaluate(color), ink);
-        await code.hover();
-        await page.waitForFunction(() => {
-          const link = document.querySelector('[data-interest="code"]');
-          return getComputedStyle(link).color !== getComputedStyle(link.parentElement).color;
-        });
+        const colors = await intro
+          .locator("[data-interest]")
+          .evaluateAll((buttons: HTMLElement[]) =>
+            buttons.map((button) => getComputedStyle(button).color)
+          );
+        assert.equal(new Set(colors).size, 1);
+        assert.notEqual(colors[0], await intro.evaluate((el) => getComputedStyle(el).color));
         await choose("code", ".laptop");
-        await page.mouse.move(0, 0);
-        assert.notEqual(await code.evaluate(color), ink);
         await choose("run", ".front");
         await choose("photo", ".scope");
         await choose("walk", ".pack");
@@ -1324,7 +1780,7 @@ for (const engine of [chromium, webkit]) {
       "Essay arrows animate inside a fixed box and honor reduced motion",
       async (t) => {
         const page = await visit(browser, t, { width: 1200, reducedMotion: "no-preference" });
-        async function checkArrow(path) {
+        async function checkArrow(path: string) {
           await page.goto(host + path);
           await settleType(page);
           const arrow = page.locator(".pen-arrow").first();
@@ -1342,59 +1798,62 @@ for (const engine of [chromium, webkit]) {
       }
     );
 
-    await suite.test("Hover leaves icons still and photo links free of underlines", async (t) => {
-      const page = await visit(browser, t, { width: 1440, reducedMotion: "no-preference" });
-      const checkIcon = async (selector) => {
-        const icon = page.locator(selector).first();
-        await icon.hover();
-        const moving = await icon.evaluate((el) =>
-          el
-            .getAnimations()
-            .some((animation) =>
-              animation.effect
-                .getKeyframes()
-                .some((frame) =>
-                  ["translate", "transform", "rotate", "scale"].some((key) => key in frame)
-                )
-            )
+    await suite.test(
+      "Arrows extend inside fixed controls and photo links stay free of underlines",
+      async (t) => {
+        const page = await visit(browser, t, { width: 1440, reducedMotion: "no-preference" });
+        const checkIcon = async (selector: string) => {
+          await page.locator(selector).first().hover();
+          await page.waitForFunction((query) => {
+            const icon = document.querySelector<HTMLElement>(query)!;
+            const matrix = new DOMMatrix(getComputedStyle(icon.lastElementChild!).transform);
+            if (icon.classList.contains("download")) {
+              return matrix.e === 0 && matrix.f === 0 && Math.abs(matrix.a - 1.34) < 0.001;
+            }
+            const x = icon.classList.contains("back") ? -4 : 4;
+            const y = icon.classList.contains("external") ? -4 : 0;
+            return matrix.e === x && matrix.f === y;
+          }, selector);
+        };
+        const decoration = (el: HTMLElement) => getComputedStyle(el).textDecorationLine;
+        await page.goto(host + "/");
+        assert.equal(
+          await page.locator('.frame[aria-pressed="true"] span').evaluate(decoration),
+          "none"
         );
-        assert.equal(moving, false, selector);
-      };
-      const decoration = (el) => getComputedStyle(el).textDecorationLine;
-      await page.goto(host + "/");
-      assert.equal(
-        await page.locator('.frame[aria-pressed="true"] span').evaluate(decoration),
-        "none"
-      );
-      await checkIcon(".arrows .back");
-      await checkIcon(".read .pen-arrow");
-      await page.goto(host + "/blog/");
-      await checkIcon(".posts .forward");
-      assert.equal(await page.locator(".formats").count(), 0);
-      assert.equal(await page.locator(".follow").evaluate(decoration), "none");
-      await page.goto(host + post);
-      await checkIcon("#opening .formats .download");
-      assert.equal(await page.locator(".formats button").first().evaluate(decoration), "none");
-      assert.equal(await page.locator(".formats a").first().evaluate(decoration), "none");
-      await page.goto(host + "/");
-      await page.locator('.mast a[href="/photos/"]').click();
-      await page.waitForURL(host + "/photos/");
-      const title = page.locator(".series-grid a strong").first();
-      await title.hover();
-      assert.equal(await title.evaluate(decoration), "none");
-      await page.goto(host + "/photos/on-the-ridge/");
-      const links = page.locator(".photo-index a, .picture-links a, .series-links a");
-      assert.ok(await links.count());
-      assert.ok(
-        await links.evaluateAll((items) =>
-          items.every((link) => getComputedStyle(link).textDecorationLine === "none")
-        )
-      );
-    });
+        await checkIcon(".arrows button:enabled .back");
+        await checkIcon(".read .pen-arrow");
+        await page.goto(host + "/about/");
+        await checkIcon(".contact .external");
+        await checkIcon(".contact .forward");
+        await page.goto(host + "/blog/");
+        await checkIcon(".posts .forward");
+        assert.equal(await page.locator(".formats").count(), 0);
+        assert.equal(await page.locator(".follow").evaluate(decoration), "none");
+        await page.goto(host + post);
+        await checkIcon("#opening .formats .download");
+        assert.equal(await page.locator(".formats button").first().evaluate(decoration), "none");
+        assert.equal(await page.locator(".formats a").first().evaluate(decoration), "none");
+        await page.goto(host + "/");
+        await page.locator('.mast a[href="/photos/"]').click();
+        await page.waitForURL(host + "/photos/");
+        const title = page.locator(".series-grid a strong").first();
+        await checkIcon(".series-grid strong .forward");
+        assert.equal(await title.evaluate(decoration), "none");
+        await page.goto(host + "/photos/on-the-ridge/");
+        const links = page.locator(".photo-index a, .picture-links a, .series-links a");
+        assert.ok(await links.count());
+        assert.ok(
+          await links.evaluateAll((items) =>
+            items.every((link) => getComputedStyle(link).textDecorationLine === "none")
+          )
+        );
+      }
+    );
 
     await suite.test("Photo credits animate in place and respect motion settings", async (t) => {
       const page = await visit(browser, t, { reducedMotion: "no-preference" });
-      async function checkCredit(path) {
+      async function checkCredit(path: string) {
         await page.goto(host + path);
         await settleType(page);
         const button = page.locator(".credit button");
@@ -1416,12 +1875,14 @@ for (const engine of [chromium, webkit]) {
         const position = await bounds();
         const initial = await pose();
         await page.waitForFunction(
-          (before) => document.querySelector(".credit .nod").getAttribute("transform") !== before,
+          (before) =>
+            document.querySelector<HTMLElement>(".credit .nod")!.getAttribute("transform") !==
+            before,
           initial
         );
         await button.click();
         const paused = await pose();
-        await page.evaluate(() => new Promise((done) => setTimeout(done, 120)));
+        await page.evaluate(() => new Promise<void>((done) => setTimeout(done, 120)));
         assert.equal(await pose(), paused);
         assert.deepEqual(await bounds(), position);
       }
@@ -1436,7 +1897,7 @@ for (const engine of [chromium, webkit]) {
       const land = page.locator(".land");
       const motion = land.locator(".motion");
       await motion.click();
-      async function checkPose(character, part) {
+      async function checkPose(character: string, part: string) {
         assert.equal(await land.getAttribute("data-character"), character);
         const element = await land.locator(".actor .pose .figure:visible " + part).elementHandle();
         const initial = await element.getAttribute("transform");
@@ -1466,7 +1927,9 @@ for (const engine of [chromium, webkit]) {
         await page.goto(host + post);
         await page.evaluate(() => document.fonts.ready);
         assert.ok(await page.locator(".way .formats").isVisible());
-        assert.ok(await page.locator("article").evaluate((el) => el.offsetWidth > 680));
+        assert.ok(
+          await page.locator("article").evaluate((el: HTMLElement) => el.offsetWidth > 680)
+        );
         const positions = () =>
           page.locator(".way .article-links :is(a, button)").evaluateAll((items) =>
             items.map((item) => {
@@ -1479,7 +1942,7 @@ for (const engine of [chromium, webkit]) {
         assert.ok(
           initial.every(([x, y], i) => x === initial[0][0] && (!i || y > initial[i - 1][1]))
         );
-        async function checkSection(id) {
+        async function checkSection(id: string) {
           await page.locator("#" + id).evaluate((heading) => heading.scrollIntoView());
           await page
             .locator(`.outline a[aria-current="location"][href="#${id}"]`)
@@ -1521,7 +1984,7 @@ for (const engine of [chromium, webkit]) {
       const page = await visit(browser, t, { width: 851 });
       await page.goto(host + post);
       await page.evaluate(() => document.fonts.ready);
-      const positions = (selector) =>
+      const positions = (selector: string) =>
         page.locator(".after " + selector).evaluateAll((items) =>
           items.map((item) => {
             const { x, y } = item.getBoundingClientRect();
@@ -1530,7 +1993,7 @@ for (const engine of [chromium, webkit]) {
         );
       const row = await positions(".article-links :is(a, button)");
       assert.ok(row.length >= 6 && row.every(({ y }) => y === row[0].y));
-      async function checkColumns(width) {
+      async function checkColumns(width: number) {
         await page.setViewportSize({ width, height: 720 });
         await settleType(page);
         const formats = await positions(".formats :is(a, button)");
@@ -1571,15 +2034,18 @@ for (const engine of [chromium, webkit]) {
             await page.locator(".land[data-ready]").waitFor();
             await settleType(page);
             const layout = await page.evaluate(() => {
-              const rect = (selector) => document.querySelector(selector).getBoundingClientRect();
-              const title = document.querySelector(".archive-title h1");
-              const fits = (el, lines) =>
+              const rect = (selector: string) =>
+                document.querySelector<HTMLElement>(selector)!.getBoundingClientRect();
+              const title = document.querySelector<HTMLElement>(".archive-title h1")!;
+              const fits = (el: HTMLElement, lines: number) =>
                 el.scrollWidth <= el.clientWidth + 1 &&
                 el.clientHeight <= parseFloat(getComputedStyle(el).lineHeight) * lines + 1;
               return {
                 clear: rect(".actor").top >= rect(".field").bottom,
                 expanded: rect(".actor").width > innerWidth * 0.073,
-                titles: !title || (fits(title, 1) && fits(document.querySelector(".posts h2"), 2)),
+                titles:
+                  !title ||
+                  (fits(title, 1) && fits(document.querySelector<HTMLElement>(".posts h2")!, 2)),
               };
             });
             assert.deepEqual(layout, { clear: true, expanded: true, titles: true }, path + width);
@@ -1613,7 +2079,7 @@ for (const engine of [chromium, webkit]) {
         await page.evaluate(() =>
           Object.defineProperty(navigator, "clipboard", {
             value: {
-              writeText: async (text) => {
+              writeText: async (text: string) => {
                 window.copyCount = (window.copyCount || 0) + 1;
                 window.copied = text;
               },
@@ -1627,7 +2093,7 @@ for (const engine of [chromium, webkit]) {
         assert.equal(await page.locator(".formats button:disabled").count(), 3);
         await page
           .locator(".formats button")
-          .evaluateAll((buttons) => buttons.forEach((b) => b.click()));
+          .evaluateAll((buttons: HTMLElement[]) => buttons.forEach((b) => b.click()));
         await page
           .locator("#opening .formats button:enabled", { hasText: "Copy Markdown" })
           .waitFor();
@@ -1639,7 +2105,9 @@ for (const engine of [chromium, webkit]) {
           await page.evaluate(() => window.copied),
           readFileSync("dist" + post + "article.md", "utf8")
         );
-        assert.ok(await page.locator(".topline").evaluate((el) => el.offsetHeight < 70));
+        assert.ok(
+          await page.locator(".topline").evaluate((el: HTMLElement) => el.offsetHeight < 70)
+        );
         await page.locator(".open-menu").click();
         await page.keyboard.press("Escape");
         await page.locator(".open-menu:focus").waitFor();
@@ -1674,7 +2142,7 @@ for (const engine of [chromium, webkit]) {
         await page.locator('.frame[aria-pressed="true"]').click();
         await page.waitForURL(host + selected);
         await page.locator(".enhanced").waitFor();
-        const id = selected.split("#")[1];
+        const id = selected!.split("#")[1];
         const current = page.locator(".album figure:not([hidden])");
         assert.equal(await current.getAttribute("id"), id);
         await page.keyboard.press("ArrowRight");
@@ -1717,7 +2185,7 @@ for (const engine of [chromium, webkit]) {
       "Portrait switches prepare adjacent photos and accept rapid input",
       async (t) => {
         const page = await visit(browser, t, { width: 1440, reducedMotion: "no-preference" });
-        const gate = Promise.withResolvers();
+        const gate = Promise.withResolvers<void>();
         await page.route("**/04_06.webp", async (route) => {
           await gate.promise;
           await route.fallback();
@@ -1726,13 +2194,15 @@ for (const engine of [chromium, webkit]) {
           await page.goto(host + "/photos/coast-and-city/#frame-04-04");
           await page.waitForFunction(() =>
             ["03", "04", "05"].every(
-              (id) => document.querySelector("#frame-04-" + id + " img").naturalWidth > 0
+              (id) =>
+                document.querySelector<HTMLImageElement>("#frame-04-" + id + " img")!.naturalWidth >
+                0
             )
           );
           // Navigate again as soon as the portrait starts fading away.
           await page.evaluate(() => {
-            const next = document.querySelector(".pager a:last-child");
-            const portrait = document.querySelector("#frame-04-04");
+            const next = document.querySelector<HTMLAnchorElement>(".pager a:last-child")!;
+            const portrait = document.querySelector<HTMLElement>("#frame-04-04")!;
             const observer = new MutationObserver(() => {
               if (!portrait.hasAttribute("data-outgoing")) return;
               observer.disconnect();
@@ -1756,6 +2226,27 @@ for (const engine of [chromium, webkit]) {
       }
     );
 
+    await suite.test("Photo actions align with the first caption line", async (t) => {
+      const page = await visit(browser, t, { width: 390, phone: true });
+      await page.goto(host + "/photos/coast-and-city/#frame-04-04");
+      await page.locator("#frame-04-04 .save").waitFor();
+      await settleType(page);
+      const offsets = await page.locator("#frame-04-04 figcaption").evaluate((caption) => {
+        const title = caption.querySelector("strong")!;
+        const middle =
+          title.getBoundingClientRect().top + parseFloat(getComputedStyle(title).lineHeight) / 2;
+        return [...caption.querySelectorAll<HTMLAnchorElement>(".picture-links a")].map((link) => {
+          const icon = link.querySelector("svg")!.getBoundingClientRect();
+          return [icon.top + icon.height / 2 - middle, link.getBoundingClientRect().height];
+        });
+      });
+      assert.equal(offsets.length, 2);
+      for (const [offset, height] of offsets) {
+        assert.ok(Math.abs(offset) < 1, JSON.stringify(offsets));
+        assert.ok(height >= 44);
+      }
+    });
+
     await suite.test("Photo labels and actions stay anchored throughout the fade", async (t) => {
       const page = await visit(browser, t, { width: 320, reducedMotion: "no-preference" });
       await page.goto(host + "/photos/on-the-ridge/");
@@ -1763,16 +2254,20 @@ for (const engine of [chromium, webkit]) {
       await settleType(page);
       const positions = await page.evaluate(async () => {
         const sample = () => {
-          const caption = document.querySelector(".album figure:not([hidden]) figcaption");
+          const caption = document.querySelector<HTMLElement>(
+            ".album figure:not([hidden]) figcaption"
+          )!;
           return ["strong", "p", ".save"].flatMap((selector) => {
-            const { x, y, width } = caption.querySelector(selector).getBoundingClientRect();
+            const { x, y, width } = caption
+              .querySelector<HTMLElement>(selector)!
+              .getBoundingClientRect();
             return [x, y, width];
           });
         };
         // The next photo has no Instagram link. Check the transition itself
         // as well as the positions before and after the image decodes.
         const frames = new Set([JSON.stringify(sample())]);
-        document.querySelector(".pager a:last-child").click();
+        document.querySelector<HTMLAnchorElement>(".pager a:last-child")!.click();
         const deadline = performance.now() + 5000;
         do {
           // Sample consecutive animation frames in order.
@@ -1781,8 +2276,8 @@ for (const engine of [chromium, webkit]) {
           frames.add(JSON.stringify(sample()));
           if (performance.now() > deadline) throw new Error("Photo did not settle");
         } while (
-          document.querySelector("#saxer").hidden ||
-          document.querySelector("[data-outgoing]")
+          document.querySelector<HTMLElement>("#saxer")!.hidden ||
+          document.querySelector<HTMLElement>("[data-outgoing]")
         );
         return [...frames];
       });
@@ -1796,14 +2291,14 @@ for (const engine of [chromium, webkit]) {
         await page.goto(host + "/photos/coast-and-city/");
         const links = page.locator(".series-links");
         await page.locator(".enhanced .pager").waitFor();
-        const top = await links.evaluate((el) => el.offsetTop);
+        const top = await links.evaluate((el: HTMLElement) => el.offsetTop);
         const current = page.locator(".album figure:not([hidden]) img");
-        const landscape = (img) => img.width > img.height;
+        const landscape = (img: HTMLImageElement) => img.width > img.height;
         assert.equal(await current.evaluate(landscape), true);
         await page.locator(".photo-index a").nth(4).click();
         await page.locator("#frame-04-04:not([hidden])").waitFor();
         assert.equal(await current.evaluate(landscape), false);
-        assert.equal(await links.evaluate((el) => el.offsetTop), top);
+        assert.equal(await links.evaluate((el: HTMLElement) => el.offsetTop), top);
         assert.equal(await page.locator(".album figure:visible").count(), 1);
       }
     );
@@ -1823,13 +2318,15 @@ for (const engine of [chromium, webkit]) {
           await Promise.all(
             [390, 1440].map(async (width) => {
               const page = await visit(browser, t, { width });
-              const checkPage = async (path) => {
+              const checkPage = async (path: string) => {
                 await page.goto(host + path);
                 await page.addScriptTag({ path: axe });
                 const errors = await page.evaluate(async () => {
                   await document.fonts.ready;
                   const { violations } = await window.axe.run();
-                  const issues = violations.map((v) => [v.id, v.nodes.map((n) => n.target)]);
+                  const issues: (
+                    string | [string, import("axe-core").UnlabelledFrameSelector[]]
+                  )[] = violations.map((v) => [v.id, v.nodes.map((n) => n.target)]);
                   if (document.documentElement.scrollWidth > innerWidth + 1)
                     issues.push("horizontal overflow");
                   return issues;

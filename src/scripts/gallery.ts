@@ -1,20 +1,34 @@
-import { attachZoom } from "./zoom";
+import { AlbumCursor } from "./album";
+import { attachZoom, type ZoomHandle } from "./zoom";
 const lightbox = document.querySelector<HTMLDialogElement>("#lightbox")!;
-if (typeof lightbox.showModal === "function") attachZoom(lightbox, ".album .enlarge");
+const zoom: ZoomHandle | undefined =
+  typeof lightbox.showModal === "function" ? attachZoom(lightbox, ".album .enlarge") : undefined;
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-let pending: number | undefined;
 let finishFade: (() => void) | undefined;
 
-function crossfade(from: number) {
+function directionBetween(from: number, to: number): -1 | 1 {
+  const total = shots.length;
+  if (from === total - 1 && to === 0) return 1;
+  if (from === 0 && to === total - 1) return -1;
+  return to > from ? 1 : -1;
+}
+
+function crossfade(from: number, dir: -1 | 1) {
   const shot = shots[from];
   const layer = shot.querySelector<HTMLElement>(".enlarge")!;
   shot.dataset.outgoing = "";
   layer.inert = true;
-  const animation = layer.animate([{ opacity: 1 }, { opacity: 0 }], {
-    duration: 115,
-    easing: "ease-out",
-    fill: "forwards",
-  });
+  const animation = layer.animate(
+    [
+      { opacity: 1, transform: "translateX(0)" },
+      { opacity: 0, transform: `translateX(${-dir * 10}px)` },
+    ],
+    {
+      duration: 155,
+      easing: "cubic-bezier(0.22, 0.61, 0.36, 1)",
+      fill: "forwards",
+    }
+  );
   const finish = () => {
     if (finishFade !== finish) return;
     finishFade = undefined;
@@ -35,7 +49,7 @@ const count = pager.querySelector("span")!;
 const [previous, next] = pager.querySelectorAll("a");
 const heading = document.querySelector<HTMLElement>(".photo-head")!;
 const seriesTitle = document.title;
-let current = -1;
+const cursor = new AlbumCursor(shots.map((shot) => shot.id));
 
 const images = shots.map((shot) => shot.querySelector("img")!);
 const decoding = new Map<number, Promise<boolean>>();
@@ -60,13 +74,8 @@ function prepare(index: number, speculative = false) {
   return ready;
 }
 
-function neighbors(index: number) {
-  const total = shots.length;
-  return [(index - 1 + total) % total, (index + 1) % total];
-}
-
 function pointPager(index: number) {
-  const [before, after] = neighbors(index);
+  const [before, after] = cursor.neighbors(index);
   previous.href = links[before].href;
   next.href = links[after].href;
 }
@@ -74,38 +83,48 @@ function pointPager(index: number) {
 function warmNeighbors(index: number) {
   if (saveData || shots.length < 2) return;
   const warm = () => {
-    if (current !== index || pending !== undefined) return;
-    for (const neighbor of neighbors(index)) void prepare(neighbor, true);
+    if (cursor.current !== index || cursor.pending !== undefined) return;
+    for (const neighbor of cursor.neighbors(index)) void prepare(neighbor, true);
   };
   if (images[index].complete) warm();
   else images[index].addEventListener("load", warm, { once: true });
 }
 
 function show(scroll = false) {
-  const selected = shots.findIndex((shot) => shot.id === location.hash.slice(1));
-  // Skip links and other page anchors should keep the selected photograph.
-  if (current >= 0 && location.hash && selected < 0) return;
-  const index = Math.max(0, selected);
-  if (pending === index) return;
-  pending = undefined;
+  const index = cursor.request(location.hash);
+  if (index === undefined) return;
   // Advance from the requested frame even if the previous one is still decoding.
   pointPager(index);
-  if (index === current) return;
+  if (index === cursor.current) return;
   const image = images[index];
 
-  function display() {
+  const display = () => {
     // History navigation can supersede an in-flight decode.
-    if (pending !== index) return;
-    pending = undefined;
+    const prev = cursor.current;
+    if (!cursor.settle(index, true)) return;
     finishFade?.();
-    if (current >= 0 && !reduced.matches) crossfade(current);
-    if (current >= 0) delete image.dataset.developing;
-    current = index;
+    const dir = prev >= 0 ? directionBetween(prev, index) : 1;
+    if (prev >= 0 && !reduced.matches) crossfade(prev, dir);
+    if (prev >= 0) delete image.dataset.developing;
     shots.forEach((shot, i) => {
       shot.hidden = i !== index;
       if (i === index) links[i].setAttribute("aria-current", "location");
       else links[i].removeAttribute("aria-current");
     });
+    if (prev >= 0 && !reduced.matches) {
+      const incoming = shots[index].querySelector<HTMLElement>(".enlarge");
+      incoming?.animate(
+        [
+          { opacity: 0.72, transform: `translateX(${dir * 10}px)` },
+          { opacity: 1, transform: "translateX(0)" },
+        ],
+        { duration: 180, easing: "cubic-bezier(0.18, 0.75, 0.22, 1)" }
+      );
+    }
+    if (lightbox.open) {
+      const enlarge = shots[index].querySelector<HTMLAnchorElement>(".enlarge");
+      if (enlarge) zoom?.show(enlarge, dir);
+    }
     const label = shots[index].querySelector("strong")!.textContent;
     const total = shots.length;
     count.textContent = `${String(index + 1).padStart(2, "0")} / ${String(total).padStart(2, "0")}`;
@@ -113,27 +132,25 @@ function show(scroll = false) {
     warmNeighbors(index);
     document.title = `${label} · ${seriesTitle}`;
     if (scroll && heading.getBoundingClientRect().bottom < 0) heading.scrollIntoView();
-  }
+  };
 
-  pending = index;
-  if (current < 0) {
+  if (cursor.current < 0) {
     image.loading = "eager";
     display();
   } else
     prepare(index).then((ready) => {
-      if (pending !== index) return;
       if (ready) return display();
       // A failed request must not replace a good frame with a broken icon.
-      pending = undefined;
-      pointPager(current);
-      history.replaceState(history.state, "", links[current].hash);
+      if (!cursor.settle(index, false)) return;
+      pointPager(cursor.current);
+      history.replaceState(history.state, "", links[cursor.current].hash);
       count.textContent = "Retry";
     });
 }
 if (!saveData) {
   links.forEach((link, index) => {
     const warm = () => {
-      if (index !== current) void prepare(index, true);
+      if (index !== cursor.current) void prepare(index, true);
     };
     link.addEventListener("pointerenter", warm);
     link.addEventListener("focus", warm);
@@ -149,7 +166,6 @@ for (const link of [...links, previous, next]) {
 }
 document.addEventListener("keydown", (event) => {
   if (
-    lightbox.open ||
     event.defaultPrevented ||
     event.metaKey ||
     event.ctrlKey ||
@@ -163,6 +179,41 @@ document.addEventListener("keydown", (event) => {
     (event.key === "ArrowRight" ? next : previous).click();
   }
 });
+
+// Touch swipe left/right to step between photographs on album & lightbox.
+const album = document.querySelector<HTMLElement>(".album");
+for (const surface of [album, lightbox]) {
+  if (!surface) continue;
+  let startX = 0;
+  let startY = 0;
+  let tracking = false;
+  surface.addEventListener(
+    "touchstart",
+    (event) => {
+      if (event.touches.length !== 1) {
+        tracking = false;
+        return;
+      }
+      startX = event.touches[0].clientX;
+      startY = event.touches[0].clientY;
+      tracking = true;
+    },
+    { passive: true }
+  );
+  surface.addEventListener(
+    "touchend",
+    (event) => {
+      if (!tracking || event.changedTouches.length !== 1) return;
+      tracking = false;
+      const dx = event.changedTouches[0].clientX - startX;
+      const dy = event.changedTouches[0].clientY - startY;
+      if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.4) {
+        (dx < 0 ? next : previous).click();
+      }
+    },
+    { passive: true }
+  );
+}
 window.addEventListener("hashchange", () => show());
 window.addEventListener("popstate", () => show());
 

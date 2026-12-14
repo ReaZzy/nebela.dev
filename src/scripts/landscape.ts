@@ -1,5 +1,8 @@
+import type { TransitionBeforeSwapEvent } from "astro:transitions/client";
+import { keepPhoneLandscape } from "./scene/navigation";
 import { initCover } from "./cover";
-import { warmRenderer } from "./scene/renderer.js";
+import { fitPhoneScene } from "./scene/crop.ts";
+import { warmRenderer } from "./scene/renderer.ts";
 import { places, type Scene } from "@/content/terrain";
 import {
   changingPlace,
@@ -14,7 +17,7 @@ import {
   press,
   aim,
   nudge,
-} from "./scene/engine.js";
+} from "./scene/engine.ts";
 
 const land = document.querySelector<HTMLElement>(".land")!;
 const plate = land.querySelector<HTMLElement>(".plate")!;
@@ -163,6 +166,12 @@ function retryLocally() {
 }
 async function render(nextTheme?: string) {
   if (preparingTheme && !nextTheme) return;
+  if (!land.dataset.ready && document.fonts?.status === "loading") {
+    warmRenderer();
+    void sourceFor(places[nextTheme ? pick : selected].id);
+    await document.fonts.ready;
+    if (preparingTheme && !nextTheme) return;
+  }
   if (!land.clientWidth || !land.clientHeight) return;
   // A palette swap must not wait on a different, still-downloading scene.
   // The theme observer resumes the latest selection after the swap.
@@ -361,14 +370,19 @@ new IntersectionObserver(([entry]) => {
 }).observe(land);
 const refresh = () => void render();
 let resizeTimer = 0;
-const resize = new ResizeObserver(() => {
+const scheduleResize = () => {
+  requestAnimationFrame(fitPhoneScene);
   // The initial selection is requested directly. Coalesce live resizes
   // without interrupting the character or repeatedly decoding its photo.
   clearTimeout(resizeTimer);
   resizeTimer = window.setTimeout(refresh, 90);
-});
+};
+const resize = new ResizeObserver(scheduleResize);
 resize.observe(land);
 resize.observe(field);
+// The visible crop can change while the full-screen canvas stays the same size.
+window.addEventListener("resize", scheduleResize);
+window.visualViewport?.addEventListener("resize", fitPhoneScene);
 new MutationObserver(refresh).observe(document.documentElement, {
   attributes: true,
   attributeFilter: ["data-theme"],
@@ -384,10 +398,7 @@ document.addEventListener("astro:before-preparation", (event) => {
   void sourceFor(sceneFor(nav.to, saved));
 });
 document.addEventListener("astro:before-swap", (event) => {
-  const swap = event as Event & {
-    newDocument: Document;
-    viewTransition?: { finished: Promise<void> };
-  };
+  const swap = event as TransitionBeforeSwapEvent;
   const nextRoot = swap.newDocument.documentElement;
   nextRoot.dataset.js = "";
   nextRoot.dataset.navigation = "";
@@ -398,6 +409,7 @@ document.addEventListener("astro:before-swap", (event) => {
     nextRoot.dataset.landMorph = "";
   }
   const incomingLand = swap.newDocument.querySelector<HTMLElement>(".land");
+  if (incomingLand) keepPhoneLandscape(swap, field);
   incoming = incomingLand?.dataset.art as Scene | undefined;
   outgoingBottom = incoming && land.dataset.ready ? land.getBoundingClientRect().bottom : undefined;
   pending?.abort();
@@ -421,11 +433,15 @@ document.addEventListener("astro:after-swap", () => {
   if (!next || !incoming || !land.isConnected) return;
   resize.unobserve(field);
   field = next;
+  fitPhoneScene();
   resize.observe(field);
   land.dataset.persisted = "";
   glide?.cancel();
   // Cover a taller page immediately, even while the next print is pending.
-  land.style.setProperty("--altitude", document.body.clientHeight + "px");
+  land.style.setProperty(
+    "--altitude",
+    Math.max(land.clientHeight, document.body.clientHeight) + "px"
+  );
   if (outgoingBottom !== undefined && !paused && !reduce.matches) {
     const delta = outgoingBottom - land.getBoundingClientRect().bottom;
     if (Math.abs(delta) > 2 && Math.abs(delta) < 260) {

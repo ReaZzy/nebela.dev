@@ -1,3 +1,29 @@
+import type { Sources, Finished } from "./types.ts";
+type SceneMap = ReturnType<typeof project> &
+  Omit<Finished, "sky" | "screen" | "size" | "chimney"> & {
+    room: number[][];
+    subjectX: number;
+    subjectY: number;
+  };
+interface Rig {
+  body: SVGElement;
+  head: SVGElement;
+  eye: SVGElement;
+  swing: SVGElement;
+  bag: SVGElement;
+  tug: SVGElement;
+  top: SVGElement;
+  keys: SVGElement[];
+  limbs: { shin: Element | null; shoe: Element | null; sock: Element | null }[];
+  chest: Element[];
+  hair: SVGElement;
+  camera: Element[];
+  finger: SVGElement;
+  glint: SVGElement;
+  strap: SVGElement;
+  watch: SVGElement;
+  sea?: import("./terrain.ts").SeaRig;
+}
 import { places } from "../../content/terrain";
 import {
   clamp,
@@ -18,8 +44,8 @@ import {
   rand,
   shift,
   rot,
-} from "./math.js";
-import { renderPrint } from "./renderer.js";
+} from "./math.ts";
+import { renderPrint } from "./renderer.ts";
 import {
   trek,
   roaming,
@@ -36,42 +62,50 @@ import {
   swimPose,
   landPose,
   drawSpray,
-} from "./terrain.js";
-import { crosswind as gust, skyPalette } from "./palette.js";
-import { swingEye } from "./rig.js";
-import { project } from "./frame.js";
-import { framingFor } from "./crop.js";
-import { effectStrip } from "./effects.js";
-import { boot } from "./boot.js";
-const $ = (selector, parent = document) => parent.querySelector(selector);
+  terrainAtmosphere,
+} from "./terrain.ts";
+import { crosswind as gust, skyPalette } from "./palette.ts";
+import { swingEye } from "./rig.ts";
+import { project } from "./frame.ts";
+import { framingFor } from "./crop.ts";
+import { effectStrip } from "./effects.ts";
+import { boot } from "./boot.ts";
+const $ = <T extends Element = HTMLElement>(selector: string, parent: ParentNode = document) =>
+  parent.querySelector<T>(selector)!;
 const root = $(".land"),
   vista = $(".plate", root),
   ridgeFill = $(".print", root),
   avatar = $(".actor", root),
   costume = $(".costume", root),
   flip = $(".pose", root),
-  vapor = $(".smoke", root),
-  vap = vapor.getContext("2d"),
-  bg = $(".effects", root).getContext("2d"),
-  fg = $(".inside", root).getContext("2d"),
+  vapor = $<HTMLCanvasElement>(".smoke", root),
+  vap = vapor.getContext("2d")!,
+  bg = $<HTMLCanvasElement>(".effects", root).getContext("2d")!,
+  fg = $<HTMLCanvasElement>(".inside", root).getContext("2d")!,
   airSpace = $(".sky", root);
-let expanded, canTravel, photoPair, field, book;
+vap.font = "570 20px Mono, monospace";
+vap.textAlign = "center";
+let expanded: boolean,
+  canTravel: boolean,
+  photoPair: HTMLElement,
+  field: HTMLElement,
+  book: Element | null | undefined;
 let displayScale = 1;
 const hover = matchMedia("(hover: hover)");
-const crosswind = (t, x) => gust(t, x, places[pick].id, W, direction);
+const crosswind = (t: number, x: number) => gust(t, x, places[pick].id, W, direction);
 const cast = [...flip.children].map((node) => node.cloneNode(true));
 const roles = ["travel", "photo", "run", "code"];
 let reading = false;
 const nightInk = () => document.documentElement.dataset.theme === "dark";
 const motionOK = () => !isPaused;
 const frozen = () => isPaused;
-const placeIndex = (i) => (i + places.length) % places.length;
+const placeIndex = (i: number) => (i + places.length) % places.length;
 const changingPlace = () => !!handoff;
 
 let kind = "travel",
-  rig,
+  rig: Rig,
   pick = 0,
-  map = null,
+  map: SceneMap,
   isPaused = true;
 let startTime = 0,
   time = 0,
@@ -83,7 +117,7 @@ let startTime = 0,
   restUntil = 0.95,
   arrive = -10,
   trailNo = 0;
-let targetX = null,
+let targetX: number | null = null,
   lookX = 0,
   lookY = 0,
   focusAt = -99,
@@ -114,17 +148,24 @@ let jumpAt = -20,
   landed = -20,
   turnStart = -5,
   turnSign = 1,
-  coatSwap = null;
+  coatSwap: ReturnType<typeof snapshotBody> = null;
 
-let pathHeights = null,
-  rim = null;
-function groundAt(x) {
+let pathHeights: Float32Array, rim: Float32Array;
+function groundAt(x: number) {
   if (!pathHeights || !W) return 0;
   const v = clamp(x, 0, pathHeights.length - 1);
   return mix(pathHeights[Math.floor(v)], pathHeights[Math.ceil(v)], fract(v));
 }
-let handoff = null;
-let weatherStart;
+let handoff: {
+  height: number;
+  scale: number;
+  offset: number;
+  next: SceneMap;
+  air: HTMLCanvasElement;
+  elapsed: number;
+  advance(): void;
+} | null = null;
+let weatherStart: number | undefined;
 let weatherFrame = -1;
 function animatePlace() {
   if (handoff) {
@@ -138,7 +179,8 @@ function animatePlace() {
   // Only the slow, full-canvas weather settles to 30 Hz. Keep the fade,
   // actor and scene transitions at display speed, and always honor Pause.
   const alpha = isPaused ? 1 : phase(time - weatherStart, 0, 0.38);
-  const frame = Math.floor((time - weatherStart) * 30);
+  const rate = W <= 768 ? 20 : 30;
+  const frame = Math.floor((time - weatherStart) * rate);
   if (!isPaused && alpha === 1 && frame === weatherFrame) return;
   weatherFrame = alpha === 1 ? frame : -1;
   map.paint("air", time, alpha, isPaused);
@@ -161,7 +203,7 @@ function previousRidge() {
     );
   }
   return {
-    air: air.canvas,
+    air: air.canvas as HTMLCanvasElement,
     W,
     H: handoff?.height || H,
     edge: Float32Array.from(rim, (y) => H - y),
@@ -183,10 +225,10 @@ function finishRidge() {
   handoff = null;
   vapor.style.opacity = "";
 }
-function rebuildRidge(old, mode) {
+function rebuildRidge(old: ReturnType<typeof previousRidge>, mode: string) {
   if (!old || !map.timing || !motionOK()) return;
   const { height, w, h, sheetDelay, across, target, onset } = map.timing;
-  const overlay = map.overlay;
+  const overlay = map.overlay!;
   const duration = mode === "walk" ? 0.685 : mode === "size" ? 0.44 : 0.505;
   // The same cottage can sit at different heights on two pages. Carry
   // the last footfall across that resize just as we do between places.
@@ -234,7 +276,7 @@ function rebuildRidge(old, mode) {
 }
 
 // Astro persists the landscape, but replaces the page that frames it.
-export function bindScene(nextField) {
+export function bindScene(nextField: HTMLElement) {
   // The destination stylesheet has already changed the actor's box.
   // Counter-scale its contents until the new terrain is ready to morph.
   displayScale = avatar.offsetWidth / 120;
@@ -243,7 +285,7 @@ export function bindScene(nextField) {
   expanded = root.matches(".archive > .land, .profile > .land");
   canTravel = document.body.classList.contains("cover");
   photoPair = $(".rail") || root;
-  book = $("#reading-prop")?.content.querySelector(".book");
+  book = $<HTMLTemplateElement>("#reading-prop")?.content.querySelector(".book");
   const words = $(".read h1,.posts h2,.intro h1,h1")?.textContent.trim() || "Writing";
   if (sourceWords !== words) {
     sourceWords = words;
@@ -253,10 +295,10 @@ export function bindScene(nextField) {
 }
 
 function prepare() {
-  const figure = cast[roles.indexOf(kind)].cloneNode(true);
+  const figure = cast[roles.indexOf(kind)].cloneNode(true) as SVGElement;
   if (reading && book) $(".laptop", figure).replaceWith(book.cloneNode(true));
   flip.replaceChildren(figure);
-  const get = (sel) => $(sel, flip);
+  const get = (sel: string) => $<SVGElement>(sel, flip);
   const part = {
     body: get(".body"),
     head: get(".nod"),
@@ -266,7 +308,7 @@ function prepare() {
     tug: get(".tug"),
     top: get(".lid"),
     keys: [get(".typeleft"), get(".typeright")],
-  };
+  } as Rig;
   part.limbs = [get(".back"), get(".front")].filter(Boolean).map((g) => ({
     shin: g.firstElementChild,
     shoe: g.lastElementChild,
@@ -289,13 +331,13 @@ function prepare() {
       stroke: "#9ce7a2",
       "stroke-width": 1.4,
     }))
-      watch.setAttribute(k, v);
+      watch.setAttribute(k, String(v));
     part.body.append(watch);
     part.watch = watch;
   }
   rig = part;
 }
-function startTrek(crossing) {
+function startTrek(crossing: boolean) {
   const next = places[pick].id;
   const newPlace = next !== trek.place;
   trek.previous = newPlace ? trek.last : null;
@@ -320,7 +362,7 @@ function startTrek(crossing) {
     trek.diveAt = time + 0.12;
   }
 }
-function timeEntry(onset, w, h, height, duration) {
+function timeEntry(onset: Uint8Array, w: number, h: number, height: number, duration: number) {
   if (
     !trek.previous ||
     !trek.entering ||
@@ -343,7 +385,7 @@ function dive() {
 
 // Small, local splashes. A droplet remains at the point of contact after the
 // swimmer has moved past it. Neither the negative nor the print is translated.
-let back, front, actorX;
+let back: ReturnType<typeof effectStrip>, front: ReturnType<typeof effectStrip>, actorX: number;
 let moving = false,
   awaitCross = 0,
   lingerUntil = 0;
@@ -358,13 +400,13 @@ function waypoints() {
 function edge() {
   return Math.min(0.3, Math.max(0.052, ((kind === "run" ? 56 : 48) * u) / W));
 }
-function firstPosition(type) {
+function firstPosition(type: string) {
   if (type === "code") return expanded ? 0.25 : 0.164;
   if (type === "photo") return 0.174;
   if (type === "run") return 0.092;
   return waypoints()[0];
 }
-function face(side) {
+function face(side: number) {
   if (side && side !== direction) {
     turnSign = direction;
     direction = side;
@@ -372,7 +414,7 @@ function face(side) {
     drive *= 0.28;
   }
 }
-function destination(fraction, manual = false) {
+function destination(fraction: number, manual = false) {
   goal = onCourse(fraction);
   const side = Math.sign(goal - progress);
   face(side);
@@ -476,7 +518,7 @@ function dress() {
     round(direction * 5 * (b - 1)) +
     "deg)";
 }
-function walkTo(point) {
+function walkTo(point: number) {
   const exit = !canTravel ? 0 : point < 0.085 ? -1 : point > 0.915 ? 1 : 0;
   if (exit && (changingPlace() || travelOut === exit)) return;
   travelOut = exit;
@@ -511,7 +553,7 @@ function hop() {
     if (arrive > 0) restUntil = time;
   }
 }
-function travelStep(delta) {
+function travelStep(delta: number) {
   const run = kind === "run";
   if (!delta || isPaused) return;
   if (kind === "travel") {
@@ -588,7 +630,7 @@ function travelStep(delta) {
   const budget = delta * u * speed * Math.max(0.13, drive);
   const x = progress * W;
   const y = trailY(x);
-  const distance = (dx) => Math.hypot(dx, trailY(x + side * dx) - y);
+  const distance = (dx: number) => Math.hypot(dx, trailY(x + side * dx) - y);
   let dd = Math.min(dist, budget);
   if (wet && onCoast() && side > 0 && time - trek.diveAt < 0.98) {
     // Finish the pull under water before reaching for the bank.
@@ -629,6 +671,10 @@ function saveForeground() {
   front.begin(lo, hi);
   fg.save();
 }
+function saveBackground() {
+  back.begin(actorX);
+  bg.save();
+}
 function pinDrop() {
   const age = time - cue;
   if (!targetX || age > 1.36) return;
@@ -645,7 +691,7 @@ function pinDrop() {
   fg.restore();
 }
 // The photographer studies a detail, then rests the camera against his chest.
-function cameraPose(delta) {
+function cameraPose(delta: number) {
   const attention = pressed || (time < lookUntil && !frozen());
   const age = (time - startTime) % 12;
   const watching = beat(age, 3.2, 4.1, 6.4, 7.6);
@@ -665,7 +711,7 @@ function cameraPose(delta) {
     : spring(lift, attention ? 1 : watching, attention ? 12 : 7, delta);
 }
 
-function drawFrame(delta) {
+function drawFrame(delta: number) {
   if (!map || !rig || !pathHeights || !W || !H || moving) return;
   moving = true;
 
@@ -745,6 +791,7 @@ function drawFrame(delta) {
     ")";
   if (trek.swimming) swimPose(x, y, delta);
   else landPose(x, y);
+  terrainAtmosphere(x, y, baseY);
   drawSpray();
   if (trek.place === places[pick].id) trek.last = { bottom: H - y + jump, swimmer: trek.swimming };
   dress();
@@ -765,7 +812,7 @@ function drawFrame(delta) {
     if (canTravel) cross(step);
   }
 }
-function shiftCSS(a, b) {
+function shiftCSS(a: number, b: number) {
   const dpi = window.devicePixelRatio || 1;
   return "translate3d(" + Math.round(a * dpi) / dpi + "px," + Math.round(b * dpi) / dpi + "px,0)";
 }
@@ -790,7 +837,7 @@ function extractLine() {
   typed = 0;
   typedAt = time;
 }
-function typeMore(byHand) {
+function typeMore(byHand: boolean) {
   if (!chunk || (typed >= chunk.length && byHand)) extractLine();
   if (!chunk) return;
   if (byHand) {
@@ -804,7 +851,7 @@ function typeMore(byHand) {
   }
   keyPulse = typedAt = time;
 }
-function typing(now, x) {
+function typing(now: number, x: number) {
   const begin = now - startTime,
     still = isPaused;
   if (reading) {
@@ -848,25 +895,25 @@ function typing(now, x) {
   tr(limbs[1], rot((typed % 2 === 1 ? a * 10 : 0) - 2, 55, 60));
 }
 let lastVapor = -50,
-  chimneyCloud;
+  chimneyCloud: CanvasImageSource | undefined;
 function smoke() {
-  if (pick !== 0 || time - lastVapor < 1 / 32) return;
+  if (pick !== 0 || opening || time - lastVapor < 1 / 18) return;
   lastVapor = time;
   vap.clearRect(0, 0, 300, 210);
   const dark = nightInk();
   // A loose comma of letters, sometimes splitting as the air catches it.
   // Leave the letter big enough to read when the available gap is small.
-  const wind = (t) => 204 - t * t * 90 - 24 * t * Math.sin(9 * t - time * 0.82);
+  const breeze = map ? Math.abs(crosswind(time, map.toX(1630))) : 0.36;
+  const pull = 74 + 62 * breeze;
+  const wind = (t: number) => 204 - t * t * pull - 24 * t * Math.sin(9 * t - time * 0.82);
   vap.save();
   for (let i = 0; i < 5; i++) {
     const t = fract(time * 0.162 + i / 5);
     vap.globalAlpha = beat(t, 0, 0.24, 0.46, 1) * (dark ? 0.36 : 0.51);
     const w = 30 + 111 * t;
-    vap.drawImage(chimneyCloud, wind(t) - w / 2, 195 - 170 * t - w * 0.46, w, w * 0.91);
+    vap.drawImage(chimneyCloud!, wind(t) - w / 2, 195 - 170 * t - w * 0.46, w, w * 0.91);
   }
-  vap.font = "570 20px Mono, monospace";
   vap.fillStyle = dark ? "#b2ebbe" : "#24553d";
-  vap.textAlign = "center";
   for (let i = 0; i < 10; i++) {
     const n = time * 1.72 - i,
       age = (i + fract(n)) / 10;
@@ -883,7 +930,7 @@ function smoke() {
   }
   vap.restore();
 }
-function flatSpot(x) {
+function flatSpot(x: number) {
   if (!pathHeights || !W || !map) return x;
   const span = (kind === "run" ? 24 : kind === "code" ? 43 : 54) * u;
   const boundary = kind === "code" ? (x > 0.53 ? 0.94 : 0.43) : 0.86;
@@ -916,8 +963,8 @@ function flatSpot(x) {
   }
   return at;
 }
-let opening, began, onCross;
-function cross(step) {
+let opening: ReturnType<typeof boot> | undefined, began: number, onCross: (step: number) => void;
+function cross(step: number) {
   lingerUntil = time + 16;
   onCross?.(step);
 }
@@ -926,7 +973,7 @@ function stopOpening() {
   opening = undefined;
   delete root.dataset.boot;
 }
-function setPaused(value) {
+function setPaused(value: boolean) {
   isPaused = value;
   if (value) {
     stopOpening();
@@ -935,7 +982,7 @@ function setPaused(value) {
     drawFrame(0);
   }
 }
-function advance(delta) {
+function advance(delta: number) {
   if (isPaused || !map) return;
   time += delta;
   drawFrame(delta);
@@ -949,7 +996,7 @@ function cycle() {
   if (book && kind === "code" && !reading) return selectCharacter("read");
   return selectCharacter(roles[(roles.indexOf(kind) + 1) % roles.length]);
 }
-export function selectCharacter(name) {
+export function selectCharacter(name: string) {
   // Reading shares the seated rig, with its own prop and idle motion.
   const next = name === "walk" ? "travel" : name === "read" ? "code" : name;
   if (!roles.includes(next) || (name === "read" && !book)) return;
@@ -969,7 +1016,7 @@ export function selectCharacter(name) {
   drawFrame(0);
   return reading ? "read" : kind;
 }
-function aim(x, y, inside) {
+function aim(x: number, y: number, inside: boolean) {
   focusX = x;
   focusY = y;
   interest = inside;
@@ -977,7 +1024,7 @@ function aim(x, y, inside) {
 export function cancelPress() {
   pressed = false;
 }
-function press(value, tap = false) {
+function press(value: boolean, tap = false) {
   stopOpening();
   pressed = value;
   if (value) {
@@ -991,12 +1038,12 @@ function press(value, tap = false) {
   if (kind === "code" && !reading) typeMore(true);
   drawFrame(0);
 }
-function nudge(dir) {
+function nudge(dir: number) {
   if (map && roaming()) destination(progress + 0.11 * dir, true);
 }
-function exposeSky(next, changed, altitude) {
+function exposeSky(next: HTMLCanvasElement, changed: boolean, altitude: number) {
   next.style.height = altitude + "px";
-  let prev = airSpace.lastElementChild;
+  let prev = airSpace.lastElementChild as HTMLCanvasElement | null;
   if (next === prev) return;
   if (!prev || !changed || !motionOK()) {
     airSpace.replaceChildren(next);
@@ -1006,9 +1053,9 @@ function exposeSky(next, changed, altitude) {
   // two exposures once so even a long swipe never leaves a third layer behind.
   if (prev.previousElementSibling) {
     const { width, height } = prev;
-    const mixed = draw(width, height);
+    const mixed = draw(width, height) as CanvasRenderingContext2D;
     mixed.canvas.style.height = prev.style.height;
-    const first = prev.previousElementSibling;
+    const first = prev.previousElementSibling as HTMLCanvasElement;
     const oldHeight = (height * parseFloat(first.style.height)) / parseFloat(prev.style.height);
     mixed.drawImage(first, 0, height - oldHeight, width, oldHeight);
     mixed.globalAlpha = Number(getComputedStyle(prev).opacity);
@@ -1024,17 +1071,19 @@ function exposeSky(next, changed, altitude) {
   });
   // Back can reuse either canvas while this fade is still finishing.
   const finish = () => {
-    if (next === airSpace.lastElementChild && next.previousElementSibling === prev) prev.remove();
+    if (next === airSpace.lastElementChild && next.previousElementSibling === prev) prev?.remove();
   };
   fade.finished.then(finish, finish);
 }
 
 // Character clearances use the actual text and controls, separately
 // from the soft mist over the full column of type.
-function clearances(height, scale, land) {
+function clearances(height: number, scale: number, land: DOMRect) {
   const obstacles = canTravel
     ? [...field.querySelectorAll(".read, .place, .rail")]
-    : [field.querySelector(".profile-footer") || field.querySelector("main")].filter(Boolean);
+    : [field.querySelector(".profile-footer") || field.querySelector("main")].filter(
+        (el) => el !== null
+      );
   return obstacles
     .map((el) => el.getBoundingClientRect())
     .filter((r) => r.width > 0 && r.height > 0)
@@ -1055,11 +1104,21 @@ async function prepareScene({
   signal,
   retry,
   dark,
+}: {
+  index: number;
+  sources: Sources;
+  travel: number;
+  morph: boolean;
+  desk: boolean;
+  callback: (step: number) => void;
+  signal: AbortSignal;
+  retry: () => void;
+  dark: boolean;
 }) {
   // Take all layout measurements before starting any asynchronous work.
   const cfg = places[index];
   const width = root.clientWidth;
-  const altitude = document.body.clientHeight;
+  const altitude = Math.max(root.clientHeight, document.body.clientHeight);
   const scale = avatar.offsetWidth / 120;
   const { left, right } = field.getBoundingClientRect();
   // getBoundingClientRect includes the in-flight glide. Compute the crop
@@ -1104,7 +1163,9 @@ async function prepareScene({
           }
         : null,
   };
-  const rendered = await renderPrint(input, signal, retry);
+  const rendered = await renderPrint(input, signal, retry, (download) => {
+    root.dispatchEvent(new CustomEvent("landscape-lookup", { detail: download }));
+  });
   if (!rendered || signal.aborted) {
     rendered?.dispose?.();
     return;
@@ -1171,7 +1232,7 @@ async function prepareScene({
     vapor.style.left = `calc(${(map.toX(1630) / W) * 100}% - 102px)`;
     vapor.style.top = map.toY(456) - 101 + "px";
     // Keep the chimney anchored while shortening the plume under low controls.
-    vapor.style.scale = clamp((map.toY(456) - H + crop.available - 6) / 101, 0.35, 1);
+    vapor.style.scale = String(clamp((map.toY(456) - H + crop.available - 6) / 101, 0.35, 1));
     vapor.hidden = index !== 0;
     lastVapor = -50;
     if (first) {
@@ -1225,6 +1286,7 @@ export {
   root,
   crosswind,
   saveForeground,
+  saveBackground,
   u,
   nightInk,
   W,

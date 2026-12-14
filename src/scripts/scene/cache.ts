@@ -1,11 +1,12 @@
-import { draw } from "./math.js";
+import type { Sources, Layers } from "./types.ts";
+import { draw } from "./math.ts";
 
 const DB_NAME = "landscape-cache";
 const STORE = "prints";
-const VERSION = "ink-v5|";
+const VERSION = "ink-v6|";
 const MAX_ENTRIES = 12;
 const MAX_BYTES = 48 * 1024 * 1024;
-let dbPromise;
+let dbPromise: Promise<IDBDatabase | null> | undefined;
 export let canPersist = false;
 
 function openDB() {
@@ -41,35 +42,39 @@ function openDB() {
   return dbPromise;
 }
 
-async function restore(pixels, layer) {
+async function restore(pixels: ImageData, layer: (image: ImageBitmap) => HTMLCanvasElement) {
   if (typeof createImageBitmap === "function") return layer(await createImageBitmap(pixels));
   const ctx = draw(pixels.width, pixels.height);
   ctx.putImageData(pixels, 0, 0);
-  return ctx.canvas;
+  return ctx.canvas as HTMLCanvasElement;
 }
 
-async function lookup(key) {
+async function lookup(key: string) {
   const db = await openDB();
   if (!db) return;
-  return new Promise((resolve) => {
+  return new Promise<Layers<ImageData> | undefined>((resolve) => {
     const req = db
       .transaction(STORE)
       .objectStore(STORE)
       .get(VERSION + key);
     req.onsuccess = () => resolve(req.result);
-    req.onerror = () => resolve();
+    req.onerror = () => resolve(undefined);
   });
 }
 
-export async function readCachedLand(key, layer, sources) {
+export async function readCachedLand(
+  key: string,
+  layer: (image: ImageBitmap) => HTMLCanvasElement,
+  sources: Sources
+) {
   let timer;
   try {
     // Give storage a head start, but don't wait on a stalled disk once
     // the originals arrive. A late cache hit can still beat a slow network.
     const record = await Promise.race([
       lookup(key),
-      new Promise((resolve) => {
-        const skip = () => resolve();
+      new Promise<undefined>((resolve) => {
+        const skip = () => resolve(undefined);
         timer = setTimeout(() => sources.then(skip, skip), 40);
       }),
     ]);
@@ -87,7 +92,7 @@ export async function readCachedLand(key, layer, sources) {
   }
 }
 
-export function writeCachedLand(key, layers) {
+export function writeCachedLand(key: string, layers: Layers<ImageData>) {
   async function save() {
     try {
       const db = await openDB();
@@ -110,7 +115,7 @@ export function writeCachedLand(key, layers) {
       newest.onsuccess = () => {
         const cursor = newest.result;
         if (!cursor) return;
-        total += cursor.key[1];
+        total += (cursor.key as number[])[1];
         if (++count > MAX_ENTRIES || total > MAX_BYTES) store.delete(cursor.primaryKey);
         cursor.continue();
       };

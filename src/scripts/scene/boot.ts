@@ -1,9 +1,10 @@
-import { draw, clamp, beat, phase, round } from "./math.js";
-import { W, H, costume, u, direction, map, progress } from "./engine.js";
-import { inWater } from "./terrain.js";
-function boot({ frame, offsets, marks }) {
+import type { ScreenData } from "./types.ts";
+import { draw, clamp, beat, phase, round } from "./math.ts";
+import { W, H, costume, u, direction, map, progress } from "./engine.ts";
+import { inWater } from "./terrain.ts";
+function boot({ frame, offsets, marks }: ScreenData) {
   const overlay = document.createElement("canvas");
-  const ctx = overlay.getContext("2d");
+  const ctx = overlay.getContext("2d")!;
   overlay.className = "opening";
   const ink = map.print;
   ink.after(overlay);
@@ -13,7 +14,7 @@ function boot({ frame, offsets, marks }) {
   overlay.height = Math.round(H * dpi);
   ctx.scale(dpi, dpi);
   const reloaded = document.documentElement.hasAttribute("data-reload");
-  function land(age, height) {
+  function land(age: number, height: number) {
     if (reloaded) {
       const settle = phase(age, 0, 0.2);
       costume.style.scale = "";
@@ -34,7 +35,7 @@ function boot({ frame, offsets, marks }) {
   const plate = draw(frame.width, frame.height);
   const pixels = frame.data;
   let previous = -1;
-  function refresh(age) {
+  function refresh(age: number) {
     land(age, reloaded ? 5 : inWater(progress * W) ? 12 : 30);
     // Refresh in discrete ink steps, independent of the display frame rate.
     const step = Math.floor(16 * phase(age, 0.02, 0.26));

@@ -97,6 +97,7 @@
   background-color: var(--code);
 }
 .album figcaption {
+  --caption-line: calc(1.14rem * 1.55);
   align-items: flex-start;
   padding-top: 1rem;
 }
@@ -114,6 +115,7 @@
 .album strong {
   display: block;
   font-size: 1.14rem;
+  line-height: var(--caption-line);
   font-weight: 550;
 }
 :is(.album, .series-grid) strong,
@@ -208,10 +210,12 @@
   display: flex;
   flex: 0 1 auto;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   gap: 0 1.22rem;
 }
 .picture-links a {
+  /* Put the extra tap area below the first caption line. */
+  padding-bottom: max(0px, 44px - var(--caption-line));
   font-size: 0.96rem;
   color: var(--fir);
   gap: 0.32em;
@@ -452,6 +456,20 @@
   justify-self: end;
 }
 @container (width < 28rem) {
+  .enhanced .picture-links .save {
+    min-width: 44px;
+    justify-content: center;
+    font-size: 1.2rem;
+    line-height: 1;
+  }
+  .enhanced .picture-links .save span {
+    display: none;
+  }
+  .enhanced .album figcaption .picture-links {
+    gap: 0.6rem;
+  }
+}
+@container (width < 20rem) {
   .enhanced .album figcaption > div {
     grid-column: 1 / -1;
   }

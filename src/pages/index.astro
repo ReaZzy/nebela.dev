@@ -1,4 +1,5 @@
 ---
+import { inline, selectFrame } from "@/scripts/first-paint";
 import Layout from "@/layouts/Layout.astro";
 import EssayArrow from "@/components/EssayArrow.astro";
 import Header from "@/components/Header.astro";
@@ -37,12 +38,7 @@ const schema = { "@type": "WebSite", url: absolute("/"), name: ME.name, author: 
         </a>
       </section>
       <div class="prints">
-        <div
-          class="rail"
-          role="group"
-          aria-label="Landscape previews"
-          style={{ "--frames": ridge.frames.length }}
-        >
+        <div class="rail" role="group" aria-label="Landscape previews">
           {ridge.frames.map((frame, i) => (
             <a
               class="frame"
@@ -58,23 +54,7 @@ const schema = { "@type": "WebSite", url: absolute("/"), name: ME.name, author: 
             </a>
           ))}
         </div>
-        <script is:inline>
-          // Restore the selected landscape before the toolbar initializes.
-          (() => {
-            if (document.querySelector(".land[data-persisted]")) return;
-            const previous = document.documentElement.dataset.scene;
-            const frames = [...document.querySelectorAll(".frame")];
-            const frame = frames.find((el) => el.dataset.place === previous) ?? frames[0];
-            frame.setAttribute("role", "button");
-            frame.setAttribute("aria-pressed", "true");
-            if (frame === frames[0]) return;
-            // The last frame can be offscreen on short phones. Set the same
-            // scroll position as the toolbar before waiting for its module.
-            const rail = frame.parentElement;
-            if (matchMedia("(max-width:48rem)").matches && rail.scrollWidth > rail.clientWidth)
-              rail.scrollLeft = frame.offsetLeft - (rail.offsetWidth - frame.offsetWidth) / 2;
-          })();
-        </script>
+        <script is:inline set:html={inline(selectFrame)} />
         <div class="place arrows">
           <span class="visually-hidden" role="status"></span>
           <button type="button" disabled aria-label="Previous landscape">

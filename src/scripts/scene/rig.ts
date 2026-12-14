@@ -1,4 +1,4 @@
-import { photograph } from "./photograph.js";
+import { photograph } from "./photograph.ts";
 import {
   rig,
   time,
@@ -25,7 +25,7 @@ import {
   frozen,
   frameAim,
   crosswind,
-} from "./engine.js";
+} from "./engine.ts";
 import {
   fract,
   tr,
@@ -40,8 +40,8 @@ import {
   round,
   fullTurn,
   rot,
-} from "./math.js";
-import { legLength, trek, trailY, roaming, climbingArm, travelGrip } from "./terrain.js";
+} from "./math.ts";
+import { legLength, trek, trailY, roaming, climbingArm, travelGrip } from "./terrain.ts";
 function swingEye(blinkOffset = 0) {
   if (!rig.eye) return;
   const p = fract((time + blinkOffset) / 4.3);
@@ -53,7 +53,15 @@ function swingEye(blinkOffset = 0) {
       ") translate(0 -1)"
   );
 }
-function footPlan(index, x, hipX, run, driveNow, step, push) {
+function footPlan(
+  index: number,
+  x: number,
+  hipX: number,
+  run: boolean,
+  driveNow: number,
+  step: number,
+  push: number
+) {
   const ph = fract(step + 0.5 * index),
     leg = rig.limbs[index];
   const contact = run ? 0.296 : 0.515,
@@ -95,7 +103,7 @@ function footPlan(index, x, hipX, run, driveNow, step, push) {
     tip: Math.max(1, Math.sqrt(Math.max(4, (run ? 38.6 : 34.1) ** 2 - dx ** 2))),
   };
 }
-function legPose(foot, hx, hy, run) {
+function legPose(foot: ReturnType<typeof footPlan>, hx: number, hy: number, run: boolean) {
   const { leg, px, py, dx, toe } = foot;
   const dy = py - hy,
     len = Math.hypot(dx, dy) || 1;
@@ -133,7 +141,7 @@ function legPose(foot, hx, hy, run) {
     );
   tr(leg.shoe, shift(px, py) + " rotate(" + round(toe) + ") scale(" + (run ? 1.12 : 0.94) + ")");
 }
-function onFeet(x, now) {
+function onFeet(x: number, now: number) {
   const run = kind === "run",
     photo = kind === "photo";
   const hx = run ? 54 : photo ? 55 : 59,
@@ -248,7 +256,15 @@ function onFeet(x, now) {
   } else if (photo) photograph(rig, now, frozen() ? 0 : (now - startTime) % 12, lift, frameAim);
   else if (run) runner(now, unwind, posture, x, hx, hy, height);
 }
-function runner(now, unwind, posture, x, hx, hy, height) {
+function runner(
+  now: number,
+  unwind: number,
+  posture: number,
+  x: number,
+  hx: number,
+  hy: number,
+  height: number
+) {
   const b = rig.chest,
     checking =
       Math.max(
@@ -257,7 +273,7 @@ function runner(now, unwind, posture, x, hx, hy, height) {
       ) *
       (1 - hopHeight) *
       (1 - drive * 0.82);
-  const pump = (sx, sy, offset, near) => {
+  const pump = (sx: number, sy: number, offset: number, near: boolean) => {
     const phaseShift = Math.cos((footCycle - 0.04) * fullTurn) * offset;
     const shoulder = ((-11 + phaseShift * 71) * Math.PI) / 180;
     const angle = ((81 + phaseShift * 69) * Math.PI) / 180;

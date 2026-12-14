@@ -29,6 +29,69 @@ import Icon from "./Icon.astro";
     }
     refreshTheme();
   }
+  // The root view-transition snapshot stops at Safari's toolbar. Keep the
+  // outgoing canvases in the document until the reveal reaches the actual
+  // bottom of the print. The character and weather can keep moving above it.
+  async function revealLandscape(land: HTMLElement, toggle: HTMLElement, apply: () => void) {
+    const sky = land.querySelector<HTMLCanvasElement>(".sky canvas:last-child");
+    const print = land.querySelector<HTMLCanvasElement>(".print canvas");
+    const field = document.querySelector<HTMLElement>("body > .field");
+    if (!sky || !print || !field) return apply();
+    // Keep the outgoing text legible until the same circle reaches it.
+    const copy = field.cloneNode(true) as HTMLElement;
+    copy.querySelectorAll("script").forEach((el) => el.remove());
+    copy.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
+    const colors = getComputedStyle(field);
+    for (const token of ["--ink", "--dim", "--fir", "--rule", "--paper"]) {
+      copy.style.setProperty(token, colors.getPropertyValue(token));
+    }
+    copy.style.color = colors.color;
+    for (const icon of toggle.querySelectorAll<SVGElement>(".moon, .sun")) {
+      const selector = icon.classList.contains("moon") ? ".moon" : ".sun";
+      copy.querySelector<SVGElement>(selector)!.style.display = getComputedStyle(icon).display;
+    }
+    const title = field.querySelector(".read h1");
+    if (title) {
+      const style = getComputedStyle(title);
+      const heading = copy.querySelector<HTMLElement>(".read h1")!;
+      heading.style.color = style.color;
+      heading.style.fontVariationSettings = style.fontVariationSettings;
+      heading.style.webkitTextStrokeWidth = style.webkitTextStrokeWidth;
+    }
+    const box = toggle.getBoundingClientRect();
+    const x = box.left + box.width / 2;
+    const y = box.top + box.height / 2;
+    const height = print.parentElement?.clientHeight;
+    apply();
+    if (!height || sky.isConnected || print.isConnected) return;
+
+    const previous = document.createElement("div");
+    previous.className = "previous-palette";
+    previous.inert = true;
+    previous.style.setProperty("--old-height", height + "px");
+    previous.append(sky, print, copy);
+    land.prepend(previous);
+    try {
+      const rail = field.querySelector(".rail");
+      if (rail) copy.querySelector(".rail")!.scrollLeft = rail.scrollLeft;
+      const layers = [field, ...land.querySelectorAll(".sky canvas:last-child, .print canvas")];
+      const radius = Math.hypot(previous.clientWidth, previous.clientHeight);
+      const animations = layers.map((layer) => {
+        const rect = layer.getBoundingClientRect();
+        const center = `${x - rect.left}px ${y - rect.top}px`;
+        return layer.animate(
+          [
+            { clipPath: `circle(0px at ${center})` },
+            { clipPath: `circle(${radius}px at ${center})` },
+          ],
+          { duration: 290, easing: "cubic-bezier(0.22, 0.62, 0.34, 1)" }
+        ).finished;
+      });
+      await Promise.allSettled(animations);
+    } finally {
+      previous.remove();
+    }
+  }
   async function handleClick(toggle: HTMLButtonElement) {
     const root = document.documentElement;
     if (root.hasAttribute("data-switching") || root.hasAttribute("data-land-morph")) return;
@@ -48,7 +111,19 @@ import Icon from "./Icon.astro";
     };
     const finish = () => delete root.dataset.switching;
     if (!toggle.isConnected) return finish();
-    if (document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const animate = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // Taller pages scroll naturally under Safari's toolbar without data-glass.
+    // They still need a live reveal because snapshots stop at the viewport.
+    const landscape = document.querySelector<HTMLElement>("body > .land");
+    const touchWebKit =
+      CSS.supports("-webkit-touch-callout", "none") && matchMedia("(pointer: coarse)").matches;
+    if (animate && landscape && touchWebKit) {
+      try {
+        await revealLandscape(landscape, toggle, apply);
+      } finally {
+        finish();
+      }
+    } else if (document.startViewTransition && animate) {
       const box = toggle.getBoundingClientRect();
       root.style.setProperty("--switch-x", box.left + box.width / 2 + "px");
       root.style.setProperty("--switch-y", box.top + box.height / 2 + "px");

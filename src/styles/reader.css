@@ -398,8 +398,6 @@
   letter-spacing: -0.034em;
 }
 .meter .percent {
-  text-align: right;
-  min-width: 4ch;
   white-space: nowrap;
   min-width: 4ch;
   text-align: end;
@@ -643,21 +641,31 @@ dialog form button {
     gap: 0 0.45rem;
     --cut-width: clamp(50px, 16vw, 112px);
     min-height: max(3.37rem, var(--cut-width) / var(--trail-ratio, 3.75));
-    padding-top: env(safe-area-inset-top);
+    padding-top: var(--safe-top);
     font-size: 0.95rem;
   }
   .topline .tone {
     margin-right: -0.65rem;
     font-size: 1.14rem;
   }
-  .topline :is(.return, .open-menu) {
-    font-size: 0.93rem;
-    display: inline-flex;
-    gap: 0.24em;
+  /* Share a text baseline and reserve the full hit area as progress changes. */
+  .topline :is(.return, .open-menu, .contents-link, .meter) {
     align-items: center;
     min-height: 44px;
+    font: 505 0.93rem/1.25 var(--sans);
+    letter-spacing: -0.014em;
+    gap: 0.24em;
+  }
+  .topline .percent {
+    font-variant-numeric: tabular-nums;
+    min-width: calc(3ch + 1em);
+  }
+  .topline .icon {
+    width: 1.05em;
+    height: 1.05em;
   }
   .open-menu {
+    display: inline-flex;
     color: var(--ink);
   }
   .ready .way.tall {
@@ -694,9 +702,8 @@ dialog form button {
   [data-js] .reader .outline-home {
     display: none;
   }
-  .meter {
+  .topline .meter {
     gap: 0.44rem;
-    font-size: 0.8rem;
   }
   .meter .cut {
     width: var(--cut-width);
@@ -752,7 +759,7 @@ dialog form button {
   .topline {
     gap: 0.1rem 0.35rem;
   }
-  .topline :is(.return, .open-menu) {
+  .topline :is(.return, .open-menu, .contents-link, .meter) {
     font-size: 0.91rem;
   }
   .prose ol > li {
@@ -775,7 +782,7 @@ dialog form button {
   .meter .cut {
     width: 48px;
   }
-  .meter {
+  .topline .meter {
     gap: 0.08rem;
   }
 }

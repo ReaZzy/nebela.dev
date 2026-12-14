@@ -1,6 +1,20 @@
-import { beat, mix, rot, round, setSVG, shift, tr, wave } from "./math.js";
+import { beat, mix, rot, round, setSVG, shift, tr, wave } from "./math.ts";
 
-export function photograph(rig, now, age, lift, frameAim) {
+export interface CameraRig {
+  camera: ArrayLike<Element>;
+  chest: ArrayLike<Element>;
+  head: Element | null;
+  strap: Element | null;
+  finger: Element | null;
+  glint: Element | null;
+}
+export function photograph(
+  rig: CameraRig,
+  now: number,
+  age: number,
+  lift: number,
+  frameAim: number
+) {
   const c = rig.camera,
     b = rig.chest;
   const reading = beat(age, 0.35, 1.03, 1.76, 2.51) * (1 - lift);
@@ -11,7 +25,7 @@ export function photograph(rig, now, age, lift, frameAim) {
   const cy = mix(58 + breath * 0.8 - reading * 6.2, 31.8, a);
   const angle = mix(11 + reading * 13, frameAim, a);
   const rad = (angle * Math.PI) / 180;
-  const rotatePoint = (x, y) => [
+  const rotatePoint = (x: number, y: number) => [
     cx + x * Math.cos(rad) - y * Math.sin(rad),
     cy + x * Math.sin(rad) + y * Math.cos(rad),
   ];

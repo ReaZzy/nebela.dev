@@ -1,8 +1,8 @@
 import sharp from "sharp";
 import { places } from "@/content/terrain";
-import { framingFor } from "@/scripts/scene/crop";
-import { mix, clamp } from "@/scripts/scene/math.js";
-import { palette, plateWeight, skyPalette } from "@/scripts/scene/palette.js";
+import { fitPhoneScene, framingFor } from "@/scripts/scene/crop";
+import { mix, clamp } from "@/scripts/scene/math.ts";
+import { palette, plateWeight, skyPalette } from "@/scripts/scene/palette.ts";
 
 const paper = [248, 245, 230];
 
@@ -27,8 +27,8 @@ function buildSwatches(id: (typeof places)[number]["id"], dark: boolean) {
 // Four bits per sample: 0 is transparent, 1..9 are relief ink levels,
 // 10..15 are subject ink levels. Only store rows that can appear on screen.
 async function preview({ id, frame, levels: [black, white] }: (typeof places)[number]) {
-  const width = 160;
-  const height = 107;
+  const width = 80;
+  const height = 54;
   const top = Math.floor((frame[5] * height) / 1333);
   const end = Math.ceil((frame[4] * height) / 1333);
   const resize = (src: string) => sharp(src).resize(width, height, { fit: "fill" });
@@ -82,15 +82,44 @@ async function preview({ id, frame, levels: [black, white] }: (typeof places)[nu
 
 type Preview = Awaited<ReturnType<typeof preview>>;
 
-// This runs synchronously at the end of the landscape markup. Keep it
-// self-contained so Astro can inline it along with the exact scene crop.
-function paint(previews: Preview[], crop: typeof framingFor) {
+// Keep a fallback when the module is delayed. Capture this particular
+// landscape so a late timer never paints a different page.
+function schedulePreview(previews: Preview[], crop: typeof framingFor, draw: typeof paint) {
   const land = document.querySelector<HTMLElement>(".land")!;
+  if (land.dataset.ready) return;
+  function show() {
+    if (!land.isConnected || land.hasAttribute("data-fallback") || land.dataset.ready) return;
+    draw(land, previews, crop);
+  }
+
+  // A slow module must not race a warm cache. Once the renderer answers,
+  // only missing layers AND a slow original download need a preview.
+  const stalled = window.setTimeout(show, 1500);
+  land.addEventListener(
+    "landscape-lookup",
+    (event) => {
+      window.clearTimeout(stalled);
+      const download = (event as CustomEvent<Promise<unknown> | null>).detail;
+      if (!download || land.hasAttribute("data-preview")) return;
+      const timer = window.setTimeout(show, 200);
+      const cancel = () => window.clearTimeout(timer);
+      download.then(cancel, cancel);
+    },
+    { once: true }
+  );
+}
+
+function paint(land: HTMLElement, previews: Preview[], crop: typeof framingFor) {
   const selected = document.documentElement.dataset.scene;
   const item = previews.find((p) => p.id === selected) ?? previews[0];
   const W = land.clientWidth;
-  if (!W || land.dataset.ready) return;
-  const { x, span, bottom, available } = crop(land, item, W, document.body.clientHeight);
+  if (!W) return;
+  const { x, span, bottom, available } = crop(
+    land,
+    item,
+    W,
+    Math.max(land.clientHeight, document.body.clientHeight)
+  );
   const { width, height, top, samples } = item;
   const bytes = atob(samples);
   const dark = document.documentElement.dataset.theme === "dark";
@@ -123,6 +152,12 @@ function paint(previews: Preview[], crop: typeof framingFor) {
     image.data[k + 3] = lut.charCodeAt(lk + 3);
   }
   ctx.putImageData(image, 0, 0);
+  // Carry the last few preview rows under the toolbar until the full photo
+  // arrives, without embedding a larger version of all eight previews.
+  if (document.body.hasAttribute("data-glass")) {
+    const end = top + (bytes.length * 2) / width;
+    if (end < height) ctx.drawImage(canvas, 0, end - 6, width, 6, 0, end, width, height - end);
+  }
   const scale = W / span;
   const foreground = (1333 - bottom) * scale;
   canvas.style.width = 2000 * scale + "px";
@@ -134,10 +169,11 @@ function paint(previews: Preview[], crop: typeof framingFor) {
   canvas.style.maskImage =
     "linear-gradient(to top, black " + (start - feather) + "px, transparent " + start + "px)";
   canvas.hidden = false;
+  land.dataset.preview = "";
 }
 
 const previews = places.map(preview);
 export async function landscapePreview() {
   const data = await Promise.all(previews);
-  return `(${paint})(${JSON.stringify(data)}, ${framingFor});`;
+  return `(${fitPhoneScene})();(${schedulePreview})(${JSON.stringify(data)}, ${framingFor}, ${paint});`;
 }

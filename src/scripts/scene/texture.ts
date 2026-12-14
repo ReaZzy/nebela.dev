@@ -1,4 +1,4 @@
-import { draw, phase, mix, rand, smooth, fract } from "./math.js";
+import { draw, phase, mix, rand, smooth, fract } from "./math.ts";
 
 // The sky, the print and its opening share one stationary halftone screen.
 const bayer = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
@@ -6,14 +6,14 @@ const grain = Float32Array.from(bayer, (n) => (n - 7.5) / 15);
 
 // Soft, irregular ink stamps. Their texture is fixed in the stamp's own
 // coordinates so the edges don't sparkle as the air moves.
-function cloudStamp(seed, color) {
+function cloudStamp(seed: number, color: number) {
   const w = 168,
     h = 98,
     g = draw(w, h);
   const texture = g.createImageData(w, h),
     data = texture.data;
   const noise = Float32Array.from({ length: 4096 }, (_, i) => rand(seed * 912 + i));
-  function sample(x, y) {
+  function sample(x: number, y: number) {
     const i = Math.floor(x),
       j = Math.floor(y) * 64,
       a = smooth(fract(x)),

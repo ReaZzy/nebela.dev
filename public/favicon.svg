@@ -1,13 +1,59 @@
-<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 128 128">
-   <rect width="128" height="128" />
-<path d="M41.937 91.592L37.585 89.672L64.977 33.192L69.265 35.304L41.937 91.592ZM75.288 85V49.8H81.048V56.52H82.264L81.048 57.864C81.048 55.0907 81.88 52.9573 83.544 51.464C85.208 49.928 87.512 49.16 90.456 49.16C93.9973 49.16 96.8133 50.248 98.904 52.424C100.995 54.6 102.04 57.5653 102.04 61.32V85H96.28V61.96C96.28 59.4427 95.5973 57.5227 94.232 56.2C92.9093 54.8347 91.096 54.152 88.792 54.152C86.4027 54.152 84.504 54.8773 83.096 56.328C81.7307 57.7787 81.048 59.8693 81.048 62.6V85H75.288Z"/>
-<path d="M25.0245 91.592L20.6725 89.672L48.0645 33.192L52.3525 35.304L25.0245 91.592Z"/>
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox="0 0 32 32"
+  fill="none"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+>
   <style>
-        path { fill: #22C55E; }
-        rect { fill: #18181B; }
-        @media (prefers-color-scheme: dark) {
-            path { fill: #22C55E; }
-            rect { fill: #18181B; }
-        }
-    </style>
+    .face {
+      fill: #f4f4e9;
+      stroke: #18291f;
+    }
+    .eye {
+      stroke: #18291f;
+    }
+    .hair {
+      fill: #be8142;
+    }
+    .shine {
+      stroke: #ffdda0;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      .face {
+        fill: #141817;
+        stroke: #f3f0e7;
+      }
+      .eye {
+        stroke: #f3f0e7;
+      }
+      .hair {
+        fill: #e8b772;
+      }
+      .shine {
+        stroke: #efd09b;
+      }
+    }
+  </style>
+
+  <g transform="translate(17.8 15.8) rotate(-4) scale(.765)">
+    <path
+      fill="#ab6e38"
+      d="M-11 -7Q-16 -5 -16 2Q-16 9 -20 11L-15 11L-18 15Q-12 16 -9 13L-10 17Q-5 15 -1 9Z"
+    />
+    <path
+      class="face"
+      stroke-width="2.8"
+      d="M-10 -10Q4 -18 13 -7Q18.6 3 11 11Q4 17 -7 12Q-15 6 -12 0Z"
+    />
+    <path class="eye" stroke-width="3.2" d="M10 0l-.1 2.5" />
+    <path
+      class="hair"
+      d="M-9 10L-14 3Q-14 9 -18 11Q-16 4 -18 0L-21 1Q-20 -4 -15 -7L-20 -9C-12 -10 -10 -19 1 -16Q12 -20 17 -6Q11 -6 6 -11Q3 -7 -3 -5C-10 -2 -12 4 -7 12Z"
+    />
+    <path class="shine" stroke-width="2.1" d="M-14 -8Q-5 -16 2 -14M6 -14Q11 -14 15 -9" />
+    <path stroke="#ab6e38" stroke-width="1.8" d="M-12 0Q-10 -6 -4 -8" />
+    <path class="shine" stroke-width="2.1" d="M4 -13C12 -10 6 -4 5 1" />
+  </g>
 </svg>

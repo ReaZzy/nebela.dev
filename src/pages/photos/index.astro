@@ -36,18 +36,19 @@ const schema = {
       <ul class="series-grid" role="list">
         {(await covers).map(({ album, frame, variants }, index) => {
           return (
-            <li>
+            <li style={{ "--index": Math.min(index, 7) }}>
               <a href={pathFor(album)}>
                 <span class="cover-thumbnail">
                   <img
                     src={variants[0].src}
                     srcset={variants.map(({ src, width }) => `${src} ${width}w`).join(", ")}
-                    sizes={`${index < 3 ? "" : "auto, "}(max-width: 20rem) calc(100vw - 40px), (max-width: 32rem) calc(50vw - 28px), (max-width: 48rem) 12rem, 18rem`}
+                    sizes={`${index < 6 ? "" : "auto, "}(max-width: 20rem) calc(100vw - 40px), (max-width: 32rem) calc(50vw - 28px), (max-width: 48rem) 12rem, 18rem`}
                     width="360"
                     height="240"
                     alt={frame.alt}
                     decoding="async"
-                    loading={index < 3 ? "eager" : "lazy"}
+                    loading={index < 6 ? "eager" : "lazy"}
+                    fetchpriority={index < 2 ? "high" : undefined}
                   />
                 </span>
                 <strong>

@@ -1,17 +1,28 @@
-import { canPersist, readCachedLand } from "./cache.js";
+import type {
+  WorkerResponse,
+  Sources,
+  Size,
+  Layers,
+  RequestData,
+  Job,
+  Reply,
+  Live,
+  Finished,
+} from "./types.ts";
+import { canPersist, readCachedLand } from "./cache.ts";
 import { places } from "../../content/terrain";
 
 // Keep only finished, static layers. A return trip reuses the print and sky
 // while the walking, weather and direction of the dissolve all start live.
-const prints = new Map();
+const prints = new Map<string, { pixels: number; layers: Layers<HTMLCanvasElement> }>();
 const pixelBudget = 10_400_000;
 let storedPixels = 0;
-function remember(key, { print, edge, feet, sky, size, taps }) {
+function remember(key: string, { print, edge, feet, sky, size, taps }: Layers<HTMLCanvasElement>) {
   // Each highlight sample uses the same four bytes as one RGBA pixel.
   const pixels = print.width * print.height + sky.width * sky.height + (taps?.length || 0);
   if (pixels > pixelBudget || prints.has(key)) return;
   while (prints.size >= places.length || storedPixels + pixels > pixelBudget) {
-    const [oldKey, old] = prints.entries().next().value;
+    const [oldKey, old] = prints.entries().next().value!;
     storedPixels -= old.pixels;
     prints.delete(oldKey);
   }
@@ -21,7 +32,7 @@ function remember(key, { print, edge, feet, sky, size, taps }) {
 
 // Develop the next scene while the current one is still moving. A retired
 // worker can serve the next turn once it has released its old pixel buffers.
-let spare;
+let spare: Worker | undefined;
 let supported =
   typeof Worker !== "undefined" &&
   typeof createImageBitmap === "function" &&
@@ -31,7 +42,7 @@ let supported =
 export function warmRenderer() {
   if (!supported || spare) return;
   try {
-    const worker = new Worker(new URL("./renderer.worker.js", import.meta.url), { type: "module" });
+    const worker = new Worker(new URL("./renderer.worker.ts", import.meta.url), { type: "module" });
     spare = worker;
     worker.onerror = (error) => {
       error.preventDefault();
@@ -45,36 +56,40 @@ export function warmRenderer() {
   }
 }
 
-function surface({ width, height }) {
+function surface({ width, height }: Size) {
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;
   return canvas;
 }
 
-function present(canvas, image) {
+function present(canvas: HTMLCanvasElement, image: ImageBitmap) {
   const renderer = canvas.getContext("bitmaprenderer");
   if (renderer) renderer.transferFromImageBitmap(image);
   else {
-    const ctx = canvas.getContext("2d");
+    const ctx = canvas.getContext("2d")!;
     ctx.globalCompositeOperation = "copy";
     ctx.drawImage(image, 0, 0);
     image.close();
   }
 }
 
-function layer(image) {
+function layer(image: ImageBitmap) {
   const canvas = surface(image);
   present(canvas, image);
   return canvas;
 }
 
-function liveLayers(worker, { print, sky, overlay, still, prime, ...data }, retry) {
-  const air = surface(still || prime);
+function liveLayers(
+  worker: Worker,
+  { print, sky, overlay, still, prime, ...data }: Reply,
+  retry: () => void
+): Live {
+  const air = surface(still || prime!);
   let busy = !!prime;
-  let destination;
+  let destination: HTMLCanvasElement | undefined;
   let failed = false;
-  worker.onmessage = ({ data: { image } }) => {
+  worker.onmessage = ({ data: { image } }: MessageEvent<{ image: ImageBitmap }>) => {
     if (prime && !destination) still = image;
     else if (destination?.isConnected) present(destination, image);
     else image.close();
@@ -96,7 +111,7 @@ function liveLayers(worker, { print, sky, overlay, still, prime, ...data }, retr
     print: print && layer(print),
     sky: sky && layer(sky),
     overlay: overlay && layer(overlay),
-    paint(name, time, alpha, paused) {
+    paint(name: "air" | "overlay", time: number, alpha = 1, paused = false) {
       // Discard any late live frame on Pause. If the opening was paused
       // immediately, display the full-opacity still as soon as it arrives.
       if (paused) {
@@ -127,14 +142,14 @@ function liveLayers(worker, { print, sky, overlay, still, prime, ...data }, retr
   };
 }
 
-function remotePrint(worker, input, signal, retry) {
-  return new Promise((resolve, reject) => {
+function remotePrint(worker: Worker, input: Job, signal: AbortSignal, retry: () => void) {
+  return new Promise<Live | undefined>((resolve, reject) => {
     const cancel = () => {
       worker.terminate();
-      resolve();
+      resolve(undefined);
     };
     signal.addEventListener("abort", cancel, { once: true });
-    const fail = (error) => {
+    const fail = (error: unknown) => {
       signal.removeEventListener("abort", cancel);
       worker.terminate();
       reject(error);
@@ -143,10 +158,10 @@ function remotePrint(worker, input, signal, retry) {
       error.preventDefault();
       fail(error);
     };
-    worker.onmessage = ({ data }) => {
-      if (data.error) return fail(data.error);
+    worker.onmessage = ({ data }: MessageEvent<WorkerResponse>) => {
+      if ("error" in data) return fail(data.error);
       // A final frame from a previous scene can already be in transit.
-      if (data.image) return data.image.close();
+      if ("image" in data) return data.image.close();
       signal.removeEventListener("abort", cancel);
       try {
         resolve(liveLayers(worker, data, retry));
@@ -168,7 +183,7 @@ function remotePrint(worker, input, signal, retry) {
       cached?.print && createImageBitmap(cached.print),
     ])
       .then(([from, to]) => {
-        const images = [from, to].filter(Boolean);
+        const images = [from, to].filter((image) => !!image);
         if (signal.aborted) return images.forEach((image) => image.close());
         worker.postMessage(
           {
@@ -183,24 +198,30 @@ function remotePrint(worker, input, signal, retry) {
   });
 }
 
-async function developLayers(input, signal, retry) {
+async function developLayers(input: Job, signal: AbortSignal, retry: () => void) {
   warmRenderer();
   if (supported) {
     const worker = spare;
     spare = undefined;
     try {
-      return await remotePrint(worker, input, signal, retry);
+      return await remotePrint(worker!, input, signal, retry);
     } catch {
       if (signal.aborted) return;
       supported = false;
     }
   }
-  const { localPrint } = await import("./develop.js");
+  const { localPrint } = await import("./develop.ts");
   return localPrint(input, () => !signal.aborted);
 }
 
-export async function renderPrint({ sources, ...input }, signal, retry) {
-  const { cfg, W, altitude, dpr, field, crop, dark, fxHeight } = input;
+export async function renderPrint(
+  { sources, ...request }: RequestData & { sources: Sources },
+  signal: AbortSignal,
+  retry: () => void,
+  onLookup: (sources: Sources | null) => void
+) {
+  let input: Job;
+  const { cfg, W, altitude, dpr, field, crop, dark, fxHeight } = request;
   const key = JSON.stringify([
     cfg.id,
     W,
@@ -220,19 +241,23 @@ export async function renderPrint({ sources, ...input }, signal, retry) {
     if (signal.aborted) return;
     if (cached) remember(key, cached);
   }
+  if (request.first) onLookup(cached ? null : sources);
   if (cached) {
     const { print, edge, size, taps } = cached;
-    input.pic = size;
-    input.cached = input.previous || input.opening ? { print, edge, taps } : { taps };
+    input = {
+      ...request,
+      pic: size,
+      cached: request.previous || request.opening ? { print, edge, taps } : { taps },
+    };
   } else {
-    [input.pic, input.matte] = await sources;
+    const [pic, matte] = await sources;
     if (signal.aborted) return;
-    if (canPersist) input.cacheKey = key;
+    input = { ...request, pic, matte, cacheKey: canPersist ? key : undefined };
   }
   const result = await developLayers(input, signal, retry);
   if (result && !signal.aborted) {
     if (cached) Object.assign(result, cached);
-    else remember(key, result);
+    else remember(key, result as Finished);
   }
-  return result;
+  return result as Finished | undefined;
 }

@@ -8,8 +8,8 @@ Astro generates the cover, Writing, individual posts, photo series, About and CV
 - `src/utils/blog.ts` validates Markdown frontmatter with Astro’s Zod export. `src/lib/article.ts` compiles the shared article body before adding web-only controls. Keep the public section IDs stable for existing links.
 - `src/components/Landscape.astro` shows an inline impression of the selected scene while its photograph and mask load. The script-free page uses a static cottage. `src/scripts/landscape.ts` handles input, loading and the animation clock.
 - Home, About and Writing share one landscape through Astro’s client router. After a swap, bind controls to the incoming page and measure the final layout before starting a new print. The outgoing sky, ridge and character stay visible while the next scene develops.
-- In `src/scripts/scene/`, `renderer.worker.js` prepares the print and draws weather and dissolves while the character keeps moving on the main thread. Both the worker and the incremental fallback use `develop.js`. Keep the 2000 × 1333 reference coordinates in `src/content/terrain.ts` aligned with each photo and mask.
-- The renderer reuses finished prints and skies in memory. IndexedDB keeps up to twelve recent scenes with a 48 MiB limit on their pixel and path data. A reload still plays the opening and starts live weather. Bump `VERSION` in `src/scripts/scene/cache.js` when changing the source images, static ink, sampling or palette.
+- In `src/scripts/scene/`, `renderer.worker.ts` prepares the print and draws weather and dissolves while the character keeps moving on the main thread. Both the worker and the incremental fallback use `develop.ts`. Keep the 2000 × 1333 reference coordinates in `src/content/terrain.ts` aligned with each photo and mask.
+- The renderer reuses finished prints and skies in memory. IndexedDB keeps up to twelve recent scenes with a 48 MiB limit on their pixel and path data. A reload still plays the opening and starts live weather. Bump `VERSION` in `src/scripts/scene/cache.ts` when changing the source images, static ink, sampling or palette.
 
 ## Image builds
 
@@ -21,15 +21,17 @@ Headings use native balanced wrapping and body copy uses `text-wrap: pretty`. Ke
 
 ## Local development
 
-Use Node.js 24.15 or newer and Bun. TypeScript is pinned to 6.0.3 because Astro’s checker does not yet support TypeScript 7. Install the locked packages with `bun install --frozen-lockfile`. Use `bun run dev` while editing. Run `bun run build` to generate `dist/`.
+Use Node.js 24.15 or newer and Bun. Run `bun run tsc` for TypeScript 7.0.2. The compiler is installed as `typescript7` because `astro check` requires the TypeScript 6 compiler API under the package name `typescript`. The combined check runs both. Install the locked packages with `bun install --frozen-lockfile`. Use `bun run dev` while editing. Run `bun run build` to generate `dist/`.
 
-| Command                | Coverage                                                                                           |
-| ---------------------- | -------------------------------------------------------------------------------------------------- |
-| `bun run check`        | TypeScript and Astro diagnostics                                                                   |
-| `bun run lint`         | Source, scripts and tests                                                                          |
-| `bun run test`         | Clean build, internal links, metadata, Readability, feeds and downloads                            |
-| `bun run test:browser` | Built pages in Chromium and WebKit, keyboard navigation, disabled scripts, axe and overflow checks |
-| `bun run pdf`          | Rebuild and refresh the printable editions                                                         |
+| Command                | Coverage                                                                                                 |
+| ---------------------- | -------------------------------------------------------------------------------------------------------- |
+| `bun run check`        | TypeScript and Astro diagnostics                                                                         |
+| `bun run lint`         | Source, scripts and tests                                                                                |
+| `bun run test`         | Build, internal links, metadata, Readability, feeds, downloads and Oracles                               |
+| `bun run test:oracles` | TanStack Oracles for album navigation, reading progress, landscape projection, theme and scene selection |
+| `bun run test:gaps`    | Mutation checks for album navigation and reading position                                                |
+| `bun run test:browser` | Built pages in Chromium and WebKit, keyboard navigation, disabled scripts, axe and overflow checks       |
+| `bun run pdf`          | Rebuild and refresh the printable editions                                                               |
 
 The browser tests use locally installed Playwright browsers and intercept all page requests. Install any missing browsers with `bunx playwright-core install chromium webkit`. The PDF export uses Chromium and also accepts `CHROME_PATH`.
 

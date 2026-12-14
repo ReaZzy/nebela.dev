@@ -1,26 +1,50 @@
 /* Keep the sky at the browser edges without trapping tall pages or zoomed text. */
 :root:has(> :is(.cover, .archive)) {
   overscroll-behavior-y: none;
+}
+:root:has(> :is(.cover, .archive, .profile, .lost)) {
   background-color: var(--sky-edge, var(--paper));
 }
-.cover,
-.archive {
-  min-height: 100dvh;
+/* Keep the document at its single reading position while Safari can sample
+   the foreground below it. Pinch zoom and the horizontal filmstrip stay native. */
+:root:has(> body[data-glass=""]) {
+  overscroll-behavior-y: none;
+  touch-action: pan-x pinch-zoom;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+}
+body[data-glass=""] .field {
+  scroll-snap-align: start;
+}
+body.lost[data-glass] {
+  /* Preserve the footer's contribution to the fit check on resize. */
+  padding-bottom: min(82vw, 25rem);
+}
+body.lost[data-glass] .land {
+  position: absolute;
+  top: 0;
+}
+body[data-glass] .land {
+  bottom: auto;
+  margin-top: 0;
+  height: calc(100% + var(--glass));
+}
+body[data-glass] .motion {
+  bottom: calc(var(--glass) + max(4px, var(--safe-bottom)));
 }
 @media screen and (pointer: coarse) {
-  /* Continue the scene under translucent browser controls without adding
-     scrollable space or changing the canvas crop when the bars move. */
-  :root:has(> :is(.cover, .archive))::before {
+  /* Match the browser's status-area tint exactly at the top of the sky. */
+  :is(.cover, .archive, .profile, .lost) {
+    background-color: var(--sky-edge, var(--paper));
+  }
+  :is(.cover, .archive, .profile, .lost)::before {
     content: "";
-    position: fixed;
-    inset: -8rem 0;
+    position: absolute;
+    inset: 0 0 auto;
+    height: max(72px, var(--safe-top));
+    background: linear-gradient(var(--sky-edge, var(--paper)), transparent);
     pointer-events: none;
-    z-index: -1;
-    background: linear-gradient(
-      var(--sky-edge, var(--paper)) 50%,
-      var(--land-edge, var(--horizon)) calc(100% - 8rem),
-      var(--sky-edge, var(--paper))
-    );
+    z-index: 1;
   }
 }
 .cover,
@@ -30,7 +54,7 @@
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
-  background: linear-gradient(180deg, var(--paper) 50%, var(--horizon) 100%);
+  background-image: linear-gradient(180deg, var(--paper) 50%, var(--horizon) 100%);
 }
 :is(.cover, .archive, .lost, .profile) .field {
   margin-block: 0;
@@ -108,7 +132,6 @@
 }
 [data-theme="light"] .read:is(:hover, :focus-visible) h1 {
   color: #003e24;
-  font-variation-settings: "ELSH" 1;
 }
 .read:hover h1,
 .posts a:hover {
@@ -256,41 +279,68 @@
     margin-top: 1.15rem;
   }
   .prints {
-    margin-top: clamp(1.8rem, 8.5svh, 4.5rem);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    margin: clamp(1.8rem, 5svh, 2.625rem) -12px 0;
+  }
+  .place,
+  .rail {
+    grid-area: 1 / 1;
+    align-self: center;
+  }
+  .place {
+    display: flex;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+  .place button {
+    pointer-events: auto;
   }
   .rail {
+    position: relative;
     display: flex;
     align-items: center;
-    padding: 0;
+    margin-inline: 44px;
+    min-width: 0;
     gap: 0;
+    padding: 3px 0;
     overflow-x: auto;
-    scroll-snap-type: x proximity;
-    width: calc(100% + 8px);
-    margin-inline: -4px;
-    position: relative;
+    overscroll-behavior-x: contain;
     scrollbar-width: none;
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      black var(--left-fade, 0%),
+      black calc(100% - var(--right-fade, 0%)),
+      transparent
+    );
+  }
+  .rail[data-before] {
+    --left-fade: 12%;
+  }
+  .rail[data-after] {
+    --right-fade: 12%;
   }
   .frame {
-    padding: 0 3px;
-    min-width: 44px;
-    /* Each thumbnail has its final share of the row even in a partial response. */
-    flex: 0 0 calc(100% / var(--frames));
+    flex: 0 0 clamp(52px, 16.4vw, 78px);
+    min-height: clamp(44px, 13vw, 60px);
     justify-content: center;
-    margin: 0;
-    scroll-snap-align: start;
   }
   .frame span {
     display: none;
   }
   .frame img {
-    width: 100%;
-    aspect-ratio: 1.35;
-    scale: 0.88;
+    width: 88%;
+    aspect-ratio: 1.47;
+  }
+  .frame:not([aria-pressed="true"], :focus-visible, :hover) img {
+    opacity: 0.55;
+    scale: 0.87;
+    filter: none;
   }
   .frame[aria-pressed="true"] img {
-    outline: 2px solid var(--fir);
-    outline-offset: -2px;
-    scale: 1;
+    outline: 1.5px solid var(--fir);
+    outline-offset: 1.5px;
   }
   .frame:focus-visible {
     outline-offset: -2px;
@@ -338,13 +388,6 @@
   }
 }
 
-@media (370px <= width < 384px) {
-  .rail {
-    width: calc(100% + 24px);
-    margin-inline: -12px;
-  }
-}
-
 [data-theme="dark"] :is(.cover, .archive, .profile, .lost) {
   --local-light: color-mix(in srgb, var(--scene-key, #c7e4bf) 82%, #f7f5ec);
   --ink: color-mix(in srgb, #faf7ef 88%, var(--local-light));
@@ -380,4 +423,24 @@
   color: inherit;
   opacity: 1;
   cursor: default;
+}
+
+/* Only the outgoing text moves. The live masthead and toolbar stay put. */
+body > .leaving-page {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  min-height: 0;
+  pointer-events: none;
+  overflow: clip;
+}
+.leaving-content {
+  background: none;
+}
+.leaving-content::before,
+.leaving-content .mast {
+  visibility: hidden;
+}
+.leaving-content .field {
+  scroll-snap-align: none;
 }

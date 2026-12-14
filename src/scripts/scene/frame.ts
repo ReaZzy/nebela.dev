@@ -1,8 +1,13 @@
-import { clamp, phase, mix, interp } from "./math.js";
+import type { Crop, Size, Decoded } from "./types.ts";
+import { clamp, phase, mix, interp } from "./math.ts";
 // The routes and weather are drawn in 2000 × 1333 reference coordinates.
 // Return to native pixels exactly once, including for the 1616 × 1080 glacier.
 // A single scale maps *both* axes. Outside the negative the sheet is transparent.
-function project(pic, W, { H, x: x0, span, bottom }) {
+function project(
+  pic: Size,
+  W: number,
+  { H, x: x0, span, bottom }: Pick<Crop, "x" | "H" | "span" | "bottom">
+) {
   const scale = pic.width / 2000;
   const sw = span * scale,
     sh = (sw * H) / W;
@@ -10,10 +15,10 @@ function project(pic, W, { H, x: x0, span, bottom }) {
     sy = (bottom * pic.height) / 1333 - sh;
   const dx = W / span,
     dy = (dx * (2000 * pic.height)) / (1333 * pic.width);
-  const toX = (v) => (v - x0) * dx;
-  const toY = (v) => H + (v - bottom) * dy;
-  const fromX = (x) => x / dx + x0;
-  const fromY = (y) => (y - H) / dy + bottom;
+  const toX = (v: number) => (v - x0) * dx;
+  const toY = (v: number) => H + (v - bottom) * dy;
+  const fromX = (x: number) => x / dx + x0;
+  const fromY = (y: number) => (y - H) / dy + bottom;
   return {
     W,
     H,
@@ -30,7 +35,7 @@ function project(pic, W, { H, x: x0, span, bottom }) {
   };
 }
 
-function composition({ cfg, pic, matte, W, altitude, crop, field }) {
+function composition({ cfg, pic, matte, W, altitude, crop, field }: Decoded) {
   const { H, available } = crop;
   // The native mask defines the surveyed coordinate system, including on cached runs.
   const frame = project(matte ?? pic, W, crop);
@@ -64,11 +69,11 @@ function composition({ cfg, pic, matte, W, altitude, crop, field }) {
   const crestY = altitude - H + toY(crop.top);
   const overhead = phase(crestY, 42, -38);
   const bank = Math.min(202, altitude * 0.27);
-  const strength = (px, py) => {
+  const strength = (px: number, py: number) => {
     if (px < left || px > right || py < top) return 0;
     const i = px | 0;
     let a = overhead ? mix(1, phase(altitude - H + py, 0, bank), overhead) : 1;
-    if (ice && fromX(px) < 573 && py < iceFog[i]) a *= phase(py, top, iceFog[i]);
+    if (ice && fromX(px) < 573 && iceFog && py < iceFog[i]) a *= phase(py, top, iceFog[i]);
     if (py < fog[i] + feather) a *= mix(edge[i], 1, phase(py, fog[i], fog[i] + feather));
     return a;
   };

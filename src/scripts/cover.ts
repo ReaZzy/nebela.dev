@@ -12,7 +12,28 @@ export function initCover(
   const arrows = document.querySelector<HTMLElement>(".arrows")!;
   const status = arrows.querySelector<HTMLElement>('[role="status"]')!;
   const small = matchMedia("(max-width:48rem)");
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   let selected = -1;
+
+  function updateEdges() {
+    rail.toggleAttribute("data-before", rail.scrollLeft > 1);
+    rail.toggleAttribute("data-after", rail.scrollWidth - rail.clientWidth - rail.scrollLeft > 1);
+  }
+
+  function centerFrame(animate = false) {
+    if (!small.matches || selected < 0) return;
+    const frame = frames[selected];
+    rail.scrollTo({
+      left: frame.offsetLeft - (rail.clientWidth - frame.offsetWidth) / 2,
+      behavior: animate && !reduced.matches ? "smooth" : "instant",
+    });
+    updateEdges();
+  }
+
+  rail.addEventListener("scroll", updateEdges, { signal });
+  const resize = new ResizeObserver(() => centerFrame());
+  resize.observe(rail);
+  signal.addEventListener("abort", () => resize.disconnect(), { once: true });
 
   function select(index: number, focus = false, force = false) {
     if (!force && turning()) return;
@@ -35,8 +56,7 @@ export function initCover(
       f.setAttribute("aria-pressed", String(i === selected));
     });
     if (focus) frame.focus({ preventScroll: true });
-    if (small.matches && rail.scrollWidth > rail.clientWidth)
-      rail.scrollLeft = frame.offsetLeft - (rail.offsetWidth - frame.offsetWidth) / 2;
+    centerFrame(changed);
   }
 
   rail.setAttribute("role", "toolbar");
