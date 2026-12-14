@@ -5,9 +5,15 @@ import Icon from "./Icon.astro";
 
 <footer class="profile-footer">
   <nav id="contacts" aria-label="Contact and profiles">
-    <a href={ME.email}>Email</a>
-    <a href={ME.github}>GitHub</a>
-    <a href={ME.linkedIn}>LinkedIn</a>
+    <a href={ME.email}>
+      Email <Icon name="external" />
+    </a>
+    <a href={ME.github}>
+      GitHub <Icon name="external" />
+    </a>
+    <a href={ME.linkedIn}>
+      LinkedIn <Icon name="external" />
+    </a>
     <a
       href={ME.cv}
       type="application/pdf"

@@ -1376,7 +1376,9 @@ for (const engine of [chromium, webkit]) {
       await checkIcon("#opening .formats .download");
       assert.equal(await page.locator(".formats button").first().evaluate(decoration), "none");
       assert.equal(await page.locator(".formats a").first().evaluate(decoration), "none");
-      await page.goto(host + "/photos/");
+      await page.goto(host + "/");
+      await page.locator('.mast a[href="/photos/"]').click();
+      await page.waitForURL(host + "/photos/");
       const title = page.locator(".series-grid a strong").first();
       await title.hover();
       assert.equal(await title.evaluate(decoration), "none");
@@ -1396,14 +1398,22 @@ for (const engine of [chromium, webkit]) {
         await page.goto(host + path);
         await settleType(page);
         const button = page.locator(".credit button");
-        await button.evaluate((el) => el.scrollIntoView({ block: "end" }));
+        await button.evaluate((el) => el.scrollIntoView({ block: "center" }));
+        await settleType(page);
         const pose = () => button.locator(".nod").getAttribute("transform");
         if (path !== "/photos/") {
           assert.equal(await button.getAttribute("aria-label"), "Play photographer animation");
           assert.equal(await pose(), null);
           await button.click();
         }
-        const position = await button.boundingBox();
+        // WebKit can scroll a focused button into view during the click.
+        // Measure the credit in the document so scrolling isn't a layout change.
+        const bounds = () =>
+          button.evaluate((el) => {
+            const { x, y, width, height } = el.getBoundingClientRect();
+            return [x + scrollX, y + scrollY, width, height];
+          });
+        const position = await bounds();
         const initial = await pose();
         await page.waitForFunction(
           (before) => document.querySelector(".credit .nod").getAttribute("transform") !== before,
@@ -1413,7 +1423,7 @@ for (const engine of [chromium, webkit]) {
         const paused = await pose();
         await page.evaluate(() => new Promise((done) => setTimeout(done, 120)));
         assert.equal(await pose(), paused);
-        assert.deepEqual(await button.boundingBox(), position);
+        assert.deepEqual(await bounds(), position);
       }
       await checkCredit("/photos/");
       await page.emulateMedia({ reducedMotion: "reduce" });

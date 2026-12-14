@@ -1,5 +1,6 @@
 ---
 import { experience } from "@/content/experience";
+import Icon from "./Icon.astro";
 import EmploymentDates from "./EmploymentDates.astro";
 ---
 
@@ -7,7 +8,16 @@ import EmploymentDates from "./EmploymentDates.astro";
 <ul id="experience" class="experience" role="list">
   {experience.map(({ name, href, roles }) => (
     <li>
-      <h3>{href ? <a href={href}>{name}</a> : name}</h3>
+      <h3>
+        {href ? (
+          <a href={href}>
+            {name}
+            <Icon name="external" />
+          </a>
+        ) : (
+          name
+        )}
+      </h3>
       <div class="roles">
         {roles.map((role) => (
           <div>
@@ -21,7 +31,14 @@ import EmploymentDates from "./EmploymentDates.astro";
               {typeof role.summary === "string"
                 ? role.summary
                 : role.summary.map((part) =>
-                    typeof part === "string" ? part : <a href={part.url}>{part.label}</a>
+                    typeof part === "string" ? (
+                      part
+                    ) : (
+                      <a href={part.url}>
+                        {part.label}
+                        <Icon name="external" />
+                      </a>
+                    )
                   )}
             </p>
           </div>

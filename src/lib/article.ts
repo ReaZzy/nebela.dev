@@ -4,6 +4,7 @@ import { toText } from "hast-util-to-text";
 import { h, s } from "hastscript";
 import { visit } from "unist-util-visit";
 import type { Element, Root } from "hast";
+import { paths } from "@/constants/icons";
 import { absolute, person } from "@/constants/me";
 import { sourceFor, type BlogPost } from "@/utils/blog";
 import { readFile } from "node:fs/promises";
@@ -15,9 +16,9 @@ export interface Chapter {
   items: { id: string; text: string }[];
 }
 
-const icon = (d: string) =>
+const icon = (d: string, name = "") =>
   s(
-    "svg.icon",
+    name ? `svg.icon.${name}` : "svg.icon",
     {
       width: 20,
       height: 20,
@@ -116,6 +117,7 @@ function feedBody(root: Root, url: string) {
 
 // Make a web edition from the same semantic body that feeds and text parsers receive.
 function enhance(root: Root, chart: string | undefined) {
+  const site = new URL(absolute("/"));
   const chapters: Chapter[] = [{ id: "opening", text: "Opening", items: [] }];
   visit(root, "element", (el) => {
     const { tagName, properties: props } = el;
@@ -131,6 +133,11 @@ function enhance(root: Root, chart: string | undefined) {
       if (last?.type === "element" && last.properties.role === "doc-backlink") {
         el.children.pop();
         attachIcon(el, last);
+      }
+    }
+    if (tagName === "a" && typeof props.href === "string" && /^(https?:)?\/\//i.test(props.href)) {
+      if (new URL(props.href, site).origin !== site.origin) {
+        attachIcon(el, icon(paths.external, "external"));
       }
     }
     if (props.role === "doc-backlink") {

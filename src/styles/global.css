@@ -94,7 +94,7 @@ button {
   letter-spacing: inherit;
   padding: 0;
 }
-:where(button, a, summary):hover {
+:where(button, a, summary):is(:hover, :focus-visible) {
   color: var(--fir);
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -205,8 +205,7 @@ a {
 .mast nav a,
 .tone,
 .arrows button,
-.pager a,
-.save {
+.pager a {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -342,6 +341,13 @@ details[open] > summary .chev {
   font-weight: 520;
   gap: 0 1.55rem;
   color: var(--fir);
+}
+a .external {
+  width: 0.9em;
+  height: 0.9em;
+}
+:is(.experience, .prose) a .external {
+  margin-inline-start: 0.2em;
 }
 .contact .icon {
   width: 0.9em;

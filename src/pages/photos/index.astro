@@ -1,6 +1,7 @@
 ---
 import Layout from "@/layouts/Layout.astro";
 import Header from "@/components/Header.astro";
+import Icon from "@/components/Icon.astro";
 import Credit from "@/components/photos/Credit.astro";
 import { covers } from "@/lib/covers";
 import { galleries, pathFor } from "@/utils/photos";
@@ -49,7 +50,9 @@ const schema = {
                     loading={index < 3 ? "eager" : "lazy"}
                   />
                 </span>
-                <strong>{album.title}</strong>
+                <strong>
+                  {album.title} <Icon name="forward" />
+                </strong>
                 <span>{album.frames.length} photos</span>
               </a>
             </li>

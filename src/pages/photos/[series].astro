@@ -125,22 +125,17 @@ const description = named
                 </div>
                 <div class="picture-links">
                   {frame.instagram && (
-                    <a
-                      class="insta"
-                      href={frame.instagram}
-                      rel="noopener noreferrer"
-                      target="_blank"
-                    >
+                    <a class="with-icon" href={frame.instagram} rel="noreferrer">
                       Instagram <Icon name="external" />
                     </a>
                   )}
                   <a
-                    class="save"
+                    class="save with-icon"
                     href={frame.large}
                     download={`nebela-${album.slug}-${numberLabel(i)}.${frame.large.split(".").pop()}`}
                     aria-label={`Download ${frame.caption} photograph`}
                   >
-                    <span>Download</span>
+                    Download
                     <Icon name="download" />
                   </a>
                 </div>
@@ -163,7 +158,7 @@ const description = named
       </div>
       <nav class="series-links" aria-label="Photo series">
         <a href="/photos/">
-          All series <Icon name="back" />
+          <Icon name="back" /> All series
         </a>
         <a href={pathFor(next)}>
           <span>

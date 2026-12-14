@@ -84,6 +84,27 @@ test("Every sitemap entry is a complete page with working local links and unique
   }
 });
 
+test("Links use one trailing external icon and back links start with a left arrow", () => {
+  for (const [path, doc] of pages) {
+    for (const link of find(doc, "a[href]")) {
+      const url = new URL(link.href);
+      const external = ["http:", "https:", "mailto:"].includes(url.protocol) && url.origin !== host;
+      const icons = find(link, ".icon.external");
+      assert.equal(icons.length, Number(external), path + " → " + link.href);
+      if (external) {
+        assert.equal(icons[0].getAttribute("aria-hidden"), "true");
+        assert.ok(link.textContent.trim());
+        assert.equal(link.querySelector("svg:last-child"), icons[0]);
+        assert.equal(link.target, "");
+      }
+    }
+    for (const link of find(doc, ".return, .series-links a:first-child")) {
+      assert.ok(link.firstElementChild.matches(".icon.back"));
+      assert.equal(link.firstChild.textContent.trim(), "");
+    }
+  }
+});
+
 test("Home and Writing link to the same latest post without embedding its body", () => {
   const home = pages.get("/");
   const writing = pages.get("/blog/");
