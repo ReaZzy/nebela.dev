@@ -18,8 +18,10 @@ const links = [
 ---
 
 <div class="article-links">
+  <span class="tool-label">Export</span>
   <Formats post={post} />
-  <nav aria-label="Links">
+  <span class="tool-label">Share</span>
+  <nav aria-label="Share">
     {links.map(([label, href]) => (
       <a href={href}>
         {label} <Icon name="external" />

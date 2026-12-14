@@ -173,8 +173,15 @@ form button {
   gap: 0.44em;
   min-height: 44px;
 }
-:where(.brand, .mast nav a, .read, .posts h2 a, .follow, .return, .contact a, .after a, .place a) {
+a[download],
+.read {
   text-decoration: none;
+}
+a,
+.read .action {
+  text-decoration-line: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.18em;
 }
 .mast {
   padding: clamp(1.1rem, 4.2svh, 3.8rem) 0 0;
@@ -231,7 +238,6 @@ form button {
 }
 .mast nav a:is([aria-current], :hover) {
   color: var(--fir);
-  text-decoration: none;
 }
 .mast nav a[aria-current="page"] {
   pointer-events: none;
@@ -242,9 +248,9 @@ form button {
   opacity: 1;
 }
 .read:hover .action,
-.contact a:hover,
+.contact a:not([download]):hover,
 .return:hover,
-.after a:hover,
+.after a:not([download]):hover,
 .follow:hover,
 .place a:hover {
   text-decoration: underline;
@@ -329,9 +335,6 @@ details[open] > summary .chev {
   min-height: 44px;
   color: var(--fir);
 }
-.formats > div a {
-  text-decoration: underline;
-}
 .formats textarea {
   width: 100%;
   min-height: 7rem;
@@ -342,7 +345,12 @@ details[open] > summary .chev {
   visibility: hidden;
 }
 .formats button {
-  min-width: 8em;
+  min-width: 9em;
+  text-align: left;
+}
+.formats button:disabled {
+  cursor: default;
+  opacity: 1;
 }
 .formats [role="status"]:empty {
   display: none;
@@ -539,7 +547,7 @@ details[open] > summary .chev {
   :root {
     --dim: var(--ink);
   }
-  a:not(.frame, [aria-current]) {
+  a:not(.frame, [aria-current], [download]) {
     text-decoration: underline;
   }
 }

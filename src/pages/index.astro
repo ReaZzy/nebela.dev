@@ -58,7 +58,10 @@ const schema = { "@type": "WebSite", url: absolute("/"), name: ME.name, author: 
             </a>
           ))}
         </div>
-        <div class="place">
+        <div class="place arrows">
+          <button type="button" disabled aria-label="Previous landscape">
+            <Icon name="back" />
+          </button>
           <a
             class="with-icon"
             id="view"
@@ -67,7 +70,7 @@ const schema = { "@type": "WebSite", url: absolute("/"), name: ME.name, author: 
           >
             <span>View {ridge.frames[0].caption}</span>
             <script is:inline>
-              // Restore the caption before the inline arrow takes its position.
+              // Restore the selected landscape before the toolbar initializes.
               (() => {
                 if (document.querySelector(".land[data-persisted]")) return;
                 const previous = document.documentElement.dataset.scene;
@@ -88,16 +91,10 @@ const schema = { "@type": "WebSite", url: absolute("/"), name: ME.name, author: 
                   rail.scrollLeft = frame.offsetLeft - (rail.offsetWidth - frame.offsetWidth) / 2;
               })();
             </script>
-            <Icon name="forward" />
           </a>
-          <div class="arrows">
-            <button type="button" disabled aria-label="Previous landscape">
-              <Icon name="back" />
-            </button>
-            <button type="button" disabled aria-label="Next landscape">
-              <Icon name="forward" />
-            </button>
-          </div>
+          <button type="button" disabled aria-label="Next landscape">
+            <Icon name="forward" />
+          </button>
         </div>
       </div>
     </main>

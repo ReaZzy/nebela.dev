@@ -7,7 +7,7 @@ interface Props {
 const { post } = Astro.props;
 ---
 
-<div class="formats" role="group" aria-label="Formats">
+<div class="formats" role="group" aria-label="Export">
   <div>
     {post.downloads.map((ext) => (
       <a
@@ -19,7 +19,7 @@ const { post } = Astro.props;
       </a>
     ))}
     <button aria-live="polite" type="button" data-source={post.path + "article.md"} hidden>
-      Copy Markdown
+      <span>Copy Markdown</span> <Icon name="copy" />
     </button>
     <span role="status"></span>
     <textarea hidden readonly aria-label="Markdown source"></textarea>
@@ -31,20 +31,26 @@ const { post } = Astro.props;
     formatsController?.abort();
     formatsController = new AbortController();
     const { signal } = formatsController;
-    for (const formats of document.querySelectorAll(".formats")) {
-      const button = formats.querySelector("button")!;
+    const buttons = [...document.querySelectorAll<HTMLButtonElement>(".formats button")];
+    function setCopyState(state: "ready" | "busy" | "copied") {
+      for (const button of buttons) {
+        button.disabled = state !== "ready";
+        button.querySelector("span")!.textContent = state === "copied" ? "Copied" : "Copy Markdown";
+      }
+    }
+    setCopyState("ready");
+    let reset: number;
+    signal.addEventListener("abort", () => window.clearTimeout(reset), { once: true });
+    for (const button of buttons) {
+      const formats = button.closest(".formats")!;
       const manual = formats.querySelector("textarea")!;
       const status = formats.querySelector<HTMLElement>('[role="status"]')!;
-      let reset: number;
-      signal.addEventListener("abort", () => window.clearTimeout(reset), { once: true });
       button.hidden = false;
       button.addEventListener(
         "click",
         async () => {
-          if (button.hasAttribute("aria-busy")) return;
-          button.setAttribute("aria-busy", "true");
-          window.clearTimeout(reset);
-          button.textContent = "Copy Markdown";
+          if (button.disabled) return;
+          setCopyState("busy");
           manual.hidden = true;
           status.textContent = "";
           let text = "";
@@ -55,12 +61,11 @@ const { post } = Astro.props;
             if (signal.aborted || !text.startsWith("# ")) throw new Error();
             await navigator.clipboard.writeText(text);
             if (signal.aborted) return;
-            button.textContent = "Copied";
-            reset = window.setTimeout(() => {
-              if (!signal.aborted) button.textContent = "Copy Markdown";
-            }, 1500);
+            setCopyState("copied");
+            reset = window.setTimeout(() => setCopyState("ready"), 1500);
           } catch {
             if (signal.aborted) return;
+            setCopyState("ready");
             if (!text.startsWith("# ")) {
               status.textContent = "Couldn’t load Markdown. Try again.";
               return;
@@ -70,8 +75,6 @@ const { post } = Astro.props;
             manual.hidden = false;
             manual.focus();
             manual.select();
-          } finally {
-            if (!signal.aborted) button.removeAttribute("aria-busy");
           }
         },
         { signal }

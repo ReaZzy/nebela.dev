@@ -206,7 +206,8 @@ for (const engine of [chromium, webkit]) {
           await page.setViewportSize({ width, height });
           await page.waitForFunction(
             () =>
-              document.querySelector(".sky canvas").getBoundingClientRect().height === innerHeight
+              document.querySelector(".sky canvas").getBoundingClientRect().height ===
+              document.documentElement.scrollHeight
           );
           await settleType(page);
           const layout = await page.evaluate(() => {
@@ -216,13 +217,26 @@ for (const engine of [chromium, webkit]) {
             const after = document.querySelector(".mast").getBoundingClientRect();
             viewport.style.removeProperty("overflow-y");
             return [
-              viewport.scrollHeight - innerHeight,
+              viewport.scrollWidth - innerWidth,
               document.querySelector(".land").getBoundingClientRect().right - innerWidth,
               after.x - before.x,
               after.width - before.width,
             ];
           });
           assert.deepEqual(layout, [0, 0, 0, 0], width + "px");
+          const companies = page.locator("#experience > li");
+          assert.equal(await companies.first().locator("h3").count(), 1);
+          assert.equal(await companies.first().locator("h4").count(), 2);
+          const columns = await companies
+            .locator("h4")
+            .evaluateAll((roles) =>
+              roles.map((role) => [
+                role.getBoundingClientRect().left,
+                role.querySelector("span").getBoundingClientRect().right,
+              ])
+            );
+          assert.equal(columns.length, await companies.locator("p").count());
+          for (const column of columns) assert.deepEqual(column, columns[0]);
         };
         await checkSize(1280, 720);
         await checkSize(1366, 768);
@@ -644,7 +658,7 @@ for (const engine of [chromium, webkit]) {
                 const controls = await page
                   .locator(".pen-arrow, .place .icon")
                   .evaluateAll((icons) => icons.map((icon) => getComputedStyle(icon).visibility));
-                assert.deepEqual(controls, Array(4).fill("visible"));
+                assert.deepEqual(controls, Array(3).fill("visible"));
               }
             } finally {
               resume();
@@ -846,13 +860,27 @@ for (const engine of [chromium, webkit]) {
     await suite.test("The cover caption stays anchored while its arrows arrive", async (t) => {
       const page = await visit(browser, t, { width: 1088 });
       const caption = page.locator("#view");
-      const initial = await interruptHTML(page, "/", '<div class="arrows"', async () => {
-        await caption.waitFor();
-        return caption.boundingBox();
-      });
+      const initial = await interruptHTML(
+        page,
+        "/",
+        '<button type="button" disabled aria-label="Next landscape"',
+        async () => {
+          await caption.waitFor();
+          return caption.boundingBox();
+        }
+      );
       await page.locator(".arrows button:enabled").first().waitFor();
       await settleType(page);
       assert.deepEqual(await caption.boundingBox(), initial);
+      assert.ok(Math.abs(initial.x + initial.width / 2 - 544) < 1);
+      assert.equal(await caption.locator("svg").count(), 0);
+      const arrows = page.locator(".place button");
+      const positions = () =>
+        arrows.evaluateAll((items) => items.map((item) => item.getBoundingClientRect().x));
+      const before = await positions();
+      assert.ok(before[0] < initial.x && before[1] >= initial.x + initial.width);
+      await arrows.last().click();
+      assert.deepEqual(await positions(), before);
     });
 
     await suite.test("The album title stays put while the pager arrives", async (t) => {
@@ -1231,9 +1259,9 @@ for (const engine of [chromium, webkit]) {
               ])
             ),
           [
-            ["use nvim btw,", "underline line-through"],
-            ["run marathons", "underline"],
-            ["enjoy photography", "underline"],
+            ["use nvim btw,", "line-through"],
+            ["run marathons", "none"],
+            ["enjoy photography", "none"],
             ["love traveling", "none"],
             ["read technical books", "none"],
           ]
@@ -1271,7 +1299,7 @@ for (const engine of [chromium, webkit]) {
     );
 
     await suite.test(
-      "The name cycles characters only on the homepage and nav stays unlined",
+      "The name cycles characters only on the homepage and navigation links are underlined",
       async (t) => {
         const page = await visit(browser, t);
         await page.goto(host + "/");
@@ -1290,7 +1318,7 @@ for (const engine of [chromium, webkit]) {
         const lines = await page
           .locator(".mast nav a")
           .evaluateAll((links) => links.map((link) => getComputedStyle(link).textDecorationLine));
-        assert.deepEqual(lines, ["none", "none", "none"]);
+        assert.deepEqual(lines, ["underline", "underline", "underline"]);
         await brand.click();
         await page.waitForURL(host + "/");
       }
@@ -1348,9 +1376,12 @@ for (const engine of [chromium, webkit]) {
         await checkIcon(".read .pen-arrow");
         await page.goto(host + "/blog/");
         await checkIcon(".posts .forward");
-        await checkIcon(".formats .download");
+        assert.equal(await page.locator(".formats").count(), 0);
+        assert.equal(await page.locator(".follow").evaluate(decoration), "underline");
+        await page.goto(host + post);
+        await checkIcon("#opening .formats .download");
         assert.equal(await page.locator(".formats button").first().evaluate(decoration), "none");
-        assert.equal(await page.locator(".formats a").first().evaluate(decoration), "underline");
+        assert.equal(await page.locator(".formats a").first().evaluate(decoration), "none");
         await page.goto(host + "/photos/on-the-ridge/");
         assert.equal(
           await page.locator(".photo-index a[aria-current]").evaluate(decoration),
@@ -1451,7 +1482,7 @@ for (const engine of [chromium, webkit]) {
             .locator('.outline a[aria-current][href="#reduce-friction"]')
             .first()
             .evaluate((el) => getComputedStyle(el).textDecorationLine),
-          "none"
+          "underline"
         );
         assert.equal(await first.getAttribute("aria-expanded"), "true");
         await checkSection("coming-back");
@@ -1567,19 +1598,29 @@ for (const engine of [chromium, webkit]) {
         for (const [family] of titles) assert.match(family, /Geist Pixel/);
         assert.match(titles[0][1], /ELSH["']? 1$/);
         assert.equal(titles[1][1], "normal");
+        await page.locator(".posts h2 a").click();
         await page.evaluate(() =>
           Object.defineProperty(navigator, "clipboard", {
             value: {
               writeText: async (text) => {
+                window.copyCount = (window.copyCount || 0) + 1;
                 window.copied = text;
               },
             },
           })
         );
         assert.equal(await page.locator('.formats a[type="text/markdown"]').count(), 0);
-        await page.getByRole("button", { name: "Copy Markdown" }).click();
-        await page.getByRole("button", { name: "Copied", exact: true }).waitFor();
-        await page.getByRole("button", { name: "Copy Markdown" }).waitFor();
+        const copy = page.locator("#opening .formats button");
+        await copy.click();
+        await page.locator("#opening .formats button:disabled", { hasText: "Copied" }).waitFor();
+        assert.equal(await page.locator(".formats button:disabled").count(), 3);
+        await page
+          .locator(".formats button")
+          .evaluateAll((buttons) => buttons.forEach((b) => b.click()));
+        await page
+          .locator("#opening .formats button:enabled", { hasText: "Copy Markdown" })
+          .waitFor();
+        assert.equal(await page.evaluate(() => window.copyCount), 1);
         assert.ok(
           (await page.evaluate(() => window.copied)).includes("Software Developer in Test")
         );
@@ -1587,7 +1628,6 @@ for (const engine of [chromium, webkit]) {
           await page.evaluate(() => window.copied),
           readFileSync("dist" + post + "article.md", "utf8")
         );
-        await page.locator(".posts h2 a").click();
         assert.ok(await page.locator(".topline").evaluate((el) => el.offsetHeight < 70));
         await page.locator(".open-menu").click();
         await page.keyboard.press("Escape");

@@ -3,7 +3,6 @@ import Layout from "@/layouts/Layout.astro";
 import Header from "@/components/Header.astro";
 import EssayArrow from "@/components/EssayArrow.astro";
 import Landscape from "@/components/Landscape.astro";
-import Formats from "@/components/blog/Formats.astro";
 import RssLink from "@/components/blog/RssLink.astro";
 import ReadTime from "@/components/blog/ReadTime.astro";
 import { getBlogPosts } from "@/utils/blog";
@@ -54,7 +53,6 @@ const schema = {
                 </a>
               </h2>
               <p>{post.description}</p>
-              <Formats post={post} />
             </li>
           );
         })}

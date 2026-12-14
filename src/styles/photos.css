@@ -61,7 +61,6 @@
 .photo-index a {
   gap: 0.9rem;
   min-height: 48px;
-  text-decoration: none;
   font-size: 1.07rem;
   letter-spacing: -0.015em;
   border-top: 1px solid var(--rule);
@@ -73,6 +72,7 @@
   font-variant-numeric: tabular-nums;
 }
 .photo-index a[aria-current] {
+  text-decoration: none;
   color: var(--fir);
   font-weight: 560;
 }
@@ -231,12 +231,8 @@
   font-size: 0.97rem;
   color: var(--fir);
   gap: 0.12rem;
-  text-decoration: none;
 }
-.picture-links .insta:hover,
-.save:hover,
-.series-links a:hover,
-.series-grid a:hover strong {
+.series-grid a strong {
   text-decoration: underline;
 }
 .collection .photo-index {
@@ -288,7 +284,6 @@
 .series-links a {
   min-height: 44px;
   align-items: center;
-  text-decoration: none;
   color: var(--fir);
   gap: 0.5em;
   font-weight: 510;

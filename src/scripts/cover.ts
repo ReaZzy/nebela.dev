@@ -11,7 +11,6 @@ export function initCover(
   const frames = [...rail.querySelectorAll("a")];
   const view = document.querySelector<HTMLAnchorElement>("#view")!;
   const label = view.querySelector("span")!;
-  const icon = view.querySelector(".icon")!;
   const arrows = document.querySelector<HTMLElement>(".arrows")!;
   const small = matchMedia("(max-width:48rem)");
   let selected = -1;
@@ -37,9 +36,6 @@ export function initCover(
         { opacity: 1, transform: "none" },
       ];
       label.animate(enter, 165);
-      // Only the mobile arrow follows the text width. Bring it in with the
-      // new caption while the link and its tap target stay in place.
-      if (small.matches) icon.animate(enter, 165);
     }
     frames.forEach((f, i) => {
       f.tabIndex = i === selected ? 0 : -1;

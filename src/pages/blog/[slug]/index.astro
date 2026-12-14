@@ -3,6 +3,7 @@ import Layout from "@/layouts/Layout.astro";
 import Icon from "@/components/Icon.astro";
 import ReadingTools from "@/components/blog/ReadingTools.astro";
 import ReadTime from "@/components/blog/ReadTime.astro";
+import Formats from "@/components/blog/Formats.astro";
 import ArticleLinks from "@/components/blog/ArticleLinks.astro";
 import { postPaths, type BlogPost } from "@/utils/blog";
 import { renderPost } from "@/lib/article";
@@ -48,12 +49,13 @@ const alternates = {
           <p class="stamp">
             <ReadTime post={post} />
           </p>
+          <Formats post={post} />
         </header>
         <div class="prose" set:html={html} />
       </article>
       <footer class="after">
         <a class="return" href="/blog/">
-          <Icon name="back" /> All writing
+          All writing <Icon name="back" />
         </a>
         <ArticleLinks post={post} />
       </footer>

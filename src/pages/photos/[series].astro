@@ -140,10 +140,8 @@ const description = named
                     download={`nebela-${album.slug}-${numberLabel(i)}.${frame.large.split(".").pop()}`}
                     aria-label={`Download ${frame.caption} photograph`}
                   >
-                    <>
-                      <Icon name="download" />
-                      <span>Download</span>
-                    </>
+                    <span>Download</span>
+                    <Icon name="download" />
                   </a>
                 </div>
               </figcaption>
@@ -165,7 +163,7 @@ const description = named
       </div>
       <nav class="series-links" aria-label="Photo series">
         <a href="/photos/">
-          <Icon name="back" /> All series
+          All series <Icon name="back" />
         </a>
         <a href={pathFor(next)}>
           <span>
