@@ -28,6 +28,9 @@ const title = `${ME.name} · CV`;
           <a href={ME.email}>
             Email me <Icon name="external" />
           </a>
+          <a href={ME.linkedIn}>
+            LinkedIn <Icon name="external" />
+          </a>
           <a href={ME.cv} type="application/pdf" download="maksym-nebela-cv.pdf">
             Download CV (PDF) <Icon name="download" />
           </a>
@@ -37,14 +40,16 @@ const title = `${ME.name} · CV`;
       {experience.map(({ company, location, roles }) => (
         <>
           <h3>
-            {company} — <span class="keep">{location}</span>
+            {company} <span>{location}</span>
           </h3>
           {roles.map((role) => (
             <>
-              <h4 class="role">{role.title}</h4>
-              <p class="dates">
-                <EmploymentDates role={role} />
-              </p>
+              <h4 class="role">
+                {role.title}{" "}
+                <span class="dates">
+                  <EmploymentDates role={role} />
+                </span>
+              </h4>
               <ul>
                 {role.highlights.map((text) => (
                   <li>{text}</li>

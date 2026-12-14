@@ -9,9 +9,8 @@ export function initCover(
   morph: boolean
 ) {
   const frames = [...rail.querySelectorAll("a")];
-  const view = document.querySelector<HTMLAnchorElement>("#view")!;
-  const label = view.querySelector("span")!;
   const arrows = document.querySelector<HTMLElement>(".arrows")!;
+  const status = arrows.querySelector<HTMLElement>('[role="status"]')!;
   const small = matchMedia("(max-width:48rem)");
   let selected = -1;
 
@@ -28,16 +27,10 @@ export function initCover(
       /* Optional storage */
     }
     history.replaceState({ ...history.state, scene: id }, "");
-    view.href = frame.href;
-    label.textContent = "View " + frame.dataset.label;
-    if (changed && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      const enter = [
-        { opacity: 0, transform: "translateY(4px)" },
-        { opacity: 1, transform: "none" },
-      ];
-      label.animate(enter, 165);
-    }
+    if (changed) status.textContent = frame.dataset.label!;
     frames.forEach((f, i) => {
+      if (i === selected) f.title = "Open photo: " + f.dataset.label;
+      else f.removeAttribute("title");
       f.tabIndex = i === selected ? 0 : -1;
       f.setAttribute("aria-pressed", String(i === selected));
     });
@@ -57,7 +50,7 @@ export function initCover(
       "click",
       (event) => {
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-        if (i === selected && !turning()) return;
+        if (i === selected) return;
         event.preventDefault();
         select(i, true);
       },
@@ -103,5 +96,4 @@ export function initCover(
 
   const initialIndex = frames.findIndex((el) => el.dataset.place === initial);
   select(Math.max(0, initialIndex), false, true);
-  label.setAttribute("aria-live", "polite");
 }

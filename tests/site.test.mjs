@@ -235,6 +235,10 @@ test("The website and the CV download use the same LinkedIn profile", async () =
   const about = pages.get("/about/");
   const profile = about.querySelector('a[href*="linkedin.com/in/"]').href;
   assert.equal(profile, "https://www.linkedin.com/in/maksym-nebela/");
+  assert.equal(
+    pages.get("/cv/").querySelector('.contact a[href*="linkedin.com/in/"]').href,
+    profile
+  );
   for (const doc of pages.values()) {
     for (const link of find(doc, 'a[href*="linkedin.com/in/"]')) assert.equal(link.href, profile);
     assert.equal(doc.querySelector('a[href^="tel:"]'), null);

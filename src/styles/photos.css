@@ -72,7 +72,6 @@
   font-variant-numeric: tabular-nums;
 }
 .photo-index a[aria-current] {
-  text-decoration: none;
   color: var(--fir);
   font-weight: 560;
 }
@@ -126,7 +125,6 @@
   color: var(--fir);
   gap: 0.25rem;
   font-size: 0.95rem;
-  text-decoration: none;
 }
 .credit {
   margin: 0;
@@ -141,6 +139,7 @@
   flex-shrink: 0;
 }
 .credit a {
+  font-weight: 560;
   color: var(--fir);
 }
 @media (max-width: 48rem) {
@@ -232,9 +231,6 @@
   color: var(--fir);
   gap: 0.12rem;
 }
-.series-grid a strong {
-  text-decoration: underline;
-}
 .collection .photo-index {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.44rem;
@@ -312,7 +308,6 @@
   width: 100%;
   min-height: 44px;
   flex-direction: column;
-  text-decoration: none;
 }
 .series-grid img {
   width: 100%;

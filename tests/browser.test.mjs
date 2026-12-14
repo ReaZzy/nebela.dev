@@ -158,8 +158,8 @@ for (const engine of [chromium, webkit]) {
       await page.locator('[data-place="water"]').click();
       await settleType(page);
       const controls = await page.locator(".place").boundingBox();
-      const summary = await page.locator(".read p").boundingBox();
-      assert.ok(controls.y >= summary.y + summary.height);
+      const previews = await page.locator(".rail").boundingBox();
+      assert.ok(controls.y >= previews.y + previews.height);
     });
 
     await suite.test(
@@ -178,7 +178,7 @@ for (const engine of [chromium, webkit]) {
           await route.fallback();
         });
         try {
-          await page.locator("#view").click();
+          await page.locator('.frame[aria-pressed="true"]').click();
           const current = page.locator(".album figure:not([hidden])");
           await page.locator(".photo-index a[aria-current]").waitFor();
           assert.equal(await current.locator("img").evaluate(transitionName), "none");
@@ -799,7 +799,7 @@ for (const engine of [chromium, webkit]) {
         );
         assert.ok((await pixels()) === paused);
         await page.locator(".motion").click();
-        await page.locator("#view").click();
+        await page.locator('.frame[aria-pressed="true"]').click();
         await page.waitForURL("**/photos/on-the-ridge/#steam");
         await page.locator("#steam:not([hidden])").waitFor();
         await page.waitForFunction(() => window.pageAnimations.includes("arrive"));
@@ -857,30 +857,26 @@ for (const engine of [chromium, webkit]) {
       assert.deepEqual(await selected.boundingBox(), box);
     });
 
-    await suite.test("The cover caption stays anchored while its arrows arrive", async (t) => {
-      const page = await visit(browser, t, { width: 1088 });
-      const caption = page.locator("#view");
-      const initial = await interruptHTML(
-        page,
-        "/",
-        '<button type="button" disabled aria-label="Next landscape"',
-        async () => {
-          await caption.waitFor();
-          return caption.boundingBox();
-        }
-      );
-      await page.locator(".arrows button:enabled").first().waitFor();
-      await settleType(page);
-      assert.deepEqual(await caption.boundingBox(), initial);
-      assert.ok(Math.abs(initial.x + initial.width / 2 - 544) < 1);
-      assert.equal(await caption.locator("svg").count(), 0);
-      const arrows = page.locator(".place button");
-      const positions = () =>
-        arrows.evaluateAll((items) => items.map((item) => item.getBoundingClientRect().x));
-      const before = await positions();
-      assert.ok(before[0] < initial.x && before[1] >= initial.x + initial.width);
-      await arrows.last().click();
-      assert.deepEqual(await positions(), before);
+    await suite.test("Landscape arrows stay centered beneath the thumbnails", async (t) => {
+      async function checkArrows(width, direction) {
+        const page = await visit(browser, t, { width });
+        await page.goto(host + "/");
+        const arrows = page.locator(".place button:enabled");
+        await arrows.first().waitFor();
+        assert.equal(await page.locator("#view").count(), 0);
+        await settleType(page);
+        const rail = await page.locator(".rail").boundingBox();
+        const left = await arrows.first().boundingBox();
+        const right = await arrows.last().boundingBox();
+        assert.ok(left.y >= rail.y + rail.height && left.y === right.y);
+        assert.ok(Math.abs((left.x + right.x + right.width) / 2 - (rail.x + rail.width / 2)) < 1);
+        const active = page.locator('.frame[aria-pressed="true"]');
+        await arrows.nth(direction).click();
+        const expected = direction === 1 ? "saxer" : "glacier";
+        assert.equal(await active.getAttribute("data-place"), expected);
+      }
+      await checkArrows(1088, 1);
+      await checkArrows(390, 0);
     });
 
     await suite.test("The album title stays put while the pager arrives", async (t) => {
@@ -1299,7 +1295,7 @@ for (const engine of [chromium, webkit]) {
     );
 
     await suite.test(
-      "The name cycles characters only on the homepage and navigation links are underlined",
+      "The name cycles characters only on the homepage and navigation links stay free of underlines",
       async (t) => {
         const page = await visit(browser, t);
         await page.goto(host + "/");
@@ -1318,7 +1314,7 @@ for (const engine of [chromium, webkit]) {
         const lines = await page
           .locator(".mast nav a")
           .evaluateAll((links) => links.map((link) => getComputedStyle(link).textDecorationLine));
-        assert.deepEqual(lines, ["underline", "underline", "underline"]);
+        assert.deepEqual(lines, ["none", "none", "none"]);
         await brand.click();
         await page.waitForURL(host + "/");
       }
@@ -1346,56 +1342,61 @@ for (const engine of [chromium, webkit]) {
       }
     );
 
-    await suite.test(
-      "Hover leaves icons still and selected photos have no underline",
-      async (t) => {
-        const page = await visit(browser, t, { width: 1440, reducedMotion: "no-preference" });
-        const checkIcon = async (selector) => {
-          const icon = page.locator(selector).first();
-          await icon.hover();
-          const moving = await icon.evaluate((el) =>
-            el
-              .getAnimations()
-              .some((animation) =>
-                animation.effect
-                  .getKeyframes()
-                  .some((frame) =>
-                    ["translate", "transform", "rotate", "scale"].some((key) => key in frame)
-                  )
-              )
-          );
-          assert.equal(moving, false, selector);
-        };
-        const decoration = (el) => getComputedStyle(el).textDecorationLine;
-        await page.goto(host + "/");
-        assert.equal(
-          await page.locator('.frame[aria-pressed="true"] span').evaluate(decoration),
-          "none"
+    await suite.test("Hover leaves icons still and photo links free of underlines", async (t) => {
+      const page = await visit(browser, t, { width: 1440, reducedMotion: "no-preference" });
+      const checkIcon = async (selector) => {
+        const icon = page.locator(selector).first();
+        await icon.hover();
+        const moving = await icon.evaluate((el) =>
+          el
+            .getAnimations()
+            .some((animation) =>
+              animation.effect
+                .getKeyframes()
+                .some((frame) =>
+                  ["translate", "transform", "rotate", "scale"].some((key) => key in frame)
+                )
+            )
         );
-        await checkIcon(".arrows .back");
-        await checkIcon(".read .pen-arrow");
-        await page.goto(host + "/blog/");
-        await checkIcon(".posts .forward");
-        assert.equal(await page.locator(".formats").count(), 0);
-        assert.equal(await page.locator(".follow").evaluate(decoration), "underline");
-        await page.goto(host + post);
-        await checkIcon("#opening .formats .download");
-        assert.equal(await page.locator(".formats button").first().evaluate(decoration), "none");
-        assert.equal(await page.locator(".formats a").first().evaluate(decoration), "none");
-        await page.goto(host + "/photos/on-the-ridge/");
-        assert.equal(
-          await page.locator(".photo-index a[aria-current]").evaluate(decoration),
-          "none"
-        );
-      }
-    );
+        assert.equal(moving, false, selector);
+      };
+      const decoration = (el) => getComputedStyle(el).textDecorationLine;
+      await page.goto(host + "/");
+      assert.equal(
+        await page.locator('.frame[aria-pressed="true"] span').evaluate(decoration),
+        "none"
+      );
+      await checkIcon(".arrows .back");
+      await checkIcon(".read .pen-arrow");
+      await page.goto(host + "/blog/");
+      await checkIcon(".posts .forward");
+      assert.equal(await page.locator(".formats").count(), 0);
+      assert.equal(await page.locator(".follow").evaluate(decoration), "none");
+      await page.goto(host + post);
+      await checkIcon("#opening .formats .download");
+      assert.equal(await page.locator(".formats button").first().evaluate(decoration), "none");
+      assert.equal(await page.locator(".formats a").first().evaluate(decoration), "none");
+      await page.goto(host + "/photos/");
+      const title = page.locator(".series-grid a strong").first();
+      await title.hover();
+      assert.equal(await title.evaluate(decoration), "none");
+      await page.goto(host + "/photos/on-the-ridge/");
+      const links = page.locator(".photo-index a, .picture-links a, .series-links a");
+      assert.ok(await links.count());
+      assert.ok(
+        await links.evaluateAll((items) =>
+          items.every((link) => getComputedStyle(link).textDecorationLine === "none")
+        )
+      );
+    });
 
     await suite.test("Photo credits animate in place and respect motion settings", async (t) => {
       const page = await visit(browser, t, { reducedMotion: "no-preference" });
       async function checkCredit(path) {
         await page.goto(host + path);
+        await settleType(page);
         const button = page.locator(".credit button");
-        await button.scrollIntoViewIfNeeded();
+        await button.evaluate((el) => el.scrollIntoView({ block: "end" }));
         const pose = () => button.locator(".nod").getAttribute("transform");
         if (path !== "/photos/") {
           assert.equal(await button.getAttribute("aria-label"), "Play photographer animation");
@@ -1482,7 +1483,7 @@ for (const engine of [chromium, webkit]) {
             .locator('.outline a[aria-current][href="#reduce-friction"]')
             .first()
             .evaluate((el) => getComputedStyle(el).textDecorationLine),
-          "underline"
+          "none"
         );
         assert.equal(await first.getAttribute("aria-expanded"), "true");
         await checkSection("coming-back");
@@ -1660,7 +1661,7 @@ for (const engine of [chromium, webkit]) {
         await page.locator(".rail a").first().press("ArrowRight");
         await page.keyboard.press("ArrowRight");
         const selected = await page.locator('.rail a[aria-pressed="true"]').getAttribute("href");
-        await page.locator("#view").click();
+        await page.locator('.frame[aria-pressed="true"]').click();
         await page.waitForURL(host + selected);
         await page.locator(".enhanced").waitFor();
         const id = selected.split("#")[1];
@@ -1672,7 +1673,10 @@ for (const engine of [chromium, webkit]) {
         await page.locator("#" + id + ":visible").waitFor();
         await page.goBack();
         await page.waitForURL(host + "/");
-        assert.equal(await page.locator("#view").getAttribute("href"), host + selected);
+        assert.equal(
+          await page.locator('.frame[aria-pressed="true"]').getAttribute("href"),
+          selected
+        );
       }
     );
 

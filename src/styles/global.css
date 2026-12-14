@@ -86,8 +86,6 @@ body {
   touch-action: manipulation;
   cursor: pointer;
   color: inherit;
-  text-underline-offset: 0.2em;
-  text-decoration-thickness: 1px;
 }
 button {
   border: 0;
@@ -101,9 +99,7 @@ button {
 }
 @media (prefers-reduced-motion: no-preference) {
   :where(a, button, summary) {
-    transition:
-      color 150ms ease-out,
-      text-decoration-color 150ms ease-out;
+    transition: color 150ms ease-out;
   }
   summary .chev {
     transition: transform 160ms ease-out;
@@ -173,15 +169,8 @@ form button {
   gap: 0.44em;
   min-height: 44px;
 }
-a[download],
-.read {
+a {
   text-decoration: none;
-}
-a,
-.read .action {
-  text-decoration-line: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.18em;
 }
 .mast {
   padding: clamp(1.1rem, 4.2svh, 3.8rem) 0 0;
@@ -246,17 +235,6 @@ a,
 .brand:disabled {
   cursor: default;
   opacity: 1;
-}
-.read:hover .action,
-.contact a:not([download]):hover,
-.return:hover,
-.after a:not([download]):hover,
-.follow:hover,
-.place a:hover {
-  text-decoration: underline;
-  text-underline-offset: 0.27em;
-  text-decoration-thickness: 0.075em;
-  color: var(--fir);
 }
 .field {
   /* Keep the same viewport centre on short and scrolling pages. The
@@ -546,9 +524,6 @@ details[open] > summary .chev {
 @media (prefers-contrast: more) {
   :root {
     --dim: var(--ink);
-  }
-  a:not(.frame, [aria-current], [download]) {
-    text-decoration: underline;
   }
 }
 

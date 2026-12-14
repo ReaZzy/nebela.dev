@@ -71,6 +71,9 @@
   align-items: baseline;
   gap: 0.15rem 1rem;
 }
+.experience p a {
+  font-weight: 560;
+}
 .experience a {
   color: var(--fir);
 }
@@ -106,14 +109,13 @@
 }
 .cv main {
   margin: 0 auto 6rem;
-  max-width: 43rem;
+  max-width: 48rem;
 }
 .cv header p,
 .cv main > p {
   text-wrap: balance;
 }
-.cv header p,
-.cv h3 {
+.cv header p {
   container-type: inline-size;
 }
 /* Let locations wrap when the reader enlarges the type. */
@@ -125,11 +127,31 @@
 .cv main > p + p {
   margin-top: 0.45rem;
 }
+.cv main h2 {
+  margin-block: 2.5rem 1.25rem;
+  font-size: 1.55rem;
+}
+.cv h3,
+.cv .role {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
 .cv h3 {
-  margin: 1.8rem 0 0.32em;
-  font-size: 1.2rem;
+  font-size: 1.22rem;
+}
+.cv ul + h3 {
+  margin-top: 2rem;
   border-top: 1px solid var(--rule);
-  padding-top: 1.35rem;
+  padding-top: 1.8rem;
+}
+.cv h3 span {
+  color: var(--dim);
+  font-size: 0.94rem;
+  font-weight: 440;
+  letter-spacing: -0.01em;
 }
 
 .cv li::marker {
@@ -189,10 +211,7 @@
   line-height: 1.59;
 }
 .cv main ul {
-  max-width: 62ch;
-}
-.cv h2 + h3 {
-  margin-top: 0.7rem;
+  padding-inline-start: 1.25rem;
 }
 .cv main li + li {
   margin-top: 0.62rem;
@@ -202,17 +221,23 @@
   color: var(--ink);
   font-weight: 550;
   letter-spacing: -0.02em;
-  margin-top: 1.22rem;
+  margin-block: 1.5rem 0.65rem;
+  break-after: avoid;
 }
-.cv .role + .dates {
+.cv .dates {
   color: var(--fir);
   font: 440 0.91rem/1.5 var(--mono);
   letter-spacing: -0.02em;
-  margin: 0.32rem 0 0.58rem;
-  break-after: avoid;
 }
 .cv h3 + .role {
-  margin-top: 1rem;
+  margin-top: 0.85rem;
+}
+
+@media (max-width: 38rem) {
+  .cv h3 span,
+  .cv .dates {
+    flex-basis: 100%;
+  }
 }
 
 @media print {
@@ -229,14 +254,14 @@
   .cv main li + li {
     margin-top: 0.42rem;
   }
-  .cv h3 {
+  .cv ul + h3 {
     margin-top: 1.3rem;
     padding-top: 1rem;
   }
   .cv .role {
     margin-top: 0.75rem;
   }
-  .cv .role + .dates {
+  .cv .dates {
     margin: 0.22rem 0 0.4rem;
   }
 }
