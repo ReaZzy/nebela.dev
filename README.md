@@ -11,6 +11,16 @@ Astro generates the cover, Writing, individual posts, photo series, About and CV
 - In `src/scripts/scene/`, `renderer.worker.ts` prepares the print and draws weather and dissolves while the character keeps moving on the main thread. Both the worker and the incremental fallback use `develop.ts`. Keep the 2000 × 1333 reference coordinates in `src/content/terrain.ts` aligned with each photo and mask.
 - The renderer reuses finished prints and skies in memory. IndexedDB keeps up to twelve recent scenes with a 48 MiB limit on their pixel and path data. A reload still plays the opening and starts live weather. Bump `VERSION` in `src/scripts/scene/cache.ts` when changing the source images, static ink, sampling or palette.
 
+## First paint
+
+The head starts the landscape worker and selected photograph and mask before the inline fonts. On reload, a matching IndexedDB print can skip both image requests. A miss starts the originals immediately. If storage stalls, the renderer starts the downloads after 300 ms on reload or 40 ms during a scene change. Dissolves keep a start time per printed mark and preserve each pixel's original alpha blend.
+
+At build time, `scripts/module-preloads.ts` reads the client bundle's static imports and adds `rel="modulepreload"` links for each page's shared modules. The main-thread renderer stays on demand for browsers that need it.
+
+Run `sh scripts/subset-fonts.sh` with `fonttools[woff]` to regenerate the three Latin WOFF2 files from `public/fonts/`. The subsets retain the original variation coordinates for weights 400–900 and pixel headings using `ELSH` 0–40. If the design uses other values, adjust the ranges in that script. The full faces remain available for other characters.
+
+Photo pages share their path prefix with the images. Keep the long-lived cache rules in `public/_headers` scoped to image extensions so album HTML revalidates and each image matches a single rule.
+
 ## Image builds
 
 The landscape samples colour from the gallery’s 912px WebP previews. Preserve the full crop when replacing them. The original PNG masks define the projection, walking paths and water boundaries. After the opening fade, weather redraws at most 30 times per animation second while the actor follows the display refresh rate.

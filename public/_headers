@@ -16,13 +16,11 @@
   Cache-Control: public, max-age=31536000, immutable
 /scenes/*
   Cache-Control: public, max-age=31536000
-/photos/*
+/photos/*.webp
   Cache-Control: public, max-age=31536000
-/photos/series/*
+/photos/*.jpg
   Cache-Control: public, max-age=31536000
 /writing/*
   Cache-Control: public, max-age=31536000
 /og/*
   Cache-Control: public, max-age=3600
-/photos/covers/*
-  Cache-Control: public, max-age=31536000

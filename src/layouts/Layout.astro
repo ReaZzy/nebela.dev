@@ -11,8 +11,13 @@ import sans from "@/assets/geist-latin.woff2?inline";
 import { ClientRouter } from "astro:transitions";
 import { ME, absolute } from "@/constants/me";
 import { skyPalette } from "@/scripts/scene/palette.ts";
+// Astro uses import order in the production cascade. Keep shared styles
+// ahead of the asset URLs so the page-specific heading rules win.
 import "@/styles/global.css";
 import "@/styles/motion.css";
+import mono from "@/assets/geist-mono-latin.woff2?url";
+// oxlint-disable-next-line import/default -- Vite exports the built worker URL for this query.
+import rendererURL from "@/scripts/scene/renderer.worker.ts?worker&url";
 
 interface Props {
   title: string;
@@ -58,8 +63,8 @@ const preview = image || `/og/${path.slice(1, -1) || "home"}.png`;
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <link rel="preload" href="/fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin />
-    <script is:inline set:html={inline(registerFonts, faces)} />
+    <link rel="preload" href={mono} as="font" type="font/woff2" crossorigin />
+    <slot name="preload" />
     <!-- Set the page background before the first navigation snapshot. -->
     <style is:inline>
       html[data-theme="dark"] {
@@ -78,8 +83,12 @@ const preview = image || `/og/${path.slice(1, -1) || "home"}.png`;
     </style>
     {landscape && <style is:inline set:html={edges} />}
     <script is:inline set:html={inline(preparePage)} />
-    {landscape && <script is:inline set:html={inline(loadScene, swatches, page === "cover")} />}
+    {landscape && (
+      <script is:inline set:html={inline(loadScene, swatches, page === "cover", rendererURL)} />
+    )}
     {morphable && <ClientRouter fallback="swap" />}
+    {landscape && <script src="../scripts/landscape.ts"></script>}
+    <script is:inline set:html={inline(registerFonts, faces)} />
     <title>{title}</title>
     <meta name="description" content={description} />
     <meta name="author" content={ME.name} />

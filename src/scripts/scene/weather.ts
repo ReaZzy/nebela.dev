@@ -170,7 +170,11 @@ function surfaceLight({ x, y, dx, dy, night, map, bg, highlights }: Weather, mod
     }
     const surface = map.matte?.width && sampleLayer(map.matte);
     const photo = sampleLayer(map.pic as import("./types.ts").Photo);
-    const taps = new Float32Array(w * h * 5);
+    // Each highlight stores its pixel index, the original float strength
+    // and three phases. The 1024-entry sine table only uses ten bits per
+    // phase, so the three indices fit losslessly in a single word.
+    const taps = new Uint32Array(w * h * 3);
+    const strengths = new Float32Array(taps.buffer);
     let count = 0;
     const column = Float32Array.from({ length: w }, (_, i) =>
       map.fromX(x0 + ((i + 0.5) * width) / w)
@@ -227,18 +231,17 @@ function surfaceLight({ x, y, dx, dy, night, map, bg, highlights }: Weather, mod
           : u / 233 - v / 175 + 0.18 * sin(u / 421);
         const c = water ? u / 154 + v / 42 : v / 109 + u / 178;
         taps[count++] = k + 2;
-        taps[count++] = power * (water ? 167 : sunset ? 184 : 117);
-        taps[count++] = index(a);
-        taps[count++] = index(b);
-        taps[count++] = index(c);
+        strengths[count++] = power * (water ? 167 : sunset ? 184 : 117);
+        taps[count++] = (index(a) & 1023) | ((index(b) & 1023) << 10) | ((index(c) & 1023) << 20);
       }
     }
 
     return taps.slice(0, count);
   }
   const taps = (highlights.taps ??= sample());
+  const strengths = new Float32Array(taps.buffer);
   const ink = g.createImageData(w, h);
-  for (let i = 0; i < taps.length; i += 5) {
+  for (let i = 0; i < taps.length; i += 3) {
     const k = taps[i];
     ink.data[k - 3] = tint >> 16;
     ink.data[k - 2] = (tint >> 8) & 255;
@@ -255,12 +258,13 @@ function surfaceLight({ x, y, dx, dy, night, map, bg, highlights }: Weather, mod
       const a = index(t * speed),
         b = index(t * speed * 0.74),
         c = index(t * speed * 1.48);
-      for (let i = 0; i < taps.length; i += 5) {
+      for (let i = 0; i < taps.length; i += 3) {
+        const phases = taps[i + 2];
         const level =
-          sine[(a - taps[i + 2]) & 1023] +
-          0.71 * sine[(b - taps[i + 3]) & 1023] +
-          0.38 * sine[(c - taps[i + 4]) & 1023];
-        ink.data[taps[i]] = taps[i + 1] * phase(level, -0.38, 1.99);
+          sine[(a - phases) & 1023] +
+          0.71 * sine[(b - (phases >>> 10)) & 1023] +
+          0.38 * sine[(c - (phases >>> 20)) & 1023];
+        ink.data[taps[i]] = strengths[i + 1] * phase(level, -0.38, 1.99);
       }
       g.putImageData(ink, 0, 0);
     }

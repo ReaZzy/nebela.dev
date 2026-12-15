@@ -8,13 +8,13 @@ export type Crop = ReturnType<typeof framingFor>;
 export type Frame = ReturnType<typeof composition>;
 export type Brush = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 export type Photo = HTMLImageElement | ImageBitmap;
-export type Sources = Promise<[Blob, Blob]>;
+export type Sources = () => Promise<[Blob, Blob]>;
 export interface Size {
   width: number;
   height: number;
 }
 export interface Highlights {
-  taps?: Float32Array;
+  taps?: Uint32Array;
 }
 export interface ScreenData {
   frame: ImageData;

@@ -168,7 +168,6 @@ async function render(nextTheme?: string) {
   if (preparingTheme && !nextTheme) return;
   if (!land.dataset.ready && document.fonts?.status === "loading") {
     warmRenderer();
-    void sourceFor(places[nextTheme ? pick : selected].id);
     await document.fonts.ready;
     if (preparingTheme && !nextTheme) return;
   }
@@ -199,7 +198,7 @@ async function render(nextTheme?: string) {
   try {
     mount = await prepareScene({
       index,
-      sources: sourceFor(id),
+      sources: () => sourceFor(id),
       travel: nextTheme ? 0 : travel,
       morph: !nextTheme && morph,
       desk,
@@ -360,6 +359,10 @@ motion.addEventListener("click", () => {
   sync();
 });
 reduce.addEventListener("change", loadMotion);
+window.addEventListener("pagehide", (event) => {
+  // Keep the live renderer intact when the browser can restore this page.
+  if (!event.persisted) pending?.abort();
+});
 window.addEventListener("pageshow", (event) => {
   if (event.persisted) loadMotion();
 });

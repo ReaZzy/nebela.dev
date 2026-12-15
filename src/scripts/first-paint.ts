@@ -7,12 +7,17 @@ export function inline<T extends unknown[]>(fn: (...args: T) => void, ...args: T
 export function registerFonts(faces: string[][]) {
   // Register first-paint glyphs synchronously so cold loads and scroll
   // restoration use the same line breaks. CSS covers other characters.
+  function decode(base64: string) {
+    if (Uint8Array.fromBase64) return Uint8Array.fromBase64(base64);
+    const data = atob(base64);
+    const bytes = new Uint8Array(data.length);
+    for (let i = 0; i < data.length; i++) bytes[i] = data.charCodeAt(i);
+    return bytes;
+  }
   if (window.FontFace && document.fonts) {
     for (const [family, url, weight] of faces) {
       if ([...document.fonts].some((face) => face.family === family)) continue;
-      const data = atob(url.slice(url.indexOf(",") + 1));
-      const bytes = new Uint8Array(data.length);
-      for (let i = 0; i < data.length; i++) bytes[i] = data.charCodeAt(i);
+      const bytes = decode(url.slice(url.indexOf(",") + 1));
       document.fonts.add(new FontFace(family, bytes, { weight }));
     }
   }
@@ -56,7 +61,11 @@ export function preparePage() {
         : "light";
 }
 
-export function loadScene(swatches: Record<string, string[]>, cover: boolean) {
+export function loadScene(
+  swatches: Record<string, string[]>,
+  cover: boolean,
+  rendererURL?: string
+) {
   // Discover the actual negative and mask before the landscape module
   // finishes downloading. The preview and toolbar use this same id.
   if (!document.querySelector(".land[data-persisted]")) {
@@ -75,6 +84,30 @@ export function loadScene(swatches: Record<string, string[]>, cover: boolean) {
       root.style.setProperty("--scene-key", swatches[id][1]);
     }
     if (!matchMedia("(forced-colors: active), print").matches) {
+      // Start the actual module worker, in parallel with the page modules.
+      // A preload can be fetched again in a separate worker context.
+      if (
+        rendererURL &&
+        typeof Worker !== "undefined" &&
+        typeof createImageBitmap === "function" &&
+        typeof OffscreenCanvas !== "undefined" &&
+        "transferToImageBitmap" in OffscreenCanvas.prototype
+      ) {
+        try {
+          const worker = new Worker(rendererURL, { type: "module" });
+          window.landscapeWorker = worker;
+          worker.onerror = (error) => {
+            error.preventDefault();
+            worker.terminate();
+            window.landscapeWorker = undefined;
+          };
+        } catch {
+          // The landscape module has an incremental main-thread fallback.
+        }
+      }
+      // Reloads usually have an exact IndexedDB print. Give it a chance
+      // to arrive before asking for the same photograph and mask again.
+      if (root.hasAttribute("data-reload") && "indexedDB" in window) return;
       // Reuse these exact requests. Some engines download a fetch
       // preload a second time when the module requests the same URL.
       const pair = Promise.all([
@@ -152,6 +185,24 @@ export function selectFrame() {
 export function enableAlbum() {
   // Reserve the single-frame stage before the first image is parsed.
   document.body.classList.add("enhanced");
+}
+
+export function preloadPhoto(frames: [string, string][]) {
+  // The fragment never reaches the server. Let the browser fetch just the
+  // selected image while it is still parsing the fonts and thumbnail rail.
+  let frame = frames[0];
+  if (location.hash) {
+    try {
+      const hash = decodeURIComponent(location.hash.slice(1));
+      frame = frames.find(([id]) => id === hash) ?? frame;
+    } catch {
+      // Unknown or malformed fragments open the first photo.
+    }
+  }
+  // WebKit can repeat a link preload when the lazy <img> becomes eager.
+  const image = new Image();
+  image.fetchPriority = "high";
+  image.src = frame[1];
 }
 
 export function loadPhoto() {

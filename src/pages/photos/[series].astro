@@ -1,5 +1,5 @@
 ---
-import { inline, enableAlbum, loadPhoto } from "@/scripts/first-paint";
+import { inline, enableAlbum, preloadPhoto, loadPhoto } from "@/scripts/first-paint";
 import Layout from "@/layouts/Layout.astro";
 import Header from "@/components/Header.astro";
 import Icon from "@/components/Icon.astro";
@@ -20,6 +20,7 @@ interface Props {
 }
 const { album, next } = Astro.props;
 const { frames, title } = album;
+const sources = frames.map(({ id, src }): [string, string] => [id, src]);
 const stageRatio = Math.min(...frames.map((frame) => frame.ratio ?? frame.width / frame.height));
 const named = album.slug === ridge.slug;
 const url = absolute(pathFor(album));
@@ -53,6 +54,7 @@ const description = named
   image={frames[0].large}
   imageAlt={frames[0].alt}
 >
+  <script slot="preload" is:inline set:html={inline(preloadPhoto, sources)} />
   <script is:inline set:html={inline(enableAlbum)} />
   <div class="field">
     <Header />

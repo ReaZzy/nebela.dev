@@ -52,6 +52,7 @@ async function developScene(data: Job) {
     images?.forEach((image) => image.close());
   }
   if (screen) transfers.push(screen.frame.data.buffer, screen.marks.buffer, screen.offsets.buffer);
+  if (timing) transfers.push(timing.target.buffer, timing.sheetDelay.buffer);
   if (overlay) transfers.push(overlay);
   if (chimney) transfers.push(chimney);
   (data.previous?.print as ImageBitmap | undefined)?.close();

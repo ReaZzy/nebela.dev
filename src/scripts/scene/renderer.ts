@@ -30,26 +30,31 @@ function remember(key: string, { print, edge, feet, sky, size, taps }: Layers<HT
   storedPixels += pixels;
 }
 
-// Develop the next scene while the current one is still moving. A retired
-// worker can serve the next turn once it has released its old pixel buffers.
-let spare: Worker | undefined;
-let supported =
-  typeof Worker !== "undefined" &&
-  typeof createImageBitmap === "function" &&
-  typeof OffscreenCanvas !== "undefined" &&
-  "transferToImageBitmap" in OffscreenCanvas.prototype;
+declare global {
+  interface Window {
+    landscapeWorker?: Worker;
+  }
+}
+
+// Adopt the worker started in the head. A retired worker can serve the
+// next turn once it has released its old pixel buffers.
+let spare = window.landscapeWorker;
+delete window.landscapeWorker;
+let supported = !!spare;
+function workerFailed(error: ErrorEvent) {
+  error.preventDefault();
+  spare?.terminate();
+  spare = undefined;
+  supported = false;
+}
+if (spare) spare.onerror = workerFailed;
 
 export function warmRenderer() {
   if (!supported || spare) return;
   try {
     const worker = new Worker(new URL("./renderer.worker.ts", import.meta.url), { type: "module" });
     spare = worker;
-    worker.onerror = (error) => {
-      error.preventDefault();
-      worker.terminate();
-      spare = undefined;
-      supported = false;
-    };
+    worker.onerror = workerFailed;
   } catch {
     // Module workers may be unavailable or blocked by the site's policy.
     supported = false;
@@ -206,6 +211,9 @@ async function developLayers(input: Job, signal: AbortSignal, retry: () => void)
     try {
       return await remotePrint(worker!, input, signal, retry);
     } catch {
+      // WebKit can cancel an image decode just before pagehide. Allow
+      // the outgoing page to cancel this job before importing the fallback.
+      await new Promise(requestAnimationFrame);
       if (signal.aborted) return;
       supported = false;
     }
@@ -218,7 +226,7 @@ export async function renderPrint(
   { sources, ...request }: RequestData & { sources: Sources },
   signal: AbortSignal,
   retry: () => void,
-  onLookup: (sources: Sources | null) => void
+  onLookup: (download: ReturnType<Sources> | null) => void
 ) {
   let input: Job;
   const { cfg, W, altitude, dpr, field, crop, dark, fxHeight } = request;
@@ -235,14 +243,14 @@ export async function renderPrint(
   ]);
   let cached = prints.get(key)?.layers;
   if (!cached) {
-    // Look up the finished scene while the original assets are in flight.
-    // The animation and live weather always start afresh.
-    cached = await readCachedLand(key, layer, sources);
+    // A hit bypasses decoding the originals. The opening and weather stay live.
+    const reloading = request.first && document.documentElement.hasAttribute("data-reload");
+    cached = await readCachedLand(key, layer, sources, reloading, signal);
     if (signal.aborted) return;
     if (cached) remember(key, cached);
   }
-  if (request.first) onLookup(cached ? null : sources);
   if (cached) {
+    if (request.first) onLookup(null);
     const { print, edge, size, taps } = cached;
     input = {
       ...request,
@@ -250,7 +258,9 @@ export async function renderPrint(
       cached: request.previous || request.opening ? { print, edge, taps } : { taps },
     };
   } else {
-    const [pic, matte] = await sources;
+    const download = sources();
+    if (request.first) onLookup(download);
+    const [pic, matte] = await download;
     if (signal.aborted) return;
     input = { ...request, pic, matte, cacheKey: canPersist ? key : undefined };
   }

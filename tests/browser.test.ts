@@ -107,8 +107,16 @@ for (const engine of [chromium, webkit]) {
       "Native wrapping preserves Find, selection, links and print reflow",
       async (t) => {
         const page = await visit(browser, t);
+        const fonts: string[] = [];
+        page.on("request", (request) => {
+          const path = new URL(request.url()).pathname;
+          if (path.endsWith(".woff2")) fonts.push(path);
+        });
         await page.goto(host + post);
         await settleType(page);
+        // The nested list marker must not trigger a full fallback font.
+        const mono = await page.locator('link[as="font"]').getAttribute("href");
+        assert.deepEqual(fonts, [mono]);
         const original = readFileSync(resolve(root, "." + post, "index.html"), "utf8");
         const text = await page.evaluate((html) => {
           const source = new DOMParser().parseFromString(html, "text/html");
@@ -723,8 +731,8 @@ for (const engine of [chromium, webkit]) {
         }
         requestAnimationFrame(sample);
       });
-      // The persisted layers can replay the full opening while both
-      // originals are still in flight, even when the network is stalled.
+      // The persisted layers can replay the full opening even when
+      // neither original can be downloaded.
       const gate = Promise.withResolvers<void>();
       await page.route(/\/(photos|scenes)\/cottage(-small\.webp|\.png)$/, async (route) => {
         await gate.promise;
@@ -806,10 +814,19 @@ for (const engine of [chromium, webkit]) {
         }
         return { boxes, words };
       };
-      await Promise.all(
-        [390, 1440].map(async (width) => {
-          const page = await visit(browser, t, { width, reducedMotion: "no-preference" });
+      // Each tab retains a landscape through repeated reloads. Release it
+      // before measuring the next viewport to avoid competing rasterizers.
+      for (const width of [390, 1440]) {
+        // oxlint-disable-next-line no-await-in-loop
+        await t.test(`${width}px`, async (viewport) => {
+          const page = await visit(browser, viewport, { width, reducedMotion: "no-preference" });
           const scene = width === 390 ? "glacier" : "cottage";
+          const originals: string[] = [];
+          page.on("request", (request) => {
+            const path = new URL(request.url()).pathname;
+            if (/^\/(photos\/[^/]+-small\.webp|scenes\/[^/]+\.png)$/.test(path))
+              originals.push(path);
+          });
           let firstImpression;
           await page.addInitScript((saved) => {
             sessionStorage.setItem("reading-scene", saved);
@@ -823,6 +840,7 @@ for (const engine of [chromium, webkit]) {
           /* oxlint-disable no-await-in-loop */
           for (const path of paths) {
             await page.goto(host + path);
+            originals.length = 0;
             const { promise, resolve: resume } = Promise.withResolvers<void>();
             const hold = async (route: import("playwright-core").Route) => {
               await promise;
@@ -849,7 +867,8 @@ for (const engine of [chromium, webkit]) {
                 assert.ok(impression, "Landscape before module load on " + path);
                 firstImpression ??= impression;
                 assert.ok(impression === firstImpression, "Same saved landscape on " + path);
-                assert.equal(await page.evaluate(() => window.landscapeRequest?.id), scene);
+                assert.equal(await page.locator("html").getAttribute("data-scene"), scene);
+                assert.deepEqual(originals, [], "Wait for the scene cache lookup on " + path);
               }
               if (path === "/") {
                 const controls = await page
@@ -887,8 +906,8 @@ for (const engine of [chromium, webkit]) {
             () => new Promise<void>((done) => requestAnimationFrame(() => done()))
           );
           assert.equal(await page.evaluate(() => scrollY), position);
-        })
-      );
+        });
+      }
     });
 
     await suite.test(
@@ -1134,6 +1153,10 @@ for (const engine of [chromium, webkit]) {
           });
           await page.locator(".pager").waitFor();
           assert.deepEqual(await title.boundingBox(), initial, width + "px");
+          // A change in the build's stylesheet order can let the larger
+          // shared heading rule override the mobile album title.
+          const size = await title.evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+          assert.ok(Math.abs(size - 1.85 * 16) < 0.01, width + "px");
         })
       );
     });
@@ -1143,9 +1166,11 @@ for (const engine of [chromium, webkit]) {
       async (t) => {
         const page = await visit(browser, t);
         const index = page.locator(".photo-index");
+        const firstPhoto = page.waitForRequest("**/photos/cottage-small.webp");
         await interruptHTML(page, "/photos/on-the-ridge/", '<div class="album"', async () => {
           await index.waitFor({ state: "attached" });
           assert.equal(await index.isVisible(), false);
+          await firstPhoto;
         });
         await index.waitFor();
         const stage = (await page.locator(".album").boundingBox())!;
@@ -2001,14 +2026,20 @@ for (const engine of [chromium, webkit]) {
       await checkColumns(320);
     });
 
-    await suite.test("Light paper keeps dark outlines without JavaScript", async (t) => {
+    await suite.test("Without JS, home keeps dark outlines and skips modules", async (t) => {
       const page = await visit(browser, t, { width: 1280, script: false });
+      const modules: string[] = [];
+      page.on("request", (request) => {
+        const path = new URL(request.url()).pathname;
+        if (path.endsWith(".js")) modules.push(path);
+      });
       await page.goto(host + "/");
       const stroke = await page
         .locator('.actor .figure:first-child [stroke="#f3f0e7" i]')
         .first()
         .evaluate((el) => getComputedStyle(el).stroke);
       assert.equal(stroke, "rgb(24, 41, 31)");
+      assert.deepEqual(modules, []);
     });
 
     await suite.test(

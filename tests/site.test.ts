@@ -52,22 +52,62 @@ test("Pages preload native fonts without parser-blocking font scripts", () => {
   for (const [path, doc] of [...pages, ["/404.html", parse(read("/404.html"))] as const]) {
     assert.equal(doc.querySelector<HTMLElement>('script[src^="/fonts/"]'), null, path);
     const fonts = [...doc.querySelectorAll<HTMLLinkElement>('link[rel="preload"][as="font"]')];
-    const expected = ["/fonts/geist-mono.woff2"];
-    assert.equal(
-      doc.head.textContent.split("data:font/woff2;base64,").length - 1,
-      doc.body.classList.contains("reader") ? 1 : 2,
-      path
-    );
-    assert.deepEqual(
-      fonts.map((link) => link.getAttribute("href")),
-      expected,
-      path
-    );
+    assert.equal(fonts.length, 1, path);
+    const inline = [...doc.head.textContent.matchAll(/data:font\/woff2;base64,([\w+/=]+)/g)];
+    assert.equal(inline.length, doc.body.classList.contains("reader") ? 1 : 2, path);
+    const mono = new URL(fonts[0].href).pathname;
+    assert.match(mono, /^\/_astro\/geist-mono-latin\.[\w-]+\.woff2$/, path);
+    assert.ok(doc.head.textContent.includes(mono), "Preload the same URL used by CSS on " + path);
+    const bytes = inline.reduce((sum, [, data]) => sum + Buffer.byteLength(data, "base64"), 0);
+    assert.ok(bytes + read(mono).length < 38 * 1024, "First-paint WOFF2 budget on " + path);
     for (const font of fonts) {
       assert.ok(font.hasAttribute("crossorigin"), path);
       assert.equal(font.type, "font/woff2", path);
     }
   }
+});
+
+test("Each page preloads its static module imports once and leaves fallbacks on demand", () => {
+  for (const [path, doc] of [...pages, ["/404.html", parse(read("/404.html"))] as const]) {
+    const scripts = doc.querySelectorAll<HTMLScriptElement>('script[type="module"][src]');
+    const expected = new Set<string>();
+    for (const script of scripts) {
+      const js = read(new URL(script.src).pathname).toString();
+      for (const [, file] of js.matchAll(/\b(?:from|import)\s*["'](\.\/[^"']+\.js)["']/g)) {
+        expected.add(new URL(file, script.src).pathname);
+      }
+    }
+    const links = [...doc.head.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]')];
+    const actual = links.map((link) => new URL(link.href).pathname);
+    assert.deepEqual(actual.sort(), [...expected].sort(), path);
+    for (const file of actual) assert.ok(existsSync("dist" + file), file);
+  }
+});
+
+test("Only landscape pages start a renderer, before the inline font data", () => {
+  for (const [path, doc] of [...pages, ["/404.html", parse(read("/404.html"))] as const]) {
+    const head = doc.head.innerHTML;
+    const worker = head.match(/\/_astro\/renderer\.worker[-.][\w-]+\.js/);
+    assert.equal(!!worker, !!doc.querySelector(".land"), path);
+    if (!worker) continue;
+    assert.ok(existsSync("dist" + worker[0]), path);
+    assert.ok(head.indexOf(worker[0]) < head.indexOf("data:font/woff2;base64,"), path);
+  }
+});
+
+test("Only photographs get the long photo cache lifetime, once per file", () => {
+  const rules = [
+    ...read("/_headers")
+      .toString()
+      .matchAll(/^(\/\S+)\n +Cache-Control: .*max-age=31536000/gm),
+  ].map(([, pathname]) => new URLPattern({ pathname }));
+  const matches = (path: string) => rules.filter((rule) => rule.test(host + path)).length;
+  for (const path of pages.keys()) {
+    if (path.startsWith("/photos/")) assert.equal(matches(path), 0, path);
+  }
+  const photos = globSync("dist/photos/**/*.{jpg,webp}");
+  assert.ok(photos.length);
+  for (const file of photos) assert.equal(matches(file.slice(4)), 1, file);
 });
 
 test("Social card labels stay inside the right gutter", async () => {
@@ -390,7 +430,15 @@ test("Static hosting has a self-contained 404 route without canonical metadata",
 });
 
 test("Catalogue previews preserve the tile ratio and reduce image bytes", async () => {
-  const covers = find<HTMLImageElement>(pages.get("/photos/")!, ".series-grid img");
+  const catalogue = pages.get("/photos/")!;
+  const covers = find<HTMLImageElement>(catalogue, ".series-grid img");
+  const preloads = find(catalogue.head, 'link[rel="preload"][as="image"]');
+  assert.deepEqual(
+    preloads.map((link) => [link.getAttribute("imagesrcset"), link.getAttribute("imagesizes")]),
+    covers
+      .filter((img) => img.getAttribute("fetchpriority") === "high")
+      .map((img) => [img.srcset, img.sizes])
+  );
   await Promise.all(
     covers.map(async (image) => {
       const album = pages.get(image.closest("a")!.pathname)!;

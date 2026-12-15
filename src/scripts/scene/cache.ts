@@ -3,15 +3,21 @@ import { draw } from "./math.ts";
 
 const DB_NAME = "landscape-cache";
 const STORE = "prints";
-const VERSION = "ink-v6|";
+const VERSION = "ink-v7|";
 const MAX_ENTRIES = 12;
 const MAX_BYTES = 48 * 1024 * 1024;
 let dbPromise: Promise<IDBDatabase | null> | undefined;
-export let canPersist = false;
+// A fast response can beat the first database open. The renderer can
+// still save that print unless storage has explicitly failed.
+export let canPersist = true;
 
 function openDB() {
   if (dbPromise) return dbPromise;
   dbPromise = new Promise((resolve) => {
+    const unavailable = () => {
+      canPersist = false;
+      resolve(null);
+    };
     try {
       const req = indexedDB.open(DB_NAME, 2);
       req.onupgradeneeded = () => {
@@ -34,16 +40,19 @@ function openDB() {
         };
         resolve(db);
       };
-      req.onerror = req.onblocked = () => resolve(null);
+      req.onerror = req.onblocked = unavailable;
     } catch {
-      resolve(null);
+      unavailable();
     }
   });
   return dbPromise;
 }
 
 async function restore(pixels: ImageData, layer: (image: ImageBitmap) => HTMLCanvasElement) {
-  if (typeof createImageBitmap === "function") return layer(await createImageBitmap(pixels));
+  // Match putImageData on the fresh canvas. With the default alpha mode,
+  // Firefox can composite transparent pixels from the cache as opaque colour.
+  if (typeof createImageBitmap === "function")
+    return layer(await createImageBitmap(pixels, { premultiplyAlpha: "premultiply" }));
   const ctx = draw(pixels.width, pixels.height);
   ctx.putImageData(pixels, 0, 0);
   return ctx.canvas as HTMLCanvasElement;
@@ -65,20 +74,29 @@ async function lookup(key: string) {
 export async function readCachedLand(
   key: string,
   layer: (image: ImageBitmap) => HTMLCanvasElement,
-  sources: Sources
+  sources: Sources,
+  reloading: boolean,
+  signal: AbortSignal
 ) {
-  let timer;
+  let timer: ReturnType<typeof setTimeout>;
   try {
-    // Give storage a head start, but don't wait on a stalled disk once
-    // the originals arrive. A late cache hit can still beat a slow network.
+    // On reload WebKit can take several hundred milliseconds to deserialize
+    // a multi-megabyte print. A miss resolves immediately in either case.
+    // Bound a stalled lookup once the original files have arrived.
     const record = await Promise.race([
       lookup(key),
       new Promise<undefined>((resolve) => {
         const skip = () => resolve(undefined);
-        timer = setTimeout(() => sources.then(skip, skip), 40);
+        timer = setTimeout(
+          () => {
+            if (signal.aborted) return skip();
+            sources().then(skip, skip);
+          },
+          reloading ? 300 : 40
+        );
       }),
-    ]);
-    if (!record) return;
+    ]).finally(() => clearTimeout(timer));
+    if (!record || signal.aborted) return;
     const { edge, feet, size, taps } = record;
     const [print, sky] = await Promise.all([
       restore(record.print, layer),
@@ -87,8 +105,6 @@ export async function readCachedLand(
     return { print, sky, edge, feet, size, taps };
   } catch {
     // Storage and decoded layers are optional. Rebuild from the originals.
-  } finally {
-    clearTimeout(timer);
   }
 }
 

@@ -227,13 +227,13 @@ function finishRidge() {
 }
 function rebuildRidge(old: ReturnType<typeof previousRidge>, mode: string) {
   if (!old || !map.timing || !motionOK()) return;
-  const { height, w, h, sheetDelay, across, target, onset } = map.timing;
+  const { height, sheetDelay, across, target } = map.timing;
   const overlay = map.overlay!;
   const duration = mode === "walk" ? 0.685 : mode === "size" ? 0.44 : 0.505;
   // The same cottage can sit at different heights on two pages. Carry
   // the last footfall across that resize just as we do between places.
   if (mode === "size") trek.previous = trek.last;
-  timeEntry(onset, w, h, height, duration);
+  timeEntry(map.timing, duration);
   const delay = time;
   const drift = old.actor - progress;
   rim = new Float32Array(W);
@@ -362,7 +362,7 @@ function startTrek(crossing: boolean) {
     trek.diveAt = time + 0.12;
   }
 }
-function timeEntry(onset: Uint8Array, w: number, h: number, height: number, duration: number) {
+function timeEntry(timing: NonNullable<Finished["timing"]>, duration: number) {
   if (
     !trek.previous ||
     !trek.entering ||
@@ -371,9 +371,12 @@ function timeEntry(onset: Uint8Array, w: number, h: number, height: number, dura
     !inWater(progress * W)
   )
     return;
+  const { w, h, height, xs, ys, times } = timing;
   const x = clamp(Math.floor(progress * w), 0, w - 1);
   const y = clamp(Math.floor(((surfaceAt(progress * W) + height - H) * h) / height), 0, h - 1);
-  const contact = onset[y * w + x] / 255;
+  const column = xs.findIndex((boundary) => boundary > x) - 1;
+  const row = ys.findIndex((boundary) => boundary > y) - 1;
+  const contact = times[row * (xs.length - 1) + column] / 255;
   trek.diveAt = time + duration * clamp(contact - 0.08, 0.37, 0.56);
 }
 function dive() {

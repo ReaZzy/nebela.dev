@@ -8,6 +8,13 @@ import { galleries, pathFor } from "@/utils/photos";
 import { ME, person, absolute } from "@/constants/me";
 import "@/styles/photos.css";
 
+const tiles = (await covers).map(({ album, frame, variants }, index) => ({
+  album,
+  frame,
+  src: variants[0].src,
+  srcset: variants.map(({ src, width }) => `${src} ${width}w`).join(", "),
+  sizes: `${index < 6 ? "" : "auto, "}(max-width: 20rem) calc(100vw - 40px), (max-width: 32rem) calc(50vw - 28px), (max-width: 48rem) 12rem, 18rem`,
+}));
 const schema = {
   "@type": "CollectionPage",
   name: "Photographs",
@@ -26,6 +33,11 @@ const schema = {
   description="Photographs from Ireland and Prague to Auckland."
   schema={schema}
 >
+  <Fragment slot="preload">
+    {tiles.slice(0, 2).map(({ srcset, sizes }) => (
+      <link rel="preload" as="image" imagesrcset={srcset} imagesizes={sizes} fetchpriority="high" />
+    ))}
+  </Fragment>
   <div class="field">
     <Header />
     <main id="main" tabindex="-1">
@@ -34,15 +46,15 @@ const schema = {
         <span class="album-total">{galleries.length} series</span>
       </div>
       <ul class="series-grid" role="list">
-        {(await covers).map(({ album, frame, variants }, index) => {
+        {tiles.map(({ album, frame, src, srcset, sizes }, index) => {
           return (
             <li style={{ "--index": Math.min(index, 7) }}>
               <a href={pathFor(album)}>
                 <span class="cover-thumbnail">
                   <img
-                    src={variants[0].src}
-                    srcset={variants.map(({ src, width }) => `${src} ${width}w`).join(", ")}
-                    sizes={`${index < 6 ? "" : "auto, "}(max-width: 20rem) calc(100vw - 40px), (max-width: 32rem) calc(50vw - 28px), (max-width: 48rem) 12rem, 18rem`}
+                    src={src}
+                    srcset={srcset}
+                    sizes={sizes}
                     width="360"
                     height="240"
                     alt={frame.alt}
