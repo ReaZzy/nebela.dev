@@ -47,7 +47,11 @@ export function initCover(
     } catch {
       /* Optional storage */
     }
-    history.replaceState({ ...history.state, scene: id }, "");
+    // A shared URL takes precedence over history on reload and Back. Keep
+    // that parameter in sync without adding it to ordinary home visits.
+    const url = new URL(location.href);
+    if (changed && url.searchParams.has("scene")) url.searchParams.set("scene", id);
+    history.replaceState({ ...history.state, scene: id }, "", url);
     if (changed) status.textContent = frame.dataset.label!;
     frames.forEach((f, i) => {
       if (i === selected) f.title = "Open photo: " + f.dataset.label;

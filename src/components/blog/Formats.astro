@@ -31,9 +31,17 @@ const { post } = Astro.props;
     formatsController?.abort();
     formatsController = new AbortController();
     const { signal } = formatsController;
-    const buttons = [...document.querySelectorAll<HTMLButtonElement>(".formats button")];
+    const controls = [...document.querySelectorAll(".formats")].map((group) => ({
+      button: group.querySelector("button")!,
+      manual: group.querySelector("textarea")!,
+      status: group.querySelector<HTMLElement>('[role="status"]')!,
+    }));
     function setCopyState(state: "ready" | "busy" | "copied") {
-      for (const button of buttons) {
+      for (const { button, manual, status } of controls) {
+        if (state === "busy") {
+          manual.hidden = true;
+          status.textContent = "";
+        }
         button.disabled = state !== "ready";
         button.querySelector("span")!.textContent = state === "copied" ? "Copied" : "Copy Markdown";
       }
@@ -41,18 +49,13 @@ const { post } = Astro.props;
     setCopyState("ready");
     let reset: number;
     signal.addEventListener("abort", () => window.clearTimeout(reset), { once: true });
-    for (const button of buttons) {
-      const formats = button.closest(".formats")!;
-      const manual = formats.querySelector("textarea")!;
-      const status = formats.querySelector<HTMLElement>('[role="status"]')!;
+    for (const { button, manual, status } of controls) {
       button.hidden = false;
       button.addEventListener(
         "click",
         async () => {
           if (button.disabled) return;
           setCopyState("busy");
-          manual.hidden = true;
-          status.textContent = "";
           let text = "";
           try {
             const response = await fetch(button.dataset.source!, { signal });

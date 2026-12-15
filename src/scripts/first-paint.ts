@@ -105,14 +105,25 @@ export function restoreScroll() {
     history.scrollRestoration = "manual";
     window.scrollTo(0, y);
     // A fragment can otherwise scroll a second time when images finish.
-    const target = document.getElementById(location.hash.slice(1));
+    let target: HTMLElement | null = null;
+    try {
+      if (location.hash)
+        target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+    } catch {
+      // A malformed fragment must still release manual scroll restoration.
+    }
     if (target) target.style.scrollMarginTop = target.getBoundingClientRect().top + "px";
+    const finish = () => {
+      history.scrollRestoration = "auto";
+      target?.style.removeProperty("scroll-margin-top");
+    };
     window.addEventListener(
       "pageshow",
       () =>
         requestAnimationFrame(() => {
-          history.scrollRestoration = "auto";
-          if (target) target.style.removeProperty("scroll-margin-top");
+          // WebKit can align the fragment during the first frame after pageshow.
+          if (target) requestAnimationFrame(finish);
+          else finish();
         }),
       { once: true }
     );
@@ -147,7 +158,12 @@ export function loadPhoto() {
   // :target may not be set until after the first paint. Start only the linked photo.
 
   const album = document.querySelector(".album")!;
-  const target = document.getElementById(location.hash.slice(1));
+  let target;
+  try {
+    if (location.hash) target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+  } catch {
+    // Match AlbumCursor's first-frame fallback for a malformed fragment.
+  }
   const frame = target?.parentElement === album ? target : album.firstElementChild!;
   frame.classList.add("initial");
   const image = frame.querySelector("img")!;

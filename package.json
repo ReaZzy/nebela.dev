@@ -10,7 +10,7 @@
     "test": "astro build && node --test tests/site.test.ts && bun run test:oracles",
     "test:oracles": "vitest run",
     "test:gaps": "oracle-gaps --package . --source src/scripts/album.ts,src/scripts/reading-position.ts --contexts 2",
-    "test:browser": "astro build && node --test tests/browser.test.ts",
+    "test:browser": "astro build && vitest run --mode chromium && vitest run --mode webkit && node --test tests/browser.test.ts",
     "pdf": "astro build && node scripts/print/export.ts",
     "astro": "astro",
     "lint": "oxlint src scripts tests",

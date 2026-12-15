@@ -10,7 +10,18 @@ import { project } from "../src/scripts/scene/frame.ts";
 
 const campaigns = { runs: 100, fixedSeeds: [1701] };
 const ids = ["sea", "hill", "sky"];
-const actions = ["#sea", "#hill", "#sky", "#main", "", "ready", "fail", "late"] as const;
+const actions = [
+  "#sea",
+  "#hill",
+  "#h%69ll",
+  "#sky",
+  "#main",
+  "#%",
+  "",
+  "ready",
+  "fail",
+  "late",
+] as const;
 type Action = (typeof actions)[number];
 const race: Action[] = ["#sky", "#hill", "late", "fail", "#sky", "#main", "ready", ""];
 oracleProperty({
@@ -18,7 +29,7 @@ oracleProperty({
   owns: ["src/scripts/album.ts"],
   law: {
     statement:
-      "Only the requested photo may replace the visible one. Failure restores the pager, unrelated anchors preserve selection, and both ends wrap.",
+      "Only the requested photo may replace the visible one. Escaped fragments select the same ID. Failure restores the pager, unrelated or malformed anchors preserve selection, and both ends wrap.",
     authority: "Album hash navigation, decode and retry behavior in gallery.ts",
     limits: "Does not test actual decoding, transitions or browser history events.",
   },
@@ -33,7 +44,10 @@ oracleProperty({
         build: (steps) => [...race, ...steps],
       },
     ],
-    fixed: [{ name: "superseded decode", history: race }],
+    fixed: [
+      { name: "superseded decode", history: race },
+      { name: "escaped name", history: ["#h%69ll", "ready", "#%", "#main"] },
+    ],
   },
   reached(steps, trace) {
     const states = new Set<string>();
@@ -58,8 +72,8 @@ oracleProperty({
         response = waiting;
         if (step === "ready") visible = target;
         else target = visible;
-      } else if (step !== "#main") {
-        const requested = step === "" ? "sea" : step.slice(1);
+      } else if (step !== "#main" && step !== "#%") {
+        const requested = step === "" ? "sea" : step === "#h%69ll" ? "hill" : step.slice(1);
         if (!waiting || requested !== target) response = ring.indexOf(requested, 1) - 1;
         target = requested;
       }

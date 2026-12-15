@@ -25,15 +25,12 @@ declare global {
 import type { Page } from "playwright-core";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, existsSync } from "node:fs";
-import { resolve, sep } from "node:path";
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { createRequire } from "node:module";
 import { chromium, webkit } from "playwright-core";
+import { host, post, root, serveBuild, settleType } from "./built-site.ts";
 
-// Use the published paths and actual build output without starting a server.
-const root = resolve("dist");
-const host = "https://nebela.dev";
-const post = "/blog/fe-sdet-fe-here-is-why/";
 const axe = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 
 async function visit(
@@ -67,21 +64,8 @@ async function visit(
         (value === undefined ? supports(property) : supports(property, value));
     });
   }
-  const errors: string[] = [];
   page.setDefaultTimeout(7500);
-  page.on("pageerror", (error) => errors.push(error.message));
-  await page.route("**/*", (route) => {
-    const url = new URL(route.request().url());
-    // WebKit exposes its internal createImageBitmap(blob) reads as requests.
-    if (url.protocol === "blob:" && url.origin === host) return route.continue();
-    const path = decodeURIComponent(url.pathname);
-    const file = resolve(root, "." + path + (path.endsWith("/") ? "index.html" : ""));
-    if (url.origin !== host || !file.startsWith(root + sep) || !existsSync(file)) {
-      errors.push("Unknown resource " + url);
-      return route.abort();
-    }
-    return route.fulfill({ path: file });
-  });
+  const errors = await serveBuild(page);
   t.after(async () => {
     await page.close();
     assert.deepEqual(errors, []);
@@ -112,16 +96,6 @@ async function interruptHTML<T>(
   } finally {
     pause.resolve();
   }
-}
-
-// Allow font loading, ResizeObserver delivery and the batched layout to finish.
-async function settleType(page: Page) {
-  await page.evaluate(async () => {
-    await document.fonts.ready;
-    await new Promise<void>((done) =>
-      requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => done())))
-    );
-  });
 }
 
 for (const engine of [chromium, webkit]) {
@@ -920,17 +894,19 @@ for (const engine of [chromium, webkit]) {
     await suite.test(
       "The N5 sky covers the page and the ridge has room below the controls",
       async (t) => {
-        await Promise.all(
-          [
-            [320, 568],
-            [360, 800],
-            [375, 667],
-            [393, 720],
-            [390, 844],
-            [1280, 720],
-            [1440, 900],
-          ].map(async ([width, height]) => {
-            const page = await visit(browser, t, { width });
+        for (const [width, height] of [
+          [320, 568],
+          [360, 800],
+          [375, 667],
+          [393, 720],
+          [390, 844],
+          [1280, 720],
+          [1440, 900],
+        ]) {
+          // Release each page and its canvas worker before loading the next size.
+          // oxlint-disable-next-line no-await-in-loop
+          await t.test(`${width}×${height}`, async (viewport) => {
+            const page = await visit(browser, viewport, { width });
             await page.setViewportSize({ width, height });
             await page.goto(host + "/");
             await page.locator(".land[data-ready] .sky canvas").waitFor();
@@ -971,8 +947,8 @@ for (const engine of [chromium, webkit]) {
               assert.ok(layout.belowStory);
               assert.equal(layout.storyWidth, layout.fieldWidth);
             }
-          })
-        );
+          });
+        }
       }
     );
 
@@ -1781,15 +1757,29 @@ for (const engine of [chromium, webkit]) {
       async (t) => {
         const page = await visit(browser, t, { width: 1200, reducedMotion: "no-preference" });
         async function checkArrow(path: string) {
+          await page.mouse.move(0, 0);
           await page.goto(host + path);
           await settleType(page);
           const arrow = page.locator(".pen-arrow").first();
           const active = () => arrow.evaluate((el) => el.getAnimations({ subtree: true }).length);
+          const size = await arrow.evaluate((el) => {
+            // A busy runner can receive the hover result after the transition ends.
+            window.pageAnimations = [];
+            el.addEventListener("transitionrun", (event) => {
+              window.pageAnimations.push((event as TransitionEvent).propertyName);
+            });
+            return [el.clientWidth, el.clientHeight];
+          });
           await arrow.hover();
-          assert.ok((await active()) > 0);
-          const size = await arrow.evaluate((el) => [el.clientWidth, el.clientHeight]);
+          await page.waitForFunction(() => window.pageAnimations.includes("transform"));
+          assert.deepEqual(await arrow.evaluate((el) => [el.clientWidth, el.clientHeight]), size);
           await page.emulateMedia({ reducedMotion: "reduce" });
           assert.equal(await active(), 0);
+          await page.mouse.move(0, 0);
+          await page.evaluate(() => (window.pageAnimations = []));
+          await arrow.hover();
+          await settleType(page);
+          assert.deepEqual(await page.evaluate(() => window.pageAnimations), []);
           assert.deepEqual(await arrow.evaluate((el) => [el.clientWidth, el.clientHeight]), size);
           await page.emulateMedia({ reducedMotion: "no-preference" });
         }

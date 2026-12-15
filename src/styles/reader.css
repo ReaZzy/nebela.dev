@@ -865,7 +865,8 @@ dialog form button {
     bottom: 0.1em;
   }
 }
-dialog .outline {
+/* The dialog scrolls under its sticky header when tabbing up the outline. */
+#sections {
   scroll-padding-top: 4rem;
 }
 .outline li:has(> .fold) {

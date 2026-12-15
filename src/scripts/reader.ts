@@ -253,7 +253,21 @@ function enhance() {
   });
   resize();
   requestAnimationFrame(() => menu.classList.add("following"));
-  if (compact && location.hash === "#contents") trigger.click();
+  // The compact layout hides the native target. Honor links on arrival
+  // and when a visitor follows another fragment in this document.
+  function followContentsLink() {
+    if (!compact) return;
+    let contents = false;
+    try {
+      contents = decodeURIComponent(location.hash.slice(1)) === details.id;
+    } catch {
+      // An invalid escape is not a link to the outline.
+    }
+    if (contents && !dialog.open) trigger.click();
+    if (!contents && dialog.open) dialog.close();
+  }
+  followContentsLink();
+  window.addEventListener("hashchange", followContentsLink);
   new ResizeObserver(resize).observe(bar);
   const measure = new ResizeObserver(remeasure);
   measure.observe(document.querySelector("article")!);

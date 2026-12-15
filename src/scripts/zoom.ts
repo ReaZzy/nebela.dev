@@ -37,6 +37,9 @@ export function attachZoom(dialog: HTMLDialogElement, selector: string): ZoomHan
 
   function loadImage(a: HTMLAnchorElement, dir?: -1 | 1) {
     source = a.querySelector("img")!;
+    // An arrow during dismissal changes the focus destination. Keep the
+    // image already fading out in place until the dialog has closed.
+    if (dialog.hasAttribute("data-closing")) return;
     enlarged = source.cloneNode() as HTMLImageElement;
     enlarged.loading = "eager";
     delete enlarged.dataset.developing;
@@ -103,7 +106,7 @@ export function attachZoom(dialog: HTMLDialogElement, selector: string): ZoomHan
   });
   return {
     show(link: HTMLAnchorElement, dir?: -1 | 1) {
-      if (dialog.open && !dialog.hasAttribute("data-closing")) loadImage(link, dir);
+      if (dialog.open) loadImage(link, dir);
     },
   };
 }

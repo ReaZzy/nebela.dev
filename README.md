@@ -23,17 +23,19 @@ Headings use native balanced wrapping and body copy uses `text-wrap: pretty`. Ke
 
 Use Node.js 24.15 or newer and Bun. Run `bun run tsc` for TypeScript 7.0.2. The compiler is installed as `typescript7` because `astro check` requires the TypeScript 6 compiler API under the package name `typescript`. The combined check runs both. Install the locked packages with `bun install --frozen-lockfile`. Use `bun run dev` while editing. Run `bun run build` to generate `dist/`.
 
-| Command                | Coverage                                                                                                 |
-| ---------------------- | -------------------------------------------------------------------------------------------------------- |
-| `bun run check`        | TypeScript and Astro diagnostics                                                                         |
-| `bun run lint`         | Source, scripts and tests                                                                                |
-| `bun run test`         | Build, internal links, metadata, Readability, feeds, downloads and Oracles                               |
-| `bun run test:oracles` | TanStack Oracles for album navigation, reading progress, landscape projection, theme and scene selection |
-| `bun run test:gaps`    | Mutation checks for album navigation and reading position                                                |
-| `bun run test:browser` | Built pages in Chromium and WebKit, keyboard navigation, disabled scripts, axe and overflow checks       |
-| `bun run pdf`          | Rebuild and refresh the printable editions                                                               |
+| Command                | Coverage                                                                                               |
+| ---------------------- | ------------------------------------------------------------------------------------------------------ |
+| `bun run check`        | TypeScript and Astro diagnostics                                                                       |
+| `bun run lint`         | Source, scripts and tests                                                                              |
+| `bun run test`         | Build, internal links, metadata, Readability, feeds, downloads and Oracles                             |
+| `bun run test:oracles` | TanStack Oracles for album navigation, reading progress, landscape projection, theme and cover history |
+| `bun run test:gaps`    | Mutation checks for album navigation and reading position                                              |
+| `bun run test:browser` | Rendered oracles, interaction, motion and accessibility tests in Chromium and WebKit                   |
+| `bun run pdf`          | Rebuild and refresh the printable editions                                                             |
 
 The browser tests use locally installed Playwright browsers and intercept all page requests. Install any missing browsers with `bunx playwright-core install chromium webkit`. The PDF export uses Chromium and also accepts `CHROME_PATH`.
+
+To rerun the rendered TanStack Oracles against an existing build, use `bun run test:oracles --mode chromium` or `bun run test:oracles --mode webkit`. They resize every sitemap page and the 404 page, reload shared scenes, step through each album in the lightbox, simulate image and Markdown copy failures, check keyboard focus and reader link restoration, and compare print colors across themes. Layout measurements use reduced motion. The homepage strip and lightbox checks also exercise normal motion to catch jumps during keyboard navigation and focus loss during the closing fade.
 
 ## Deploying to Cloudflare
 

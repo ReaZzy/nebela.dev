@@ -56,12 +56,22 @@ const decoding = new Map<number, Promise<boolean>>();
 const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
   ?.saveData;
 
+function retryBrokenImage(image: HTMLImageElement) {
+  if (!image.complete || image.naturalWidth) return;
+  // decode() on a failed image rejects without starting a new request.
+  // WebKit also ignores an assignment of the same src unless it was cleared.
+  const src = image.getAttribute("src")!;
+  image.removeAttribute("src");
+  image.src = src;
+}
+
 function prepare(index: number, speculative = false) {
   const image = images[index];
   if (!speculative) image.fetchPriority = "high";
   const existing = decoding.get(index);
   if (existing) return existing;
   if (speculative) image.fetchPriority = "low";
+  retryBrokenImage(image);
   image.loading = "eager";
   const ready = image.decode().then(
     () => true,
@@ -80,6 +90,14 @@ function pointPager(index: number) {
   next.href = links[after].href;
 }
 
+function describePhoto(index: number) {
+  const label = shots[index].querySelector("strong")!.textContent;
+  const total = shots.length;
+  count.textContent = `${String(index + 1).padStart(2, "0")} / ${String(total).padStart(2, "0")}`;
+  count.setAttribute("aria-label", `${label}, photograph ${index + 1} of ${total}`);
+  document.title = `${label} · ${seriesTitle}`;
+}
+
 function warmNeighbors(index: number) {
   if (saveData || shots.length < 2) return;
   const warm = () => {
@@ -95,13 +113,21 @@ function show(scroll = false) {
   if (index === undefined) return;
   // Advance from the requested frame even if the previous one is still decoding.
   pointPager(index);
-  if (index === cursor.current) return;
   const image = images[index];
+  if (index === cursor.current) {
+    // The initial frame is displayed before the browser finishes loading it.
+    retryBrokenImage(image);
+    // Back or a fresh selection can return to the same photo after a failure.
+    if (!count.hasAttribute("aria-label")) describePhoto(index);
+    return;
+  }
 
   const display = () => {
     // History navigation can supersede an in-flight decode.
     const prev = cursor.current;
     if (!cursor.settle(index, true)) return;
+    // Remember the focused action before the outgoing frame becomes inert.
+    const focused = document.activeElement;
     finishFade?.();
     const dir = prev >= 0 ? directionBetween(prev, index) : 1;
     if (prev >= 0 && !reduced.matches) crossfade(prev, dir);
@@ -111,6 +137,13 @@ function show(scroll = false) {
       if (i === index) links[i].setAttribute("aria-current", "location");
       else links[i].removeAttribute("aria-current");
     });
+    if (focused && shots[prev]?.contains(focused)) {
+      const action = [".enlarge", ".save", ".picture-links a:not(.save)"].find((selector) =>
+        focused.matches(selector)
+      );
+      const target = action ? shots[index].querySelector<HTMLElement>(action) : null;
+      (target ?? shots[index]).focus({ preventScroll: true });
+    }
     if (prev >= 0 && !reduced.matches) {
       const incoming = shots[index].querySelector<HTMLElement>(".enlarge");
       incoming?.animate(
@@ -125,12 +158,8 @@ function show(scroll = false) {
       const enlarge = shots[index].querySelector<HTMLAnchorElement>(".enlarge");
       if (enlarge) zoom?.show(enlarge, dir);
     }
-    const label = shots[index].querySelector("strong")!.textContent;
-    const total = shots.length;
-    count.textContent = `${String(index + 1).padStart(2, "0")} / ${String(total).padStart(2, "0")}`;
-    count.setAttribute("aria-label", `${label}, photograph ${index + 1} of ${total}`);
+    describePhoto(index);
     warmNeighbors(index);
-    document.title = `${label} · ${seriesTitle}`;
     if (scroll && heading.getBoundingClientRect().bottom < 0) heading.scrollIntoView();
   };
 
@@ -144,6 +173,7 @@ function show(scroll = false) {
       if (!cursor.settle(index, false)) return;
       pointPager(cursor.current);
       history.replaceState(history.state, "", links[cursor.current].hash);
+      count.removeAttribute("aria-label");
       count.textContent = "Retry";
     });
 }

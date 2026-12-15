@@ -130,6 +130,15 @@ body[data-glass] .motion {
   -webkit-text-stroke-width: 0.012em;
   font-variation-settings: "ELSH" 15;
 }
+/* The cover title uses different strokes on light and dark screens.
+   Keep the light-paper lettering when printing from either theme. */
+@media print {
+  .read h1 {
+    color: #07140e;
+    -webkit-text-stroke-width: 0.012em;
+    font-variation-settings: "ELSH" 15;
+  }
+}
 [data-theme="light"] .read:is(:hover, :focus-visible) h1 {
   color: #003e24;
 }
@@ -388,12 +397,14 @@ body[data-glass] .motion {
   }
 }
 
-[data-theme="dark"] :is(.cover, .archive, .profile, .lost) {
-  --local-light: color-mix(in srgb, var(--scene-key, #c7e4bf) 82%, #f7f5ec);
-  --ink: color-mix(in srgb, #faf7ef 88%, var(--local-light));
-  --dim: color-mix(in srgb, #dce6e1 78%, var(--local-light));
-  --fir: color-mix(in srgb, var(--scene-green, #99e9a1) 83%, #f6fbed);
-  color: var(--ink);
+@media screen {
+  [data-theme="dark"] :is(.cover, .archive, .profile, .lost) {
+    --local-light: color-mix(in srgb, var(--scene-key, #c7e4bf) 82%, #f7f5ec);
+    --ink: color-mix(in srgb, #faf7ef 88%, var(--local-light));
+    --dim: color-mix(in srgb, #dce6e1 78%, var(--local-light));
+    --fir: color-mix(in srgb, var(--scene-green, #99e9a1) 83%, #f6fbed);
+    color: var(--ink);
+  }
 }
 
 @media (max-width: 48rem) and (max-height: 46rem) {

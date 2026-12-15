@@ -367,6 +367,11 @@
   .album img {
     --limit: min(72svh, 38rem);
   }
+  /* The single-frame stage clips the sliding layers at 65svh. Keep the
+     whole photo inside it, including on a phone turned sideways. */
+  .enhanced .album img {
+    --limit: min(65svh, 38rem);
+  }
   .credit {
     font-size: 0.93rem;
   }

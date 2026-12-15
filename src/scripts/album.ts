@@ -9,7 +9,12 @@ export class AlbumCursor {
   }
 
   request(hash: string) {
-    const selected = this.ids.indexOf(hash.slice(1));
+    let selected = -1;
+    try {
+      selected = this.ids.indexOf(decodeURIComponent(hash.slice(1)));
+    } catch {
+      // Treat a malformed escape like any unrelated fragment.
+    }
     if (this.current >= 0 && hash && selected < 0) return;
     const index = Math.max(0, selected);
     if (index === this.pending) return;

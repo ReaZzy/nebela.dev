@@ -40,18 +40,21 @@
 :root[data-theme="light"] {
   color-scheme: light;
 }
-:root:where([data-theme="dark"]) {
-  color-scheme: dark;
-  --horizon: #172120;
-  --paper: #131817;
-  --ink: #f4f3ec;
-  --dim: #b8c5bd;
-  --fir: #a5ebba;
-  --tint: #20362c;
-  --code: #202a26;
-  --rule: #38443e;
+/* Printed pages use the light palette even when the screen is dark. */
+@media screen {
+  :root:where([data-theme="dark"]) {
+    color-scheme: dark;
+    --horizon: #172120;
+    --paper: #131817;
+    --ink: #f4f3ec;
+    --dim: #b8c5bd;
+    --fir: #a5ebba;
+    --tint: #20362c;
+    --code: #202a26;
+    --rule: #38443e;
+  }
 }
-@media (prefers-color-scheme: dark) {
+@media screen and (prefers-color-scheme: dark) {
   :root:where(:not([data-theme])) {
     --horizon: #172120;
     --paper: #131817;
@@ -500,6 +503,7 @@ a .external {
   }
   :root {
     color-scheme: light !important;
+    background: white !important;
     --paper: white;
     --ink: black;
   }
