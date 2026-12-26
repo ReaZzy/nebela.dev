@@ -109,7 +109,12 @@ function* inkRows(frame: Frame, cfg: Place, dark: boolean, dpr: number) {
     { length: W },
     (_, x) => (edge[Math.floor(((x + 0.5) * w) / W)] * H) / h
   );
-  const feet = ground(raw, W, H);
+  // Keep the skyline for the print and dissolve, even when the path is lower.
+  const path =
+    "trail" in cfg
+      ? Float32Array.from(raw, (_, x) => frame.toY(interp(cfg.trail, frame.fromX(x))))
+      : raw;
+  const feet = ground(path, W, H);
   const [black, white] = cfg.levels;
   const id = cfg.id,
     [base, highlight] = palette[id],

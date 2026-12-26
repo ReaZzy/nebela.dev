@@ -3,7 +3,7 @@ import { draw } from "./math.ts";
 
 const DB_NAME = "landscape-cache";
 const STORE = "prints";
-const VERSION = "ink-v7|";
+const VERSION = "ink-v8|";
 const MAX_ENTRIES = 12;
 const MAX_BYTES = 48 * 1024 * 1024;
 let dbPromise: Promise<IDBDatabase | null> | undefined;
