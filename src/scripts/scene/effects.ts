@@ -2,8 +2,8 @@ import type { Brush } from "./types.ts";
 import { clamp } from "./math.ts";
 
 // A wake, shadow or canopy only reaches a short distance from the actor.
-// Keep a strip of the original pixel grid, with room for old splashes and
-// the click marker. Slide it only when the drawing nears one of its edges.
+// Keep a strip of the original pixel grid, with room for old splashes.
+// Slide it only when the drawing nears one of its edges.
 export function effectStrip(
   ctx: CanvasRenderingContext2D,
   width: number,

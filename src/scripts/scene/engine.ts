@@ -117,7 +117,7 @@ let startTime = 0,
   restUntil = 0.95,
   arrive = -10,
   trailNo = 0;
-let targetX: number | null = null,
+let manualDestination = false,
   lookX = 0,
   lookY = 0,
   focusAt = -99,
@@ -126,7 +126,6 @@ let targetX: number | null = null,
   interest = false;
 let lift = 0,
   lookUntil = -8,
-  cue = -10,
   frameAim = 0;
 let typed = 0,
   manualAt = -40,
@@ -425,8 +424,7 @@ function destination(fraction: number, manual = false) {
     lingerUntil = time + 16;
     restUntil = time + (kind === "run" ? 0.22 : 0.092);
     arrive = -10;
-    targetX = goal;
-    cue = time;
+    manualDestination = true;
   }
   if (isPaused) {
     if (travelOut) {
@@ -457,7 +455,7 @@ function initRoute(keep = false, crossing = false) {
   arrive = -10;
   drive = 0;
   footCycle = 0;
-  targetX = null;
+  manualDestination = false;
 }
 function snapshotBody() {
   const figure = $(".figure", flip);
@@ -585,7 +583,7 @@ function travelStep(delta: number) {
     const lastStop = run ? trailNo >= 2 : trailNo >= route.length - 1;
     // Leave on a footfall, after looking around. A manual destination or
     // an interaction with the print stack always takes priority.
-    if (lastStop && canTravel && targetX === null && time >= lingerUntil) {
+    if (lastStop && canTravel && !manualDestination && time >= lingerUntil) {
       if (
         pressed ||
         handoff ||
@@ -597,7 +595,7 @@ function travelStep(delta: number) {
       awaitCross = 1;
       return;
     }
-    targetX = null;
+    manualDestination = false;
     if (run) {
       trailNo++;
       destination(nextTurn());
@@ -656,7 +654,7 @@ function travelStep(delta: number) {
     progress = goal;
     arrive = time;
     const pause = wet ? 1.65 : trailNo % 2 ? 2.85 : 1.48;
-    restUntil = time + (targetX !== null ? 4.7 : run ? 3.15 : pause);
+    restUntil = time + (manualDestination ? 4.7 : run ? 3.15 : pause);
   }
 }
 // Do not invalidate the transparent foreground when nothing drew on it.
@@ -667,31 +665,12 @@ function saveForeground() {
     lo = Math.min(lo, x);
     hi = Math.max(hi, x);
   }
-  if (targetX && time - cue <= 1.36) {
-    lo = Math.min(lo, targetX * W);
-    hi = Math.max(hi, targetX * W);
-  }
   front.begin(lo, hi);
   fg.save();
 }
 function saveBackground() {
   back.begin(actorX);
   bg.save();
-}
-function pinDrop() {
-  const age = time - cue;
-  if (!targetX || age > 1.36) return;
-  const x = targetX * W,
-    y = trailY(x) - 2;
-  saveForeground();
-  fg.translate(x, y);
-  fg.globalAlpha = (1 - phase(age, 0.56, 1.36)) * 0.95;
-  fg.strokeStyle = nightInk() ? "#9ce7a2" : "#167442";
-  fg.lineWidth = 1.6;
-  fg.beginPath();
-  fg.ellipse(0, 0, (3 + 7 * phase(age, 0, 0.25)) * Math.max(1, u), 3, 0, 0, fullTurn);
-  fg.stroke();
-  fg.restore();
 }
 // The photographer studies a detail, then rests the camera against his chest.
 function cameraPose(delta: number) {
@@ -798,7 +777,6 @@ function drawFrame(delta: number) {
   drawSpray();
   if (trek.place === places[pick].id) trek.last = { bottom: H - y + jump, swimmer: trek.swimming };
   dress();
-  pinDrop();
   smoke();
 
   // A transparent full-width canvas still costs a layer blend. Leave it

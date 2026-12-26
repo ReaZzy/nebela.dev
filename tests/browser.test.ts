@@ -1906,6 +1906,26 @@ for (const engine of [chromium, webkit]) {
       await checkCredit("/photos/on-the-ridge/");
     });
 
+    await suite.test(
+      "Pointing moves the walker onto the near saddle without a marker",
+      async (t) => {
+        const page = await visit(browser, t, { width: 1100 });
+        await page.goto(host + "/?scene=evening");
+        const land = page.locator('.land[data-art="evening"][data-ready]');
+        await land.waitFor();
+        const plate = (await land.locator(".plate").boundingBox())!;
+        const x = plate.x + plate.width * 0.59;
+        const bottom = plate.y + plate.height;
+        await page.mouse.click(x, bottom - 14);
+        const actor = (await land.locator(".actor").boundingBox())!;
+        assert.ok(Math.abs(actor.x + actor.width / 2 - x) < 2);
+        // The foreground pass is near the bottom. The skyline is over 150px higher.
+        const clearance = bottom - actor.y - actor.height;
+        assert.ok(clearance > 0 && clearance < 100, String(clearance));
+        assert.ok(await land.locator("canvas.inside").evaluate((el) => el.hasAttribute("hidden")));
+      }
+    );
+
     await suite.test("All four characters animate and respond to the motion control", async (t) => {
       const page = await visit(browser, t);
       await page.goto(host + "/");
