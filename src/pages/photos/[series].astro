@@ -23,6 +23,7 @@ const { frames, title } = album;
 const sources = frames.map(({ id, src }): [string, string] => [id, src]);
 const stageRatio = Math.min(...frames.map((frame) => frame.ratio ?? frame.width / frame.height));
 const named = album.slug === ridge.slug;
+const downloadLabel = (file: string) => (file.endsWith(".jpg") ? "Download JPG" : "Download WebP");
 const url = absolute(pathFor(album));
 const schema = {
   "@type": "ImageGallery",
@@ -47,7 +48,7 @@ const description = named
 ---
 
 <Layout
-  page={named ? "photos" : "photos collection"}
+  page="photos collection"
   title={`${title} · Photographs by ${ME.name}`}
   description={description}
   schema={schema}
@@ -84,20 +85,18 @@ const description = named
       <div class="photo-main">
         <nav class="photo-index" aria-label="Photographs">
           {frames.map((frame, i) => (
-            <a href={`#${frame.id}`} aria-label={`${numberLabel(i)} · ${frame.caption}`}>
-              {named ? (
-                <>
-                  <span>{numberLabel(i)}</span> {frame.caption}
-                </>
-              ) : (
-                <img
-                  class:list={{ matted: frame.ratio }}
-                  width="80"
-                  height="66"
-                  src={frame.thumb}
-                  alt=""
-                />
-              )}
+            <a
+              href={`#${frame.id}`}
+              aria-label={`${numberLabel(i)} · ${frame.caption}`}
+              title={frame.caption}
+            >
+              <img
+                class:list={{ matted: frame.ratio }}
+                width="80"
+                height="66"
+                src={frame.thumb}
+                alt=""
+              />
             </a>
           ))}
         </nav>
@@ -134,9 +133,9 @@ const description = named
                     class="save with-icon"
                     href={frame.large}
                     download={`nebela-${album.slug}-${numberLabel(i)}.${frame.large.split(".").pop()}`}
-                    aria-label={`Download ${frame.caption} photograph`}
+                    aria-label={`${downloadLabel(frame.large)} · ${frame.caption}`}
                   >
-                    <span>Download</span>
+                    <span>{downloadLabel(frame.large)}</span>
                     <Icon name="download" />
                   </a>
                 </div>
@@ -163,11 +162,31 @@ const description = named
   </div>
   <dialog id="lightbox" aria-label="Enlarged photograph">
     <form method="dialog">
-      <button>
-        Close <Icon name="close" />
+      <button aria-label="Close" title="Close">
+        <Icon name="close" />
+      </button>
+      <button
+        type="button"
+        class="previous"
+        aria-label="Previous photograph"
+        aria-keyshortcuts="ArrowLeft"
+      >
+        <Icon name="back" />
+      </button>
+      <span role="status" aria-atomic="true"></span>
+      <button
+        type="button"
+        class="next"
+        aria-label="Next photograph"
+        aria-keyshortcuts="ArrowRight"
+      >
+        <Icon name="forward" />
+      </button>
+      <button type="button" class="magnify" aria-pressed="false" aria-label="Zoom 2×">
+        2×
       </button>
     </form>
-    <div></div>
+    <div class="viewport" role="region" aria-label="Photograph"></div>
   </dialog>
 </Layout>
 <script>

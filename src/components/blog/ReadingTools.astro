@@ -60,7 +60,7 @@ const line = "M" + trail.ground.map((y, i) => `${i + 0.5} ${y}`).join("L");
     <Theme />
   </div>
   <div class="outline-home">
-    <details id="contents" class="toc" open tabindex="-1">
+    <details id="contents" class="toc" open>
       <summary>
         Contents <Icon name="chev" />
       </summary>
@@ -98,7 +98,6 @@ const line = "M" + trail.ground.map((y, i) => `${i + 0.5} ${y}`).join("L");
       </nav>
     </details>
   </div>
-  <slot />
 </aside>
 <dialog id="sections" aria-labelledby="section-title">
   <header>

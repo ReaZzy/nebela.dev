@@ -55,14 +55,20 @@ const schema = { "@type": "WebSite", url: absolute("/"), name: ME.name, author: 
           ))}
         </div>
         <script is:inline set:html={inline(selectFrame)} />
-        <div class="place arrows">
-          <span class="visually-hidden" role="status"></span>
-          <button type="button" disabled aria-label="Previous landscape">
-            <Icon name="back" />
-          </button>
-          <button type="button" disabled aria-label="Next landscape">
+        <div class="place">
+          <div class="arrows">
+            <span class="visually-hidden" role="status"></span>
+            <button type="button" disabled aria-label="Previous landscape">
+              <Icon name="back" />
+            </button>
+            <button type="button" disabled aria-label="Next landscape">
+              <Icon name="forward" />
+            </button>
+          </div>
+          <a class="landscape-photo with-icon" data-astro-reload>
+            <span></span>
             <Icon name="forward" />
-          </button>
+          </a>
         </div>
       </div>
     </main>

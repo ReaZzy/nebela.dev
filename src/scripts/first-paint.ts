@@ -175,7 +175,7 @@ export function selectFrame() {
   // The last frame can be offscreen on short phones. Set the same
   // scroll position as the toolbar before waiting for its module.
   const rail = frame.parentElement!;
-  if (matchMedia("(max-width:48rem)").matches && rail.scrollWidth > rail.clientWidth) {
+  if (rail.scrollWidth > rail.clientWidth) {
     rail.scrollLeft = frame.offsetLeft - (rail.offsetWidth - frame.offsetWidth) / 2;
     rail.toggleAttribute("data-before", rail.scrollLeft > 1);
     rail.toggleAttribute("data-after", rail.scrollWidth - rail.clientWidth - rail.scrollLeft > 1);
@@ -217,6 +217,9 @@ export function loadPhoto() {
   }
   const frame = target?.parentElement === album ? target : album.firstElementChild!;
   frame.classList.add("initial");
+  // Avoid a focus ring around the entire photograph on a direct link.
+  // Gallery keyboard navigation restores focusability when it needs a fallback.
+  if (frame === target) frame.removeAttribute("tabindex");
   const image = frame.querySelector("img")!;
   image.fetchPriority = "high";
   image.loading = "eager";

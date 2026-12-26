@@ -11,7 +11,11 @@ export function initCover(
   const frames = [...rail.querySelectorAll("a")];
   const arrows = document.querySelector<HTMLElement>(".arrows")!;
   const status = arrows.querySelector<HTMLElement>('[role="status"]')!;
-  const small = matchMedia("(max-width:48rem)");
+  const photo = document.querySelector<HTMLAnchorElement>(".landscape-photo")!;
+  const caption = photo.querySelector("span")!;
+  const horizontal = matchMedia(
+    "(max-width:48rem), (max-height:36rem) and (orientation:landscape)"
+  );
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
   let selected = -1;
 
@@ -21,7 +25,7 @@ export function initCover(
   }
 
   function centerFrame(animate = false) {
-    if (!small.matches || selected < 0) return;
+    if (!horizontal.matches || selected < 0) return;
     const frame = frames[selected];
     rail.scrollTo({
       left: frame.offsetLeft - (rail.clientWidth - frame.offsetWidth) / 2,
@@ -35,13 +39,10 @@ export function initCover(
   resize.observe(rail);
   signal.addEventListener("abort", () => resize.disconnect(), { once: true });
 
-  function select(index: number, focus = false, force = false) {
-    if (!force && turning()) return;
-    const changed = selected >= 0 && index !== selected;
-    selected = (index + frames.length) % frames.length;
+  function updateSelection(entering: boolean) {
     const frame = frames[selected];
     const id = frame.dataset.place as Scene;
-    setScene(id, force && morph);
+    setScene(id, entering && morph);
     try {
       sessionStorage.setItem("reading-scene", id);
     } catch {
@@ -50,23 +51,36 @@ export function initCover(
     // A shared URL takes precedence over history on reload and Back. Keep
     // that parameter in sync without adding it to ordinary home visits.
     const url = new URL(location.href);
-    if (changed && url.searchParams.has("scene")) url.searchParams.set("scene", id);
+    if (!entering && url.searchParams.has("scene")) url.searchParams.set("scene", id);
     history.replaceState({ ...history.state, scene: id }, "", url);
-    if (changed) status.textContent = frame.dataset.label!;
+    const label = frame.dataset.label!;
+    photo.setAttribute("href", frame.getAttribute("href")!);
+    photo.setAttribute("aria-label", "Open photo: " + label);
+    caption.textContent = label;
+    if (!entering) status.textContent = label;
     frames.forEach((f, i) => {
-      if (i === selected) f.title = "Open photo: " + f.dataset.label;
-      else f.removeAttribute("title");
       f.tabIndex = i === selected ? 0 : -1;
       f.setAttribute("aria-pressed", String(i === selected));
     });
-    if (focus) frame.focus({ preventScroll: true });
-    centerFrame(changed);
+  }
+
+  function select(index: number, focus = false) {
+    const entering = selected < 0;
+    if (!entering && turning()) return;
+    const next = (index + frames.length) % frames.length;
+    const changed = next !== selected;
+    if (changed) {
+      selected = next;
+      updateSelection(entering);
+    }
+    if (focus) frames[selected].focus({ preventScroll: true });
+    centerFrame(changed && !entering);
   }
 
   rail.setAttribute("role", "toolbar");
   const orient = () =>
-    rail.setAttribute("aria-orientation", small.matches ? "horizontal" : "vertical");
-  small.addEventListener("change", orient, { signal });
+    rail.setAttribute("aria-orientation", horizontal.matches ? "horizontal" : "vertical");
+  horizontal.addEventListener("change", orient, { signal });
   orient();
   frames.forEach((frame, i) => {
     frame.setAttribute("role", "button");
@@ -74,7 +88,6 @@ export function initCover(
       "click",
       (event) => {
         if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-        if (i === selected) return;
         event.preventDefault();
         select(i, true);
       },
@@ -93,11 +106,6 @@ export function initCover(
           End: frames.length - 1,
           " ": i,
         };
-        if (event.key === " " && i === selected) {
-          event.preventDefault();
-          frame.click();
-          return;
-        }
         if (Object.hasOwn(offsets, event.key)) {
           event.preventDefault();
           select(offsets[event.key], true);
@@ -119,5 +127,5 @@ export function initCover(
     );
 
   const initialIndex = frames.findIndex((el) => el.dataset.place === initial);
-  select(Math.max(0, initialIndex), false, true);
+  select(Math.max(0, initialIndex));
 }

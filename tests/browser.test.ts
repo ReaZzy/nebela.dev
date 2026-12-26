@@ -29,7 +29,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { createRequire } from "node:module";
 import { chromium, webkit } from "playwright-core";
-import { host, post, root, serveBuild, settleType } from "./built-site.ts";
+import { fullTabKey, host, post, root, serveBuild, settleType } from "./built-site.ts";
 
 const axe = createRequire(import.meta.url).resolve("axe-core/axe.min.js");
 
@@ -215,7 +215,7 @@ for (const engine of [chromium, webkit]) {
           await route.fallback();
         });
         try {
-          await page.locator('.frame[aria-pressed="true"]').click();
+          await page.locator(".landscape-photo").click();
           const current = page.locator(".album figure:not([hidden])");
           await page.locator(".photo-index a[aria-current]").waitFor();
           assert.equal(await current.locator("img").evaluate(transitionName), "none");
@@ -872,7 +872,7 @@ for (const engine of [chromium, webkit]) {
               }
               if (path === "/") {
                 const controls = await page
-                  .locator(".pen-arrow, .place .icon")
+                  .locator(".pen-arrow, .place button .icon")
                   .evaluateAll((icons) => icons.map((icon) => getComputedStyle(icon).visibility));
                 assert.deepEqual(controls, Array(3).fill("visible"));
               }
@@ -1035,7 +1035,7 @@ for (const engine of [chromium, webkit]) {
         );
         assert.ok((await pixels()) === paused);
         await page.locator(".motion").click();
-        await page.locator('.frame[aria-pressed="true"]').click();
+        await page.locator(".landscape-photo").click();
         await page.waitForURL("**/photos/on-the-ridge/#steam");
         await page.locator("#steam:not([hidden])").waitFor();
         await page.waitForFunction(() => window.pageAnimations.includes("arrive"));
@@ -1685,7 +1685,7 @@ for (const engine of [chromium, webkit]) {
     });
 
     await suite.test(
-      "About interests change the landscape character without adding a figure to the heading",
+      "About interests change the visible intro preview and landscape character together",
       async (t) => {
         const page = await visit(browser, t);
         await page.goto(host + "/about/");
@@ -1700,7 +1700,13 @@ for (const engine of [chromium, webkit]) {
           );
           assert.equal(await page.locator('[data-interest][aria-pressed="true"]').count(), 1);
           assert.equal(await land.getAttribute("data-character"), name);
-          assert.equal(await page.locator(".intro .figure").count(), 0);
+          const preview = page.locator(
+            `.intro .interest-preview[data-character="${name}"] .figure:visible`
+          );
+          assert.equal(await preview.locator(part).count(), 1);
+          assert.ok(
+            await preview.evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight)
+          );
           assert.equal(await land.locator(".pose " + part).count(), 1);
         };
         await page.locator(".land[data-ready]").waitFor();
@@ -2032,22 +2038,18 @@ for (const engine of [chromium, webkit]) {
         const page = await visit(browser, t, { width: 1440 });
         await page.goto(host + post);
         await page.evaluate(() => document.fonts.ready);
-        assert.ok(await page.locator(".way .formats").isVisible());
+        assert.ok(await page.locator("#opening .formats").isVisible());
+        assert.ok(await page.locator(".after .article-links").isVisible());
         assert.ok(
           await page.locator("article").evaluate((el: HTMLElement) => el.offsetWidth > 680)
         );
-        const positions = () =>
-          page.locator(".way .article-links :is(a, button)").evaluateAll((items) =>
-            items.map((item) => {
-              const { x, y } = item.getBoundingClientRect();
-              return [x, y];
-            })
-          );
-        const initial = await positions();
-        assert.ok(initial.length >= 6);
-        assert.ok(
-          initial.every(([x, y], i) => x === initial[0][0] && (!i || y > initial[i - 1][1]))
-        );
+        const tab = await fullTabKey(browser);
+        await page.locator(".way .tone").focus();
+        await page.keyboard.press(tab);
+        await page.locator("#contents summary:focus").waitFor();
+        await page.keyboard.press(tab);
+        await page.locator('.outline a[href="#opening"]:focus').waitFor();
+        await page.setViewportSize({ width: 1366, height: 768 });
         async function checkSection(id: string) {
           await page.locator("#" + id).evaluate((heading) => heading.scrollIntoView());
           await page
@@ -2071,7 +2073,13 @@ for (const engine of [chromium, webkit]) {
         await checkSection("being-a-sdet");
         assert.equal(await first.getAttribute("aria-expanded"), "true");
         assert.equal(await second.getAttribute("aria-expanded"), "false");
-        assert.deepEqual(await positions(), initial);
+        await settleType(page);
+        assert.ok(
+          await page
+            .locator(".outline-home")
+            .evaluate((el) => el.scrollHeight <= el.clientHeight + 1),
+          "expanded chapters should fit on a laptop"
+        );
         await page.setViewportSize({ width: 1180, height: 480 });
         assert.ok(await page.locator(".outline-home").evaluate((el) => el.clientHeight >= 96));
         assert.ok(
@@ -2202,7 +2210,7 @@ for (const engine of [chromium, webkit]) {
         const copy = page.locator("#opening .formats button");
         await copy.click();
         await page.locator("#opening .formats button:disabled", { hasText: "Copied" }).waitFor();
-        assert.equal(await page.locator(".formats button:disabled").count(), 3);
+        assert.equal(await page.locator(".formats button:disabled").count(), 2);
         await page
           .locator(".formats button")
           .evaluateAll((buttons: HTMLElement[]) => buttons.forEach((b) => b.click()));
@@ -2251,7 +2259,14 @@ for (const engine of [chromium, webkit]) {
         await page.locator(".rail a").first().press("ArrowRight");
         await page.keyboard.press("ArrowRight");
         const selected = await page.locator('.rail a[aria-pressed="true"]').getAttribute("href");
-        await page.locator('.frame[aria-pressed="true"]').click();
+        const active = page.locator('.frame[aria-pressed="true"]');
+        await active.click();
+        await active.press("Enter");
+        await active.press("Space");
+        assert.equal(page.url(), host + "/");
+        const photo = page.locator(".landscape-photo");
+        assert.equal(await photo.getAttribute("href"), selected);
+        await photo.click();
         await page.waitForURL(host + selected);
         await page.locator(".enhanced").waitFor();
         const id = selected!.split("#")[1];
@@ -2338,26 +2353,71 @@ for (const engine of [chromium, webkit]) {
       }
     );
 
-    await suite.test("Photo actions align with the first caption line", async (t) => {
-      const page = await visit(browser, t, { width: 390, phone: true });
-      await page.goto(host + "/photos/coast-and-city/#frame-04-04");
-      await page.locator("#frame-04-04 .save").waitFor();
-      await settleType(page);
-      const offsets = await page.locator("#frame-04-04 figcaption").evaluate((caption) => {
-        const title = caption.querySelector("strong")!;
-        const middle =
-          title.getBoundingClientRect().top + parseFloat(getComputedStyle(title).lineHeight) / 2;
-        return [...caption.querySelectorAll<HTMLAnchorElement>(".picture-links a")].map((link) => {
-          const icon = link.querySelector("svg")!.getBoundingClientRect();
-          return [icon.top + icon.height / 2 - middle, link.getBoundingClientRect().height];
+    await suite.test(
+      "Mobile frames fit the photo and keep actions below a full-width caption",
+      async (t) => {
+        const page = await visit(browser, t, { width: 390, phone: true });
+        await page.goto(host + "/photos/coast-and-city/");
+        await settleType(page);
+        const inspect = () =>
+          page.locator(".album figure:not([hidden])").evaluate((frame) => {
+            const box = (selector: string) =>
+              frame.querySelector(selector)!.getBoundingClientRect();
+            return {
+              top: box(".enlarge").top,
+              fits: Math.abs(box(".enlarge").height - box("img").height) < 1,
+              fullWidth: Math.abs(box("figcaption").width - box("strong").width) < 1,
+              stacked: box(".picture-links").top >= box("strong").bottom,
+              targets: [...frame.querySelectorAll(".picture-links a")].every(
+                (a) => a.getBoundingClientRect().height >= 44
+              ),
+            };
+          });
+        const first = await inspect();
+        assert.deepEqual(first, {
+          top: first.top,
+          fits: true,
+          fullWidth: true,
+          stacked: true,
+          targets: true,
         });
-      });
-      assert.equal(offsets.length, 2);
-      for (const [offset, height] of offsets) {
-        assert.ok(Math.abs(offset) < 1, JSON.stringify(offsets));
-        assert.ok(height >= 44);
+        await page.locator('.photo-index [href="#frame-04-04"]').click();
+        await page.locator("#frame-04-04:not([hidden])").waitFor();
+        assert.deepEqual(await inspect(), first);
       }
-    });
+    );
+
+    await suite.test(
+      "Lightbox zoom, visible controls and browser Back share one viewer entry",
+      async (t) => {
+        const page = await visit(browser, t, { width: 390, phone: true });
+        await page.goto(host + "/photos/on-the-ridge/");
+        assert.equal(await page.locator(".photo-index img").count(), 8);
+        await page.locator("#cottage .enlarge").click();
+        const viewer = page.locator("#lightbox");
+        await viewer.locator(".magnify").click();
+        assert.ok(
+          await viewer
+            .locator(".viewport")
+            .evaluate((el) => el.scrollWidth >= 2 * el.clientWidth && el.scrollLeft > 0)
+        );
+        await viewer.locator(".next").click();
+        await page.locator("#saxer:not([hidden])").waitFor();
+        assert.equal(await viewer.locator(".magnify").getAttribute("aria-pressed"), "false");
+        assert.equal(await viewer.locator('[role="status"]').textContent(), "02 / 08");
+        await page.goBack();
+        await viewer.waitFor({ state: "hidden" });
+        assert.equal(page.url(), host + "/photos/on-the-ridge/#saxer");
+        await page.locator("#saxer .enlarge:focus").waitFor();
+        await page.goForward();
+        await viewer.waitFor();
+        await viewer.locator(".previous").click();
+        await page.locator("#cottage:not([hidden])").waitFor();
+        await page.keyboard.press("Escape");
+        await page.locator("#cottage .enlarge:focus").waitFor();
+        await page.waitForFunction(() => !history.state?.lightbox && location.hash === "#cottage");
+      }
+    );
 
     await suite.test("Photo labels and actions stay anchored throughout the fade", async (t) => {
       const page = await visit(browser, t, { width: 320, reducedMotion: "no-preference" });
@@ -2397,9 +2457,9 @@ for (const engine of [chromium, webkit]) {
     });
 
     await suite.test(
-      "Portrait and landscape frames keep gallery navigation in place",
+      "Desktop portrait and landscape frames keep gallery navigation in place",
       async (t) => {
-        const page = await visit(browser, t);
+        const page = await visit(browser, t, { width: 1366 });
         await page.goto(host + "/photos/coast-and-city/");
         const links = page.locator(".series-links");
         await page.locator(".enhanced .pager").waitFor();

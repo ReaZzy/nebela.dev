@@ -18,9 +18,7 @@ const links = [
 ---
 
 <div class="article-links">
-  <span class="tool-label">Export</span>
   <Formats post={post} />
-  <span class="tool-label">My links</span>
   <nav aria-label="My links">
     {links.map(([label, href]) => (
       <a href={href}>

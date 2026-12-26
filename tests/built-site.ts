@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { resolve, sep } from "node:path";
-import type { Page } from "playwright-core";
+import type { Browser, Page } from "playwright-core";
 
 export const root = resolve("dist");
 export const host = "https://nebela.dev";
@@ -33,4 +33,19 @@ export async function settleType(page: Page) {
       requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => done())))
     );
   });
+}
+
+// macOS WebKit can reserve plain Tab for text controls. Test the browser's
+// full keyboard traversal without changing the user's system preferences.
+export async function fullTabKey(browser: Browser) {
+  if (process.platform !== "darwin" || browser.browserType().name() !== "webkit") return "Tab";
+  const probe = await browser.newPage();
+  try {
+    await probe.setContent('<input><a href="#link">Link</a>');
+    await probe.locator("input").focus();
+    await probe.keyboard.press("Tab");
+    return (await probe.locator("a:focus").count()) ? "Tab" : "Alt+Tab";
+  } finally {
+    await probe.close();
+  }
 }

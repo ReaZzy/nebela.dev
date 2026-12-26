@@ -191,9 +191,26 @@ body[data-glass] .motion {
 }
 .place {
   display: grid;
-  grid-template-columns: repeat(2, 44px);
-  justify-content: center;
+  grid-template-columns: 100%;
   font-size: 1.12rem;
+}
+.place .arrows {
+  display: flex;
+  justify-content: center;
+}
+.landscape-photo {
+  justify-self: center;
+  gap: 0.25em;
+  color: var(--fir);
+  font-size: 0.9rem;
+  font-weight: 510;
+  white-space: nowrap;
+}
+.landscape-photo .forward {
+  rotate: -45deg;
+}
+.landscape-photo:not([href]) {
+  visibility: hidden;
 }
 .pager a {
   font-size: 1.32rem;
@@ -287,25 +304,29 @@ body[data-glass] .motion {
   .read .action {
     margin-top: 1.15rem;
   }
+}
+@media (max-width: 48rem), (max-height: 36rem) and (orientation: landscape) {
   .prints {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
     margin: clamp(1.8rem, 5svh, 2.625rem) -12px 0;
-  }
-  .place,
-  .rail {
-    grid-area: 1 / 1;
-    align-self: center;
+    gap: 0;
   }
   .place {
-    display: flex;
-    justify-content: space-between;
+    grid-area: 1 / 1 / -1 / -1;
+    grid-template: subgrid / subgrid;
     pointer-events: none;
   }
-  .place button {
+  .place .arrows {
+    align-items: center;
+    justify-content: space-between;
+  }
+  .place :is(button, a) {
     pointer-events: auto;
   }
   .rail {
+    grid-area: 1 / 1;
     position: relative;
     display: flex;
     align-items: center;
@@ -354,7 +375,8 @@ body[data-glass] .motion {
   .frame:focus-visible {
     outline-offset: -2px;
   }
-
+}
+@media (max-width: 48rem) {
   .archive main {
     display: block;
     padding: clamp(2.4rem, 6.7svh, 4.2rem) 0 1.8rem;
@@ -427,8 +449,45 @@ body[data-glass] .motion {
   }
 }
 
-:root:not([data-js]) .place button {
-  visibility: hidden;
+/* Short landscape screens have room for the photo link beside the strip. */
+@media (max-height: 36rem) and (orientation: landscape) {
+  .cover .field {
+    display: block;
+    margin-bottom: 21svh;
+  }
+  .cover .lead {
+    margin-block: 0.5rem;
+  }
+  .cover .read h1 {
+    font-size: clamp(1.65rem, 4.25vw, 3rem);
+    margin-block: 0.2em;
+  }
+  .cover .read p {
+    max-width: none;
+    font-size: 1rem;
+    line-height: 1.4;
+  }
+  .cover .read .action {
+    margin-top: 0.25rem;
+  }
+  .cover .prints {
+    grid-template: auto / minmax(0, 1fr) 7rem;
+    margin-top: 0.5rem;
+  }
+  .frame {
+    flex: 1 0 44px;
+    min-height: 44px;
+  }
+  .frame img {
+    max-width: 62px;
+  }
+}
+:root:not([data-js]) .place {
+  display: none;
+}
+:root:not([data-js]) .rail {
+  grid-column: 1 / -1;
+  margin-inline: 0;
 }
 .arrows button:disabled {
   color: inherit;

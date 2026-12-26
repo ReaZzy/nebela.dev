@@ -1,8 +1,34 @@
 import { AlbumCursor } from "./album";
 import { attachZoom, type ZoomHandle } from "./zoom";
 const lightbox = document.querySelector<HTMLDialogElement>("#lightbox")!;
+const viewerCount = lightbox.querySelector("span")!;
+const magnify = lightbox.querySelector<HTMLButtonElement>(".magnify")!;
+const viewport = lightbox.querySelector<HTMLElement>(".viewport")!;
+// One history entry for the entire lightbox session, not one per swipe.
+let viewerHash: string | undefined;
 const zoom: ZoomHandle | undefined =
-  typeof lightbox.showModal === "function" ? attachZoom(lightbox, ".album .enlarge") : undefined;
+  typeof lightbox.showModal === "function"
+    ? attachZoom(lightbox, ".album .enlarge", () => {
+        if (!history.state?.lightbox) history.pushState({ lightbox: true }, "");
+        viewerHash = location.hash;
+        setMagnification(false);
+      })
+    : undefined;
+
+function setMagnification(active: boolean) {
+  lightbox.toggleAttribute("data-zoomed", active);
+  magnify.setAttribute("aria-pressed", String(active));
+  viewport.tabIndex = active ? 0 : -1;
+  if (active) {
+    viewport.scrollTo(
+      (viewport.scrollWidth - viewport.clientWidth) / 2,
+      (viewport.scrollHeight - viewport.clientHeight) / 2
+    );
+    viewport.focus({ preventScroll: true });
+  }
+}
+
+magnify.addEventListener("click", () => setMagnification(!lightbox.hasAttribute("data-zoomed")));
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 let finishFade: (() => void) | undefined;
 
@@ -94,7 +120,10 @@ function describePhoto(index: number) {
   const label = shots[index].querySelector("strong")!.textContent;
   const total = shots.length;
   count.textContent = `${String(index + 1).padStart(2, "0")} / ${String(total).padStart(2, "0")}`;
-  count.setAttribute("aria-label", `${label}, photograph ${index + 1} of ${total}`);
+  const description = `${label}, photograph ${index + 1} of ${total}`;
+  count.setAttribute("aria-label", description);
+  viewerCount.textContent = count.textContent;
+  viewerCount.setAttribute("aria-label", description);
   document.title = `${label} · ${seriesTitle}`;
 }
 
@@ -142,6 +171,7 @@ function show(scroll = false) {
         focused.matches(selector)
       );
       const target = action ? shots[index].querySelector<HTMLElement>(action) : null;
+      if (!target) shots[index].tabIndex = -1;
       (target ?? shots[index]).focus({ preventScroll: true });
     }
     if (prev >= 0 && !reduced.matches) {
@@ -155,6 +185,7 @@ function show(scroll = false) {
       );
     }
     if (lightbox.open) {
+      setMagnification(false);
       const enlarge = shots[index].querySelector<HTMLAnchorElement>(".enlarge");
       if (enlarge) zoom?.show(enlarge, dir);
     }
@@ -173,8 +204,11 @@ function show(scroll = false) {
       if (!cursor.settle(index, false)) return;
       pointPager(cursor.current);
       history.replaceState(history.state, "", links[cursor.current].hash);
-      count.removeAttribute("aria-label");
-      count.textContent = "Retry";
+      if (viewerHash !== undefined) viewerHash = location.hash;
+      for (const status of [count, viewerCount]) {
+        status.removeAttribute("aria-label");
+        status.textContent = "Retry";
+      }
     });
 }
 if (!saveData) {
@@ -190,12 +224,18 @@ for (const link of [...links, previous, next]) {
   link.addEventListener("click", (event) => {
     if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey || event.button) return;
     event.preventDefault();
-    if (location.hash !== link.hash) history.pushState(null, "", link.hash);
-    show(true);
+    if (viewerHash !== undefined) {
+      history.replaceState(history.state, "", link.hash);
+      viewerHash = link.hash;
+    } else if (location.hash !== link.hash) history.pushState(null, "", link.hash);
+    show(!lightbox.open);
   });
 }
+lightbox.querySelector(".previous")!.addEventListener("click", () => previous.click());
+lightbox.querySelector(".next")!.addEventListener("click", () => next.click());
 document.addEventListener("keydown", (event) => {
   if (
+    (event.target === viewport && lightbox.hasAttribute("data-zoomed")) ||
     event.defaultPrevented ||
     event.metaKey ||
     event.ctrlKey ||
@@ -220,7 +260,7 @@ for (const surface of [album, lightbox]) {
   surface.addEventListener(
     "touchstart",
     (event) => {
-      if (event.touches.length !== 1) {
+      if (event.touches.length !== 1 || lightbox.hasAttribute("data-zoomed")) {
         tracking = false;
         return;
       }
@@ -245,7 +285,31 @@ for (const surface of [album, lightbox]) {
   );
 }
 window.addEventListener("hashchange", () => show());
-window.addEventListener("popstate", () => show());
+// Escape, the close button and browser Back all return to the last viewed
+// frame. Do not push another entry when restoring the viewer with Forward.
+lightbox.addEventListener("close", () => {
+  if (history.state?.lightbox && !lightbox.open) history.back();
+});
+function restoreViewer() {
+  if (viewerHash !== undefined && !history.state?.lightbox) {
+    if (location.hash !== viewerHash)
+      history.replaceState(history.state, "", viewerHash || location.pathname + location.search);
+    viewerHash = undefined;
+    zoom?.dismiss();
+    // Traversing back to a fragment can clear the dialog's restored focus
+    // after popstate. Wait for native fragment handling before recovering it.
+    requestAnimationFrame(() => {
+      if (!lightbox.open && document.activeElement === document.body)
+        shots[cursor.current]
+          .querySelector<HTMLAnchorElement>(".enlarge")!
+          .focus({ preventScroll: true });
+    });
+  }
+  show();
+  if (history.state?.lightbox && !lightbox.open && zoom)
+    shots[cursor.current].querySelector<HTMLAnchorElement>(".enlarge")!.click();
+}
+window.addEventListener("popstate", restoreViewer);
 
 pager.hidden = shots.length < 2;
-show();
+restoreViewer();

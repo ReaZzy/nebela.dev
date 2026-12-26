@@ -4,7 +4,7 @@ import { differs, oracleProperty, pass } from "@tanstack/oracles";
 import { chromium, webkit, type Browser, type Page } from "playwright-core";
 import { places } from "../src/content/places.ts";
 import { galleries, pathFor } from "../src/utils/photos.ts";
-import { host, post, root, serveBuild, settleType } from "./built-site.ts";
+import { fullTabKey, host, post, root, serveBuild, settleType } from "./built-site.ts";
 
 // These checks drive the compiled HTML, CSS and scripts in a real layout engine.
 // A fresh context per history keeps storage, decoded images and navigation isolated.
@@ -527,13 +527,14 @@ oracleProperty({
         .locator('#sections .fold[aria-expanded="false"]')
         .evaluateAll((buttons: HTMLElement[]) => buttons.forEach((b) => b.click()));
       await settleType(page);
+      const tab = await fullTabKey(browser);
       const controls = page.locator("#sections .outline :is(a,button)");
       await controls.last().focus();
       const hidden: string[] = [];
       // Move one stop at a time so each check runs after native focus scrolling.
       /* oxlint-disable no-await-in-loop */
       for (let i = (await controls.count()) - 2; i >= 0; i--) {
-        await page.keyboard.press("Shift+Tab");
+        await page.keyboard.press("Shift+" + tab);
         const missed = await controls.nth(i).evaluate((el) => {
           const box = el.getBoundingClientRect();
           const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
@@ -704,7 +705,7 @@ oracleProperty({
   law: {
     statement:
       "Copy Markdown reports a failed fetch or selects the text if clipboard access is denied. Retrying from another export control clears all earlier feedback.",
-    authority: "The shared copy state of the article header, sidebar and footer in Formats.astro.",
+    authority: "The shared copy state of the article header and footer in Formats.astro.",
     limits: "Uses the built Markdown and a controlled clipboard.",
   },
   histories: ["network", "clipboard"] as const,
@@ -737,7 +738,7 @@ oracleProperty({
           },
         });
       }, failure === "clipboard");
-      const first = page.locator(desktop ? ".way .formats" : "#opening .formats");
+      const first = page.locator("#opening .formats");
       await first.locator("button").click();
       await first.locator('[role="status"]:not(:empty)').waitFor({ state: "attached" });
       observe(
@@ -756,7 +757,7 @@ oracleProperty({
           };
         })
       );
-      await page.locator(desktop ? "#opening .formats button" : ".after .formats button").click();
+      await page.locator(".after .formats button").click();
       await page.waitForFunction(() => !!window.copied);
       observe(
         "retry",

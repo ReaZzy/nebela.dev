@@ -114,6 +114,30 @@ function sourceFor(id: string) {
   }
   return pair;
 }
+// Keep the original poses before the landscape replaces them with its animated rig.
+// About can be the first page or a later client-side navigation.
+const [walker, photographer, runner, coder] =
+  actor.querySelectorAll<SVGSVGElement>(".pose .figure");
+const portraits: Record<string, SVGSVGElement> = {
+  walk: walker,
+  photo: photographer,
+  run: runner,
+  code: coder,
+  read: coder,
+};
+function previewInterest(name: string) {
+  const preview = field.querySelector<HTMLElement>(".interest-preview");
+  if (!preview || preview.dataset.character === name) return;
+  const figure = portraits[name].cloneNode(true) as SVGSVGElement;
+  if (name === "read") {
+    const prop = document.querySelector<HTMLTemplateElement>("#reading-prop")!;
+    figure
+      .querySelector(".laptop")!
+      .replaceWith(prop.content.querySelector(".book")!.cloneNode(true));
+  }
+  preview.dataset.character = name;
+  preview.replaceChildren(figure);
+}
 let interests = document.querySelectorAll<HTMLButtonElement>(".intro [data-interest]");
 let pageControls: AbortController | undefined;
 // Client-side navigation reuses the landscape and skips the head's
@@ -132,6 +156,7 @@ function sceneFor(url: URL | Location, historyScene?: string): Scene {
   return places.find((p) => p.id === saved)?.id ?? places[0].id;
 }
 function describe(name: string) {
+  if (interests.length) previewInterest(name);
   for (const button of interests) {
     button.setAttribute("aria-pressed", String(button.dataset.interest === name));
   }

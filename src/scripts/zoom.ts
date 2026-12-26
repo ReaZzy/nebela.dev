@@ -1,8 +1,13 @@
 export interface ZoomHandle {
+  dismiss: () => void;
   show: (link: HTMLAnchorElement, dir?: -1 | 1) => void;
 }
 
-export function attachZoom(dialog: HTMLDialogElement, selector: string): ZoomHandle {
+export function attachZoom(
+  dialog: HTMLDialogElement,
+  selector: string,
+  onOpen?: () => void
+): ZoomHandle {
   const region = dialog.querySelector("div")!;
   let source: HTMLImageElement;
   let enlarged: HTMLImageElement;
@@ -75,12 +80,13 @@ export function attachZoom(dialog: HTMLDialogElement, selector: string): ZoomHan
       event.preventDefault();
       loadImage(a);
       dialog.showModal();
+      onOpen?.();
       openAnimation();
     });
   }
-  function dismiss(event: Event) {
-    event.preventDefault();
-    if (dialog.hasAttribute("data-closing")) return;
+  function dismiss(event?: Event) {
+    event?.preventDefault();
+    if (!dialog.open || dialog.hasAttribute("data-closing")) return;
     dialog.dataset.closing = "";
     const finish = () => {
       zoom?.cancel();
@@ -100,11 +106,12 @@ export function attachZoom(dialog: HTMLDialogElement, selector: string): ZoomHan
     if (
       event.target === dialog ||
       event.target === region ||
-      (event.target === enlarged && dialog.id === "lightbox")
+      (event.target === enlarged && dialog.id === "lightbox" && !dialog.hasAttribute("data-zoomed"))
     )
       dismiss(event);
   });
   return {
+    dismiss,
     show(link: HTMLAnchorElement, dir?: -1 | 1) {
       if (dialog.open) loadImage(link, dir);
     },

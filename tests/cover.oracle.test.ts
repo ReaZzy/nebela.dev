@@ -39,7 +39,8 @@ const actions = [
   "Tab",
   "choose",
   "space",
-  "open",
+  "repeat space",
+  "repeat click",
   "new tab",
   "modified key",
   "travel",
@@ -48,7 +49,7 @@ const actions = [
 const scenes = places.map(({ id }) => id);
 const keyboard = (step: string) =>
   step.startsWith("Arrow") ||
-  ["Home", "End", "Tab", "space", "open", "modified key"].includes(step);
+  ["Home", "End", "Tab", "space", "repeat space", "modified key"].includes(step);
 const historyInput = fc.record({
   shared: fc.boolean(),
   small: fc.boolean(),
@@ -97,7 +98,7 @@ oracleProperty({
   owns: ["src/scripts/cover.ts#initCover"],
   law: {
     statement:
-      "The selected landscape stays in view, with one active tab stop and matching stored and shared scenes. Entry and swipes preserve focus. Busy turns and modified shortcuts leave selection alone. Only page entry requests a morph and reduced motion avoids smooth scrolling. A resize recenters the strip until the page is left.",
+      "The selected landscape stays in view, with one active tab stop, a matching photo link, and matching stored and shared scenes. Repeating a selection never opens the photo. Entry and swipes preserve focus. Busy turns and modified shortcuts leave selection alone. Only page entry requests a morph and reduced motion avoids smooth scrolling. A resize recenters the strip until the page is left.",
     authority: "The cover toolbar and the URL-first restoration order in loadScene and sceneFor.",
     limits: "Uses fixed-width frames. Does not judge gesture physics, timing or rendered ink.",
   },
@@ -133,7 +134,8 @@ oracleProperty({
             "End",
             "travel",
             "choose",
-            "open",
+            "repeat space",
+            "repeat click",
             "new tab",
             "Tab",
             "travel",
@@ -162,7 +164,6 @@ oracleProperty({
     let behavior = "instant";
     const sequence = steps.map((step) => {
       const before = index;
-      let opened = "";
       if (step === "Home") index = 0;
       else if (step === "End") index = scenes.length - 1;
       else if (step === "previous" || step === "ArrowLeft" || step === "ArrowUp")
@@ -174,19 +175,16 @@ oracleProperty({
         step === "travel"
       )
         index = index === scenes.length - 1 ? 0 : index + 1;
-      else if (step === "open") opened = scenes[index];
-      else if (step === "new tab") opened = scenes[0];
-      else if (step === "choose" || step === "space") {
-        if (index === 2) opened = scenes[2];
-        index = 2;
-      }
+      else if (step === "choose" || step === "space") index = 2;
       const id = scenes[index];
-      if (keyboard(step) || (step === "choose" && !opened)) focus = id;
+      const name = places[index].name;
+      if (keyboard(step) || step === "choose" || step === "repeat click") focus = id;
       if (step === "previous" || step === "next" || step === "busy") focus = null;
       if (before !== index) {
         status = places[index].name;
         behavior = reduced ? "instant" : "smooth";
-      } else if (step === "Home" || step === "End") behavior = "instant";
+      } else if (["Home", "End", "choose", "space", "repeat space", "repeat click"].includes(step))
+        behavior = "instant";
       return {
         paint: id,
         morphs: fromNavigation ? [scenes[start]] : [],
@@ -194,8 +192,8 @@ oracleProperty({
         tab: [id],
         focus,
         consumed: keyboard(step) && step !== "modified key" && step !== "Tab",
-        title: ["Open photo: " + places[index].name],
-        opened,
+        photo: ["#" + id, name, "Open photo: " + name],
+        opened: step === "new tab" ? scenes[0] : "",
         status,
         orientation: small ? "horizontal" : "vertical",
         rail: small ? centered(index, behavior) : [0, undefined, false, false],
@@ -206,7 +204,7 @@ oracleProperty({
       };
     });
     return [
-      { paint: scenes[start], focus: null },
+      { paint: scenes[start], focus: null, href: "#" + scenes[start] },
       ...sequence,
       {
         role: "toolbar",
@@ -240,7 +238,9 @@ oracleProperty({
       places
         .map(({ id, name }) => `<a href="#${id}" data-place="${id}" data-label="${name}"></a>`)
         .join("") +
-      '</div><div class="arrows"><span role="status"></span><button disabled></button><button disabled></button></div><div class="land"></div>';
+      '</div><div class="arrows"><span role="status"></span><button disabled></button><button disabled></button></div>' +
+      '<a class="landscape-photo"><span></span></a><div class="land"></div>';
+    const photo = document.querySelector(".landscape-photo")!;
     const rail = document.querySelector<HTMLElement>(".rail")!;
     const travel = () =>
       document.querySelector(".land")!.dispatchEvent(new CustomEvent("travel", { detail: 1 }));
@@ -273,7 +273,7 @@ oracleProperty({
         controller.signal,
         fromNavigation
       );
-      observe("entry", { paint, focus: focused() });
+      observe("entry", { paint, focus: focused(), href: photo.getAttribute("href") });
       for (const step of steps) {
         opened = "";
         let consumed = false;
@@ -283,6 +283,7 @@ oracleProperty({
           button.focus();
           button.click();
         } else if (step === "choose") frames[2].click();
+        else if (step === "repeat click") frames.find((link) => link.tabIndex === 0)!.click();
         else if (step === "new tab")
           frames[0].dispatchEvent(
             new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true })
@@ -290,7 +291,11 @@ oracleProperty({
         else if (step === "travel") travel();
         else {
           const altKey = step === "modified key";
-          const key = altKey ? "ArrowLeft" : step === "open" || step === "space" ? " " : step;
+          const key = altKey
+            ? "ArrowLeft"
+            : step === "repeat space" || step === "space"
+              ? " "
+              : step;
           // A swipe can leave focus on a frame that is no longer selected.
           const current =
             step === "space" ? frames[2] : frames.find((link) => link.tabIndex === 0)!;
@@ -307,7 +312,7 @@ oracleProperty({
           tab: selected('[tabindex="0"]'),
           focus: focused(),
           consumed,
-          title: frames.filter((frame) => frame.title).map((frame) => frame.title),
+          photo: [photo.getAttribute("href"), photo.textContent, photo.getAttribute("aria-label")],
           opened,
           status: status.textContent,
           orientation: rail.getAttribute("aria-orientation"),
