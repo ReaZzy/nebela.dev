@@ -1926,6 +1926,30 @@ for (const engine of [chromium, webkit]) {
       }
     );
 
+    await suite.test("Character changes and turns keep one runner without shadows", async (t) => {
+      const page = await visit(browser, t, { width: 1440, reducedMotion: "no-preference" });
+      await page.goto(host + "/?scene=sunlight");
+      const land = page.locator('.land[data-art="sunlight"][data-ready]');
+      await land.waitFor();
+      // Interrupt the first switch before it has settled.
+      const counts = await page.locator("button.brand").evaluate((brand: HTMLButtonElement) =>
+        Array.from({ length: 2 }, () => {
+          brand.click();
+          return document.querySelectorAll(".actor .figure").length;
+        })
+      );
+      assert.deepEqual(counts, [1, 1]);
+      assert.equal(await land.getAttribute("data-character"), "run");
+      const actor = land.locator(".actor");
+      await actor.press("ArrowLeft");
+      await page.waitForFunction(
+        () => new DOMMatrix(getComputedStyle(document.querySelector(".pose")!).transform).a === -1
+      );
+      assert.equal(await actor.locator(".figure").count(), 1);
+      assert.equal(await actor.evaluate((el) => getComputedStyle(el).filter), "none");
+      assert.ok(await land.locator("canvas.effects").evaluate((el) => el.hasAttribute("hidden")));
+    });
+
     await suite.test("Runner taps do not jump or skip ahead while paused", async (t) => {
       const page = await visit(browser, t, { width: 1100 });
       const now = new Date("2026-01-01T00:00:00Z");

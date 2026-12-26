@@ -24,9 +24,6 @@ const tr = (el: Element | null, t: string) => setSVG(el, "transform", t);
 const xy = (x: number, y: number) => round(x) + " " + round(y);
 const shift = (x: number, y: number) => "translate(" + round(x) + " " + round(y) + ")";
 const rot = (a: number, x: number, y: number) => "rotate(" + round(a) + " " + x + " " + y + ")";
-const setAlpha = (node: HTMLElement | SVGElement, n: number) => {
-  node.style.opacity = String(Math.round(n * 1000) / 1000);
-};
 function draw(internalW: number, internalH: number, willReadFrequently = true) {
   if (typeof document === "undefined")
     return new OffscreenCanvas(internalW, internalH).getContext("2d", { willReadFrequently })!;
@@ -62,7 +59,6 @@ export {
   beat,
   soft,
   round,
-  setAlpha,
   spring,
   wave,
   fullTurn,

@@ -763,18 +763,6 @@ function terrainAtmosphere(x: number, y: number, baseY: number) {
     }
   }
 
-  // Irish hills: soft directional ground shadow stretching leftward away from the low sun.
-  if (id === "sunlight" && !trek.swimming) {
-    saveBackground();
-    bg.translate(x - 16 * u, y + 1.5 * u);
-    bg.globalAlpha = dark ? 0.36 : 0.22;
-    bg.fillStyle = dark ? "#0b140d" : "#2f3d21";
-    bg.beginPath();
-    bg.ellipse(0, 0, 26 * u, 2.2 * u, 0, 0, fullTurn);
-    bg.fill();
-    bg.restore();
-  }
-
   // Steep rock/ice climbing: tiny dislodged dust or snow flecks beneath the boots.
   if (trek.climb > 0.42 && drive > 0.15 && !trek.swimming) {
     saveForeground();

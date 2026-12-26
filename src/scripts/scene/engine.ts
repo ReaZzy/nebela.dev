@@ -36,7 +36,6 @@ import {
   beat,
   soft,
   round,
-  setAlpha,
   spring,
   wave,
   tr,
@@ -143,7 +142,7 @@ let holdAt = -50,
 let speedUp = 0,
   turnStart = -5,
   turnSign = 1,
-  coatSwap: ReturnType<typeof snapshotBody> = null;
+  coatSwap: ReturnType<typeof changeOrigin> = null;
 
 let pathHeights: Float32Array, rim: Float32Array;
 function groundAt(x: number) {
@@ -453,67 +452,39 @@ function initRoute(keep = false, crossing = false) {
   footCycle = 0;
   manualDestination = false;
 }
-function snapshotBody() {
-  const figure = $(".figure", flip);
-  if (!figure || !motionOK() || !W || !map) return null;
-  const old = document.createElement("span");
-  old.className = "former";
-  old.appendChild(figure.cloneNode(true));
-  avatar.appendChild(old);
+// Carry only the position across a change. The incoming SVG replaces the
+// previous one immediately, even when another change interrupts the animation.
+function changeOrigin() {
+  if (!motionOK() || !W || !map) return null;
   return {
-    old,
     at: time,
-    was: kind,
-    from: direction,
     x: (progress + (handoff?.offset || 0)) * W,
     bottom: H - groundY,
     baseline: kind === "code" ? 98 : 103,
   };
 }
 function endChange() {
-  if (coatSwap) coatSwap.old.remove();
   coatSwap = null;
-  costume.style.opacity = costume.style.transform = "";
+  costume.style.transform = "";
 }
 function dress() {
   if (!coatSwap) return;
   const prev = coatSwap,
     age = time - prev.at;
-  if (age > 0.38 || !motionOK()) {
+  if (age >= 0.28 || !motionOK()) {
     endChange();
     return;
   }
-  const { old, from } = prev;
-  const low = kind === "code",
-    wasLow = prev.was === "code";
-  const a = phase(age, 0.016, 0.171),
-    b = out((age - 0.091) / 0.24),
-    bounce = beat(age, 0.184, 0.236, 0.241, 0.358);
-  const prevY = H - prev.bottom;
+  const settle = 1 - soft(age / 0.28);
   const x = prev.x - (progress + (handoff?.offset || 0)) * W,
-    y = prevY - groundY + ((kind === "code" ? 98 : 103) - prev.baseline) * u;
-  const roll = soft((age - 0.058) / 0.265);
-  const delta = "translate3d(" + round(x * (1 - roll)) + "px," + round(y * (1 - roll)) + "px,0) ";
-  old.style.transform =
-    delta +
-    "scale(" +
-    from * round(1 - 0.48 * a) +
-    "," +
-    round(1 - (low ? 0.31 : 0.1) * a) +
-    ") rotate(" +
-    round(a * 7) +
-    "deg)";
-  setAlpha(old, 1 - phase(age, 0.082, 0.158));
-  setAlpha(costume, phase(age, 0.103, 0.188));
+    y = H - prev.bottom - groundY + ((kind === "code" ? 98 : 103) - prev.baseline) * u;
+  const ease = 1 - out(age / 0.2);
+  const bounce = beat(age, 0.08, 0.16, 0.17, 0.28);
+  const width = 1 - 0.22 * ease + 0.01 * bounce;
+  const height = 1 - 0.13 * ease + 0.024 * bounce;
   costume.style.transform =
-    delta +
-    "scale(" +
-    round(0.5 + 0.5 * b + 0.01 * bounce) +
-    "," +
-    round(1 - (1 - b) * (wasLow ? 0.44 : 0.15) + bounce * 0.024) +
-    ") rotate(" +
-    round(direction * 5 * (b - 1)) +
-    "deg)";
+    shiftCSS(x * settle, y * settle) +
+    ` scale(${round(width)},${round(height)}) rotate(${round(-direction * 4 * ease)}deg)`;
 }
 function walkTo(point: number) {
   const exit = !canTravel ? 0 : point < 0.085 ? -1 : point > 0.915 ? 1 : 0;
@@ -732,7 +703,7 @@ function drawFrame(delta: number) {
   smoke();
 
   // A transparent full-width canvas still costs a layer blend. Leave it
-  // out of the compositor until a shadow, canopy or splash needs it.
+  // out of the compositor until a glow, canopy or splash needs it.
   back.finish();
   front.finish();
 
@@ -936,7 +907,7 @@ export function selectCharacter(name: string) {
   if (map) {
     stopOpening();
     endChange();
-    coatSwap = snapshotBody();
+    coatSwap = changeOrigin();
   }
   reading = name === "read";
   kind = next;
@@ -1116,7 +1087,7 @@ async function prepareScene({
     const targetKind = desk ? "code" : leaveDesk ? "travel" : kind;
     const roleChanged = !first && (kind !== targetKind || (morph && reading));
     const before = rendered.timing ? previousRidge() : null;
-    const nextSwap = roleChanged ? snapshotBody() : null;
+    const nextSwap = roleChanged ? changeOrigin() : null;
     stopOpening();
     finishRidge();
     map?.dispose?.();

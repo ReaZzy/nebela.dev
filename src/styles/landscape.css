@@ -46,7 +46,6 @@
   transform: translate(10.8cqw, 60.5cqh);
   translate: -50% -88.8%;
   max-width: 108px;
-  filter: drop-shadow(0 1px 1.6px var(--paper));
 }
 .actor:disabled {
   cursor: default;
@@ -192,15 +191,9 @@
   margin-bottom: max(-3.5vw, -3rem);
 }
 
-.land .costume,
-.land .former {
+.land .costume {
   display: block;
   transform-origin: 50% 88%;
-}
-.land .former {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
 }
 .land[data-ready] .figure {
   display: block;
