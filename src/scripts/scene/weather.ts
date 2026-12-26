@@ -19,7 +19,7 @@ interface Weather {
   ) => void;
   glow: (x: number, y: number, w: number, h: number, color: string, amount: number) => void;
 }
-import { phase, draw, rand, smooth, fract, wave, beat, out, clamp } from "./math.ts";
+import { phase, draw, rand, fract, wave, beat, out } from "./math.ts";
 import { cloudStamp } from "./texture.ts";
 // All locations refer to the same 2000 x 1333 negative as terrain.ts.
 // Tie moving ink to the photographed features, even when the crop changes.
@@ -40,7 +40,7 @@ function weather(
     steam: fumaroles,
     evening: afterglow,
     water: lake,
-    cliff: breakers,
+    cliff: coast,
     sunlight: grazingLight,
     glacier: spindrift,
   }[id];
@@ -619,17 +619,11 @@ function lake(s: Weather) {
   };
 }
 
-function breakers(s: Weather) {
+function coast(s: Weather) {
   const { x, y, dx, dy, night, bg, stamp, glow } = s;
   const light = surfaceLight(s, "cliff");
-  const foam = cloudStamp(1, 0xe2f6ec);
   const spray = cloudStamp(21, night ? 0xc0e5e9 : 0xd4e6e9);
   const mist = cloudStamp(3, night ? 0x97bcc7 : 0x8da3aa);
-  const rocks = [
-    [1037, 891, 5.4, 0.15, 1],
-    [984, 987, 5.4, 0, 0.83],
-    [737, 928, 4.7, 0.75, 0.49],
-  ];
   return (t: number) => {
     light(t);
     // The launch is well below the low bank of coastal fog.
@@ -668,53 +662,6 @@ function breakers(s: Weather) {
     const dot = Math.max(1.2, 1.8 * dx);
     bg.fillRect(bx - dot * 0.5, by - dot * 0.5, dot, dot);
     bg.restore();
-    for (const [ox, oy, period, delay, size] of rocks) {
-      // A sharp impact, then a slower return of foam around each rock.
-      const p = fract(t / period + delay);
-      const h = p < 0.39 ? out(p / 0.39) : 1 - smooth((p - 0.39) / 0.61);
-      const drift = phase(p, 0.23, 0.87);
-      const pulse = beat(p, 0.02, 0.28, 0.435, 0.916);
-      stamp(
-        foam,
-        x(ox - size * (157 * (1 - phase(p, 0, 0.32)) + 79 * drift)),
-        y(oy + 5),
-        dx * size * (163 + 191 * drift),
-        dy * size * (39 + 21 * h),
-        beat(p, 0, 0.19, 0.59, 0.98) * 0.96,
-        -0.038
-      );
-      for (let i = 0; i < 4; i++) {
-        const f = clamp((p - 0.11 - i * 0.043) * 1.53);
-        stamp(
-          i === 1 ? foam : spray,
-          x(ox + size * (8 - 111 * f + i * 11)),
-          y(oy - size * (72 * h - i * 11)),
-          dx * size * (72 + 113 * f),
-          dy * size * (57 + 126 * h),
-          pulse * beat(f, 0, 0.22, 0.52, 0.99) * 0.74,
-          0.4 - i * 0.085
-        );
-      }
-      // Crisp ballistic salt-spray droplets thrown upward at wave impact.
-      if (p > 0.08 && p < 0.72) {
-        bg.save();
-        const baseAlpha = bg.globalAlpha;
-        bg.fillStyle = night ? "#e6faf8" : "#f4fbfa";
-        const dPhase = (p - 0.08) / 0.64;
-        for (let i = 0; i < 9; i++) {
-          const r = rand(i * 19 + ox);
-          const life = clamp((dPhase - r * 0.22) / 0.78);
-          if (life <= 0 || life >= 1) continue;
-          const arc = 4 * life * (1 - life);
-          const px = x(ox - size * (18 + (55 + 75 * r) * life));
-          const py = y(oy - size * (arc * (44 + 62 * rand(i + 5)) + 6));
-          const sz = Math.max(0.9, (0.9 + 0.9 * r) * dx * size);
-          bg.globalAlpha = baseAlpha * (1 - life) * 0.78;
-          bg.fillRect(px, py, sz, sz);
-        }
-        bg.restore();
-      }
-    }
   };
 }
 
