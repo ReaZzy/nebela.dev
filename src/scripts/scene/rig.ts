@@ -30,6 +30,7 @@ import {
   beat,
   clamp,
   smooth,
+  out,
   phase,
   mix,
   wave,
@@ -64,21 +65,24 @@ function footPlan(
   const contact = run ? 0.296 : 0.515,
     length = legLength(run);
   const t = clamp((ph - contact) / (1 - contact));
-  const rise = Math.sin(t * Math.PI);
-  const ground = ph < contact;
-  let dx = ground ? (contact / 2 - ph) * length : contact * length * (smooth(t) - 0.5);
-  if (run) dx += rise * (-14 + 19 * phase(t, 0.38, 0.76));
+  // The foot travels back at ground speed through contact. Add one whole
+  // stride during recovery, matching that velocity at both ends of the swing.
+  const swing = Math.sin(t * Math.PI);
+  const rise = swing * out(swing);
+  let dx = (contact / 2 - ph + smooth(t)) * length;
+  if (run) dx += swing ** 2 * (-8 + 10 * phase(t, 0.38, 0.76));
   const reach = kind === "photo" ? 13 + push * 4 : kind === "run" ? 10 : 11;
   dx = mix(index ? reach : -reach, dx, driveNow);
   dx = mix(dx, index ? 16 : -10, trek.slide);
   dx = mix(dx, index ? 17 : 3, trek.sail);
   const px = hipX + dx,
     absX = x + (px - 60) * u * direction;
-  const lip = handoff ? 0 : clamp((trailY(absX) - groundY) / u, -16, 16);
-  const angle =
-    (Math.atan2(trailY(absX + u * 5 * direction) - trailY(absX - u * 5 * direction), 10 * u) *
-      180) /
-    Math.PI;
+  // Support the shoe across its sole, so a single jagged pixel cannot kick it up.
+  const heel = trailY(absX - u * 5 * direction);
+  const front = trailY(absX + u * 5 * direction);
+  const floor = (heel + 2 * trailY(absX) + front) / 4;
+  const lip = handoff ? 0 : clamp((floor - groundY) / u, -16, 16);
+  const angle = (Math.atan2(front - heel, 10 * u) * 180) / Math.PI;
   const up = rise * (run ? 20 + 5 * (1 - t) : 7.8 + 5 * trek.climb) * driveNow * (1 - trek.slide);
   const toe =
     clamp(angle, -24 - 17 * trek.climb, 24 + 14 * trek.slide) +
@@ -91,9 +95,6 @@ function footPlan(
     py,
     dx,
     toe: mix(toe, index ? 2 : 29, trek.sail),
-    ground: (ground || trek.slide > 0.2) && trek.sail < 0.24,
-    ph,
-    absX,
     tip: Math.max(1, Math.sqrt(Math.max(4, (run ? 38.6 : 34.1) ** 2 - dx ** 2))),
   };
 }
@@ -148,7 +149,7 @@ function onFeet(x: number, now: number) {
     -0.49,
     0.49
   );
-  const air = run ? Math.max(0, -Math.cos((footCycle - 0.15) * 2 * fullTurn)) : 0;
+  const air = run ? smooth(-Math.cos((footCycle - 0.15) * 2 * fullTurn)) : 0;
   const stomp = run
     ? 1.2 * Math.cos((footCycle - 0.15) * 2 * fullTurn)
     : -1.9 * Math.cos((footCycle - 0.25) * 2 * fullTurn);
@@ -160,8 +161,8 @@ function onFeet(x: number, now: number) {
     (run ? 65.6 : 68.7) + stomp - air * 4,
     d
   );
-  for (const foot of legs)
-    if (foot.ground || d < 0.33) height = Math.max(height, foot.py - foot.tip);
+  // Let each rising foot gradually release its support as the knee bends.
+  for (const foot of legs) height = Math.max(height, foot.py - foot.tip);
   const lean = handoff && trek.entering && roaming() ? phase(now - trek.diveAt, -0.142, 0) : 0;
   const duck = lift * 4.6 + unwind * 4 + lean * 7;
   height += duck + 1.8 * trek.climb + 2.4 * trek.slide;

@@ -1949,6 +1949,30 @@ for (const engine of [chromium, webkit]) {
       assert.ok((await actor.boundingBox())!.x > start!.x);
     });
 
+    await suite.test("Walking advances between pixels on a phone", async (t) => {
+      const page = await visit(browser, t);
+      const now = new Date("2026-01-01T00:00:00Z");
+      await page.clock.install({ time: now });
+      await page.goto(host + "/?scene=evening");
+      await page.locator(".land[data-ready]").waitFor();
+      await page.clock.pauseAt(new Date(now.getTime() + 60000));
+      await page.locator(".motion").evaluate((el: HTMLButtonElement) => el.click());
+      await page.clock.runFor(1200);
+      // During a steady walk, rounding to device pixels freezes alternate frames.
+      const actor = page.locator(".actor");
+      const position = () =>
+        actor.evaluate((el: HTMLElement) => new DOMMatrix(el.style.transform).e);
+      let previous = await position();
+      /* oxlint-disable no-await-in-loop -- read each position before advancing the clock */
+      for (let i = 0; i < 24; i++) {
+        await page.clock.runFor(16);
+        const x = await position();
+        assert.ok(x > previous && x < previous + 1, String(x - previous));
+        previous = x;
+      }
+      /* oxlint-enable no-await-in-loop */
+    });
+
     await suite.test("All four characters animate and respond to the motion control", async (t) => {
       const page = await visit(browser, t);
       await page.goto(host + "/");

@@ -402,12 +402,14 @@ function firstPosition(type: string) {
   if (type === "run") return 0.092;
   return waypoints()[0];
 }
+function facing() {
+  return mix(turnSign, direction, phase(time - turnStart, 0, 0.21));
+}
 function face(side: number) {
   if (side && side !== direction) {
-    turnSign = direction;
+    turnSign = facing();
     direction = side;
     turnStart = motionOK() ? time : -20;
-    drive *= 0.28;
   }
 }
 function destination(fraction: number, manual = false) {
@@ -707,8 +709,7 @@ function drawFrame(delta: number) {
   if (!root.dataset.boot) animatePlace();
   if (z === "photo") cameraPose(delta);
   const glideHeight = terrainStep(x, y, delta, wet);
-  const turn = phase(time - turnStart, 0, 0.156),
-    signX = turn === 1 ? direction : mix(turnSign, direction, turn);
+  const signX = facing();
   const away = 1 - Math.abs(signX);
   const baseY = y - (z === "code" ? 98 : 103) * u - glideHeight;
   if (trek.sail > 0) {
@@ -717,12 +718,10 @@ function drawFrame(delta: number) {
   }
   avatar.style.transform =
     shiftCSS(x - 60 * u, baseY) + (u === displayScale ? "" : ` scale(${u / displayScale})`);
+  // Retain a narrow profile even if the animation pauses midway through a turn.
+  const profile = Math.max(0.24, Math.abs(signX) * (1 + 0.65 * away));
   flip.style.transform =
-    "scale(" +
-    round((signX < 0 ? -1 : 1) * (0.51 + 0.49 * Math.abs(signX))) +
-    "," +
-    round(1 - 0.039 * away) +
-    ")";
+    "scale(" + round(signX < 0 ? -profile : profile) + "," + round(1 - 0.039 * away) + ")";
   if (trek.swimming) swimPose(x, y, delta);
   else landPose(x, y);
   terrainAtmosphere(x, y, baseY);
@@ -747,8 +746,8 @@ function drawFrame(delta: number) {
   }
 }
 function shiftCSS(a: number, b: number) {
-  const dpi = window.devicePixelRatio || 1;
-  return "translate3d(" + Math.round(a * dpi) / dpi + "px," + Math.round(b * dpi) / dpi + "px,0)";
+  // A walking step often advances less than one pixel per display frame.
+  return "translate3d(" + round(a) + "px," + round(b) + "px,0)";
 }
 let paragraphAt = 0,
   chunk = "",
