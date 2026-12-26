@@ -317,7 +317,6 @@ actor.addEventListener("keydown", (event) => {
     nudge(event.key === "ArrowLeft" ? -1 : 1);
   }
 });
-let down = 0;
 function point(event: PointerEvent) {
   const rect = plate.getBoundingClientRect();
   aim((event.clientX - rect.left) / rect.width, (event.clientY - rect.top) / rect.height, true);
@@ -338,14 +337,13 @@ plate.addEventListener("pointerdown", (event) => {
   )
     return;
   point(event);
-  down = performance.now();
   plate.setPointerCapture(event.pointerId);
   press(true);
 });
 plate.addEventListener("pointerup", (event) => {
   if (!plate.hasPointerCapture(event.pointerId)) return;
   point(event);
-  press(false, performance.now() - down < 263);
+  press(false);
 });
 plate.addEventListener("pointercancel", cancelPress);
 motion.addEventListener("click", () => {

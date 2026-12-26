@@ -1926,6 +1926,29 @@ for (const engine of [chromium, webkit]) {
       }
     );
 
+    await suite.test("Runner taps do not jump or skip ahead while paused", async (t) => {
+      const page = await visit(browser, t, { width: 1100 });
+      const now = new Date("2026-01-01T00:00:00Z");
+      await page.clock.install({ time: now });
+      await page.goto(host + "/?scene=cottage");
+      await page.locator(".land[data-ready]").waitFor();
+      await page.locator("button.brand").click({ clickCount: 2 });
+      const actor = page.locator('.land[data-character="run"] .actor');
+      const plate = (await page.locator(".plate").boundingBox())!;
+      const tap = () => page.mouse.click(770, plate.y + plate.height - 25);
+      const start = await actor.boundingBox();
+      await tap();
+      assert.deepEqual(await actor.boundingBox(), start);
+      await page.clock.pauseAt(new Date(now.getTime() + 60000));
+      await page.locator(".motion").evaluate((el: HTMLButtonElement) => el.click());
+      await tap();
+      // The runner stays grounded through the opening watch check.
+      await page.clock.runFor(350);
+      assert.deepEqual(await actor.boundingBox(), start);
+      await page.clock.runFor(1000);
+      assert.ok((await actor.boundingBox())!.x > start!.x);
+    });
+
     await suite.test("All four characters animate and respond to the motion control", async (t) => {
       const page = await visit(browser, t);
       await page.goto(host + "/");

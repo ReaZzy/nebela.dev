@@ -31,7 +31,6 @@ import {
   restUntil,
   progress,
   motionOK,
-  hopHeight,
   bg,
   typing,
 } from "./engine.ts";
@@ -595,16 +594,13 @@ function terrainStep(x: number, y: number, delta: number, wet: boolean) {
   const slope = (front(27) - front(-10)) / (37 * u);
   const faceSlope =
     (groundAt(x - 12 * direction * u) - groundAt(x + 30 * direction * u)) / (42 * u);
-  const uphill =
-    Math.max(phase(-slope, 0.22, 0.75), phase(faceSlope, 0.36, 0.86)) * (1 - hopHeight);
+  const uphill = Math.max(phase(-slope, 0.22, 0.75), phase(faceSlope, 0.36, 0.86));
   const speed = phase(drive, 0.1, 0.76);
   const amount = uphill * (0.6 + 0.4 * speed);
   trek.climb = delta ? spring(trek.climb, amount, 13, delta) : amount;
   trek.sail = glide(x, y, delta);
   const ice = roaming() && places[pick].id === "glacier" && !handoff;
-  const coast = ice
-    ? speed * phase(slope, 0.04, 0.32) * (1 - hopHeight) * (kind === "run" ? 1 : 0.55)
-    : 0;
+  const coast = ice ? speed * phase(slope, 0.04, 0.32) * (kind === "run" ? 1 : 0.55) : 0;
   trek.slide = ice ? spring(trek.slide, coast, 7, delta) : 0;
   return trek.sail * (27 + 1.9 * wave(time, 0.54)) * u;
 }
@@ -768,7 +764,7 @@ function terrainAtmosphere(x: number, y: number, baseY: number) {
   }
 
   // Irish hills: soft directional ground shadow stretching leftward away from the low sun.
-  if (id === "sunlight" && !trek.swimming && hopHeight < 0.05) {
+  if (id === "sunlight" && !trek.swimming) {
     saveBackground();
     bg.translate(x - 16 * u, y + 1.5 * u);
     bg.globalAlpha = dark ? 0.36 : 0.22;

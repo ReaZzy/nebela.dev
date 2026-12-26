@@ -5,15 +5,12 @@ import {
   lookX,
   lookY,
   kind,
-  hopHeight,
   u,
   direction,
   handoff,
   groundY,
   drive,
   footCycle,
-  jumpAt,
-  landed,
   arrive,
   lift,
   speedUp,
@@ -73,7 +70,6 @@ function footPlan(
   if (run) dx += rise * (-14 + 19 * phase(t, 0.38, 0.76));
   const reach = kind === "photo" ? 13 + push * 4 : kind === "run" ? 10 : 11;
   dx = mix(index ? reach : -reach, dx, driveNow);
-  if (run && hopHeight > 0) dx = mix(dx, index ? 21 : -24, hopHeight);
   dx = mix(dx, index ? 16 : -10, trek.slide);
   dx = mix(dx, index ? 17 : 3, trek.sail);
   const px = hipX + dx,
@@ -88,16 +84,14 @@ function footPlan(
     clamp(angle, -24 - 17 * trek.climb, 24 + 14 * trek.slide) +
     rise * (run ? 71 : 32) * (1.55 - t) * driveNow * (1 - trek.slide);
   let py = 100 + lip - up;
-  if (run && hopHeight > 0)
-    py = mix(py, index ? 85 - 6 * hopHeight : 84 + 3 * hopHeight, hopHeight);
   py = mix(py, (index ? 94 : 100) + 2 * wave(time, 0.76), trek.sail);
   return {
     leg,
     px,
     py,
     dx,
-    toe: run ? mix(toe, index ? -20 : 63, hopHeight) : mix(toe, index ? 2 : 29, trek.sail),
-    ground: (ground || trek.slide > 0.2) && hopHeight < 0.1 && trek.sail < 0.24,
+    toe: mix(toe, index ? 2 : 29, trek.sail),
+    ground: (ground || trek.slide > 0.2) && trek.sail < 0.24,
     ph,
     absX,
     tip: Math.max(1, Math.sqrt(Math.max(4, (run ? 38.6 : 34.1) ** 2 - dx ** 2))),
@@ -158,9 +152,7 @@ function onFeet(x: number, now: number) {
   const stomp = run
     ? 1.2 * Math.cos((footCycle - 0.15) * 2 * fullTurn)
     : -1.9 * Math.cos((footCycle - 0.25) * 2 * fullTurn);
-  const launch = run ? beat(now - jumpAt, 0, 0.052, 0.065, 0.14) : 0;
-  const impact = run ? beat(now - landed, 0, 0.06, 0.085, 0.29) : 0;
-  const unwind = run ? beat(now - arrive, 0, 0.4, 1.14, 1.82) * (1 - hopHeight) : 0;
+  const unwind = run ? beat(now - arrive, 0, 0.4, 1.14, 1.82) : 0;
   const breath = wave(now, run ? 0.59 : 0.31);
   const legs = [0, 1].map((i) => footPlan(i, x, hx, run, d, footCycle, lift));
   let height = mix(
@@ -171,7 +163,7 @@ function onFeet(x: number, now: number) {
   for (const foot of legs)
     if (foot.ground || d < 0.33) height = Math.max(height, foot.py - foot.tip);
   const lean = handoff && trek.entering && roaming() ? phase(now - trek.diveAt, -0.142, 0) : 0;
-  const duck = lift * 4.6 + unwind * 4 + launch * 6 + impact * 5 + lean * 7;
+  const duck = lift * 4.6 + unwind * 4 + lean * 7;
   height += duck + 1.8 * trek.climb + 2.4 * trek.slide;
   height = mix(height, 69, trek.sail);
   const inclination = run ? mix(-14, 2, d) + unwind * 22 : photo ? lift * 4 : 3 * d;
@@ -185,16 +177,9 @@ function onFeet(x: number, now: number) {
     13 * trek.sail -
     7 * trek.slide +
     0.9 * breath +
-    (run ? speedUp * 7 + launch * 10 + impact * 9 - 6 * hopHeight : 0);
+    (run ? speedUp * 7 : 0);
   if (rig.hair)
-    tr(
-      rig.hair,
-      rot(
-        4 * d * wave(now, run ? 3.5 : 2) + 12 * speedUp + 15 * hopHeight - 10 * impact - 11 * gust,
-        -10,
-        0
-      )
-    );
+    tr(rig.hair, rot(4 * d * wave(now, run ? 3.5 : 2) + 12 * speedUp - 11 * gust, -10, 0));
   tr(rig.body, shift(0, height - hy) + " " + rot(posture, hx, hy));
   for (const foot of legs) legPose(foot, hx, height, run);
   swingEye();
@@ -271,7 +256,6 @@ function runner(
         beat(now - startTime, 0.03, 0.35, 0.64, 0.96),
         beat(now - arrive, 0.8, 1.25, 1.88, 2.38)
       ) *
-      (1 - hopHeight) *
       (1 - drive * 0.82);
   const pump = (sx: number, sy: number, offset: number, near: boolean) => {
     const phaseShift = Math.cos((footCycle - 0.04) * fullTurn) * offset;
@@ -281,12 +265,6 @@ function runner(
       ey = mix(sy + 15, sy + 18.6 * Math.cos(shoulder), drive);
     let wx = mix(sx - 3, sx + 18.6 * Math.sin(shoulder) + 16.9 * Math.sin(angle), drive);
     let wy = mix(sy + 30, sy + 18.6 * Math.cos(shoulder) + 16.9 * Math.cos(angle), drive);
-    if (hopHeight > 0) {
-      ex = mix(ex, near ? 70 : 54, hopHeight);
-      ey = mix(ey, near ? 53 : 33, hopHeight);
-      wx = mix(wx, near ? 85 : 44, hopHeight);
-      wy = mix(wy, near ? 34 : 49, hopHeight);
-    }
     if (near) {
       ex = mix(ex, 51, checking);
       ey = mix(ey, 60, checking);

@@ -39,7 +39,6 @@ import {
   setAlpha,
   spring,
   wave,
-  fullTurn,
   tr,
   rand,
   shift,
@@ -141,10 +140,7 @@ let holdAt = -50,
   pressed = false,
   travelOut = 0,
   peekLevel = 0;
-let jumpAt = -20,
-  speedUp = 0,
-  hopHeight = 0,
-  landed = -20,
+let speedUp = 0,
   turnStart = -5,
   turnSign = 1,
   coatSwap: ReturnType<typeof snapshotBody> = null;
@@ -350,8 +346,6 @@ function startTrek(crossing: boolean) {
   trek.swimming = false;
   trek.diveAt = -10;
   trek.entering = false;
-  jumpAt = -20;
-  hopHeight = 0;
   if (newPlace && !crossing && onCoast() && map) progress = onCourse(map.toX(655) / W);
   if (newPlace && !crossing && onLake()) progress = onCourse(Math.min(progress, 0.36));
   if (onCoast() && map && !roaming() && progress * W > map.toX(1040) - 66 * u)
@@ -540,20 +534,6 @@ function nextTurn() {
   const join = next === "water" ? 0.24 : next === "cliff" ? 0.36 : 0;
   return onCourse(Math.max(join, mix(lo, hi, 0.036)));
 }
-function hop() {
-  if (time - jumpAt < 0.73) return;
-  if (frozen()) {
-    progress = onCourse(progress + 0.12 * direction);
-    drawFrame(0);
-    return;
-  }
-  if (inWater(progress * W)) return dive();
-  jumpAt = time;
-  if (arrive > 0 || restUntil > time + 0.22) {
-    restUntil = time + 0.08;
-    if (arrive > 0) restUntil = time;
-  }
-}
 function travelStep(delta: number) {
   const run = kind === "run";
   if (!delta || isPaused) return;
@@ -726,39 +706,11 @@ function drawFrame(delta: number) {
   front.clear();
   if (!root.dataset.boot) animatePlace();
   if (z === "photo") cameraPose(delta);
-  let jump = terrainStep(x, y, delta, wet);
-  if (z === "run" && !wet) {
-    const n = clamp((time - jumpAt - 0.081) / 0.52);
-    const prev = hopHeight;
-    hopHeight = 4 * n * (1 - n);
-    // Ease into a shorter hop near the captions. Both feet still follow
-    // the same arc, with the full stride returning beyond the photo stack.
-    let rise = (33 + speedUp * 8) * u;
-    for (const [left, right, space] of map.room) {
-      const away = Math.max(left - x, x - right, 0);
-      rise = Math.min(rise, Math.max(3 * u, y - space - 6 * u) + away * 0.4);
-    }
-    jump = hopHeight * rise;
-    if (prev > 0.001 && hopHeight <= 0.001) {
-      landed = time;
-    }
-    if (jump > 0) {
-      back.begin(x);
-      bg.save();
-      bg.translate(x, y);
-      bg.scale(1 - 0.48 * hopHeight, 1);
-      bg.globalAlpha = 0.55 - 0.24 * hopHeight;
-      bg.fillStyle = nightInk() ? "#0c231b" : "#597968";
-      bg.beginPath();
-      bg.ellipse(0, 0, 13 * u, 1.8 * u, 0, 0, fullTurn);
-      bg.fill();
-      bg.restore();
-    }
-  }
+  const glideHeight = terrainStep(x, y, delta, wet);
   const turn = phase(time - turnStart, 0, 0.156),
     signX = turn === 1 ? direction : mix(turnSign, direction, turn);
   const away = 1 - Math.abs(signX);
-  const baseY = y - (z === "code" ? 98 : 103) * u - jump;
+  const baseY = y - (z === "code" ? 98 : 103) * u - glideHeight;
   if (trek.sail > 0) {
     back.begin(x);
     canopy(x, baseY, trek.sail);
@@ -775,7 +727,8 @@ function drawFrame(delta: number) {
   else landPose(x, y);
   terrainAtmosphere(x, y, baseY);
   drawSpray();
-  if (trek.place === places[pick].id) trek.last = { bottom: H - y + jump, swimmer: trek.swimming };
+  if (trek.place === places[pick].id)
+    trek.last = { bottom: H - y + glideHeight, swimmer: trek.swimming };
   dress();
   smoke();
 
@@ -990,7 +943,7 @@ export function selectCharacter(name: string) {
   kind = next;
   if (!map) return name;
   pressed = false;
-  lift = speedUp = hopHeight = 0;
+  lift = speedUp = 0;
   startTime = time;
   prepare();
   initRoute(true);
@@ -1005,7 +958,7 @@ function aim(x: number, y: number, inside: boolean) {
 export function cancelPress() {
   pressed = false;
 }
-function press(value: boolean, tap = false) {
+function press(value: boolean) {
   stopOpening();
   pressed = value;
   if (value) {
@@ -1014,7 +967,6 @@ function press(value: boolean, tap = false) {
   }
   focusAt = time;
   if (kind === "travel") walkTo(focusX);
-  if (kind === "run" && tap) hop();
   if (kind === "photo") lookUntil = time + 1.6;
   if (kind === "code" && !reading) typeMore(true);
   drawFrame(0);
@@ -1226,7 +1178,7 @@ async function prepareScene({
         coatSwap = nextSwap;
         kind = targetKind;
         pressed = reading = false;
-        lift = speedUp = hopHeight = 0;
+        lift = speedUp = 0;
         startTime = time;
         prepare();
       }
@@ -1278,13 +1230,10 @@ export {
   lookX,
   lookY,
   kind,
-  hopHeight,
   handoff,
   groundY,
   drive,
   footCycle,
-  jumpAt,
-  landed,
   arrive,
   lift,
   speedUp,
