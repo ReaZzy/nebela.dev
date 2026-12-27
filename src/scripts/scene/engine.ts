@@ -5,7 +5,7 @@ type SceneMap = ReturnType<typeof project> &
     subjectX: number;
     subjectY: number;
     available: number;
-    preview: () => Promise<HTMLImageElement>;
+    original?: HTMLImageElement;
   };
 interface Rig {
   body: SVGElement;
@@ -689,6 +689,17 @@ let autoShot = true;
 let shot: { x: number; y: number; requested: number; photo?: HTMLImageElement } | undefined;
 let exposure: ReturnType<typeof expose> | undefined;
 let shutterAt = Infinity;
+// Keep just this landscape's gallery original. Start during the camera
+// setup so a fast shot never needs to enlarge the print's colour preview.
+function originalPhoto() {
+  if (!map.original) {
+    const image = new Image();
+    image.decoding = "async";
+    image.src = "/photos/" + places[pick].id + ".jpg";
+    map.original = image;
+  }
+  return map.original;
+}
 function putCameraAway() {
   shot = undefined;
   exposure?.remove();
@@ -700,19 +711,25 @@ export function takePhoto(x = map.subjectX, y = map.subjectY) {
   autoShot = false;
   const request = { x: clamp(x), y: clamp(y), requested: time };
   shot = request;
-  map.preview().then(
-    (photo) => {
+  const photo = originalPhoto();
+  photo.decode().then(
+    () => {
       if (shot === request) shot.photo = photo;
     },
     () => {
-      if (shot === request) putCameraAway();
+      if (shot !== request) return;
+      map.original = undefined;
+      putCameraAway();
     }
   );
 }
 
 function cameraPose(delta: number) {
   const age = (time - startTime) % 12;
-  if (autoShot && !pressed && time - startTime > 1.65) takePhoto();
+  if (autoShot && !frozen() && !handoff && time - startTime > 0.3) {
+    const photo = originalPhoto();
+    if (!pressed && time - startTime > 1.65 && photo.complete) takePhoto();
+  }
   if (shot && (time - shutterAt >= 3.49 || (!exposure && time - shot.requested > 2.5))) {
     putCameraAway();
   }
@@ -1096,7 +1113,6 @@ function clearances(height: number, scale: number, land: DOMRect) {
 async function prepareScene({
   index,
   sources,
-  preview,
   travel,
   morph,
   desk,
@@ -1107,7 +1123,6 @@ async function prepareScene({
 }: {
   index: number;
   sources: Sources;
-  preview: () => Promise<HTMLImageElement>;
   travel: number;
   morph: boolean;
   desk: boolean;
@@ -1229,7 +1244,6 @@ async function prepareScene({
       ...layers,
       room,
       available: crop.available,
-      preview,
       subjectX: clamp(frame.toX(tx) / W, 0.045, 0.955),
       subjectY: frame.toY(ty) / H,
     };

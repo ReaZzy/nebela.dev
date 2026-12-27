@@ -38,11 +38,13 @@ async function visit(
   t: import("node:test").TestContext,
   {
     width = 390,
+    deviceScaleFactor = 1,
     script = true,
     reducedMotion = "reduce",
     phone = false,
   }: {
     width?: number;
+    deviceScaleFactor?: number;
     script?: boolean;
     reducedMotion?: "reduce" | "no-preference";
     phone?: boolean;
@@ -51,6 +53,7 @@ async function visit(
   const page = await browser.newPage({
     ...(phone && { isMobile: true, hasTouch: true, screen: { width: 393, height: 852 } }),
     viewport: { width, height: phone ? 695 : width < 360 ? 568 : 844 },
+    deviceScaleFactor,
     javaScriptEnabled: script,
     colorScheme: width < 800 ? "dark" : "light",
     reducedMotion,
@@ -2034,9 +2037,9 @@ for (const engine of [chromium, webkit]) {
     );
 
     await suite.test(
-      "The photographer develops the current print and leaves the actor intact",
+      "The photographer reveals the original at display density and leaves the actor intact",
       async (t) => {
-        const page = await visit(browser, t);
+        const page = await visit(browser, t, { deviceScaleFactor: 3 });
         const photos: string[] = [];
         page.on("request", (request) => {
           const path = new URL(request.url()).pathname;
@@ -2050,16 +2053,20 @@ for (const engine of [chromium, webkit]) {
         const shot = page.locator(".exposure");
         await actor.press("ArrowUp");
         assert.equal(await shot.count(), 0);
+        assert.deepEqual(photos, ["/photos/water-small.webp"]);
         await page.locator(".motion").click();
         await page.waitForFunction(
           () => getComputedStyle(document.querySelector(".costume")!).opacity === "0"
         );
-        assert.ok(
-          await shot.evaluate((el: HTMLCanvasElement) => {
-            const ctx = el.getContext("2d")!;
-            return ctx.getImageData(el.width >> 1, el.height - 4, 1, 1).data[3] > 240;
-          })
-        );
+        const image = await shot.evaluate((el: HTMLCanvasElement) => ({
+          width: el.width,
+          height: el.height,
+          displayHeight: el.clientHeight,
+          alpha: el.getContext("2d")!.getImageData(el.width >> 1, el.height - 4, 1, 1).data[3],
+        }));
+        assert.equal(image.width, 390 * 3);
+        assert.equal(image.height, image.displayHeight * 3);
+        assert.ok(image.alpha > 240);
         await shot.waitFor({ state: "detached" });
         assert.ok(await original.evaluate((el) => el.isConnected));
         assert.equal(
@@ -2070,7 +2077,7 @@ for (const engine of [chromium, webkit]) {
         await shot.waitFor();
         await page.locator(".motion").click();
         assert.equal(await shot.count(), 0);
-        assert.deepEqual(photos, ["/photos/water-small.webp"]);
+        assert.deepEqual(photos, ["/photos/water-small.webp", "/photos/water.jpg"]);
       }
     );
 
