@@ -6,22 +6,21 @@ export const experience = [
     location: "Prague, Czechia",
     roles: [
       {
-        title: "Frontend Developer (AI & Developer Platforms)",
+        title: "Software Engineer — Frontend & AI Platforms",
         start: "2026-03",
         summary:
           "I proposed and now co-lead an AI platform for 30 engineers across 20+ frontend and backend projects. We use it to plan features, review code, localize software, and fix bugs.",
         highlights: [
           "Proposed and co-led development of an AI platform used by 30 engineers on 20+ frontend and backend projects to plan features, review code, localize software and fix bugs",
           "Automated bug triage, repair and verification in labs or with a custom stateful OpenAPI mock server, producing 48 patches in 1 month, 28 of which engineers accepted unchanged after reviewing before-and-after videos",
-          "Built the AI code reviewer used on nearly 100 unique PRs daily, with engineers fixing 65–70% of flagged issues",
-          "Secured adoption on 2 backend projects by showing how reviews flag code that contradicts linked requirements",
+          "Built an AI code reviewer used on nearly 100 unique PRs daily (65–70% fix rate on flagged issues), securing adoption on 2 backend projects by catching conflicts between code changes and linked requirements",
           "Built a TypeScript runtime that provisions labs and authenticates Playwright sessions before running sandboxed agents across repositories in parallel, with WebMCP access, retry limits and checkpoint recovery",
-          "Created an LLM evaluation suite that replays past bugs to score diagnoses and patches, then used it to replace the code graph with direct repository search and reduce reasoning effort from medium to low",
-          "Built React UIs for item-level restores in Veeam Explorers, replication, resource tagging and storage integration",
+          "Created an LLM evaluation suite that exposed excessive tool use, then capped tool calls, lowered reasoning effort and replaced the code graph with direct repository search, cutting cost per code review by 35%",
+          "Built a form validation library for Veeam Explorers and React UIs for replication, tagging and storage integration",
         ],
       },
       {
-        title: "Software Engineer in Test",
+        title: "Software Engineer — Test",
         start: "2024-11",
         end: "2026-02",
         summary:
