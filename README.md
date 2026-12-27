@@ -25,6 +25,8 @@ Photo pages share their path prefix with the images. Keep the long-lived cache r
 
 The landscape samples colour from the gallery’s 912px WebP previews. Preserve the full crop when replacing them. The original PNG masks define the projection, walking paths and water boundaries. After the opening fade, weather redraws at most 30 times per animation second while the actor follows the display refresh rate.
 
+On the cover, click the name or the character to cycle roles. Walkers and runners can startle birds once per landscape where there’s room above the route. The glacier stays still apart from its existing weather and character motion. The photographer takes one automatic shot per landscape. Tap the scene to aim and shoot again, or press ↑ with the character focused. The reveal uses the same photo crop and print silhouette. On a cached visit, only taking a shot needs the WebP preview again.
+
 The photo index uses responsive WebP covers. Album images and downloads keep their original URLs. Astro’s experimental incremental builds reuse generated covers and social cards when the build cache is available. The keys include hashes of files read outside Astro’s module graph. Include any new inputs in those hashes. HTML, articles and feeds regenerate on every build.
 
 Headings use native balanced wrapping and body copy uses `text-wrap: pretty`. Keep text and links in normal HTML so they reflow on resize and in print.

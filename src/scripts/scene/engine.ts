@@ -4,6 +4,8 @@ type SceneMap = ReturnType<typeof project> &
     room: number[][];
     subjectX: number;
     subjectY: number;
+    available: number;
+    preview: () => Promise<HTMLImageElement>;
   };
 interface Rig {
   body: SVGElement;
@@ -67,6 +69,8 @@ import { swingEye } from "./rig.ts";
 import { project } from "./frame.ts";
 import { framingFor } from "./crop.ts";
 import { effectStrip } from "./effects.ts";
+import { expose } from "./exposure.ts";
+import { takeOff } from "./flock.ts";
 import { boot } from "./boot.ts";
 const $ = <T extends Element = HTMLElement>(selector: string, parent: ParentNode = document) =>
   parent.querySelector<T>(selector)!;
@@ -123,7 +127,6 @@ let manualDestination = false,
   focusY = 0.47,
   interest = false;
 let lift = 0,
-  lookUntil = -8,
   frameAim = 0;
 let typed = 0,
   manualAt = -40,
@@ -183,6 +186,8 @@ function previousRidge() {
   if (!map || !motionOK() || !pathHeights) return null;
   // Carry the current air and water into the first instant of the turn.
   const air = draw(W, fxHeight, false);
+  const visibility = exposure?.visibility ?? 1;
+  air.globalAlpha = visibility;
   air.drawImage(map.air, 0, 0, W, fxHeight);
   back.snapshot(air);
   if (!vapor.hidden) {
@@ -196,8 +201,15 @@ function previousRidge() {
       rect.height
     );
   }
+  // A new selection can arrive at any point in the shutter cycle. Let
+  // the visible photograph leave with the weather instead of flashing ink.
+  if (exposure) {
+    air.globalAlpha = 1;
+    air.drawImage(exposure.canvas, 0, ctxTop, W, H);
+  }
   return {
     air: air.canvas as HTMLCanvasElement,
+    visibility,
     W,
     H: handoff?.height || H,
     edge: Float32Array.from(rim, (y) => H - y),
@@ -217,6 +229,7 @@ function finishRidge() {
     map.overlay = map.timing = undefined;
   }
   handoff = null;
+  vista.style.removeProperty("--figure-opacity");
   vapor.style.opacity = "";
 }
 function rebuildRidge(old: ReturnType<typeof previousRidge>, mode: string) {
@@ -253,6 +266,12 @@ function rebuildRidge(old: ReturnType<typeof previousRidge>, mode: string) {
         return;
       }
       const blend = phase(elapsed, 0.012, 0.98);
+      if (old.visibility < 1) {
+        vista.style.setProperty(
+          "--figure-opacity",
+          String(mix(old.visibility, 1, phase(elapsed, 0, 0.32)))
+        );
+      }
       this.scale = mix(old.scale, u, blend);
       this.offset = mode === "size" || kind === old.kind ? drift * (1 - blend) : 0;
       if (pick === 0) vapor.style.opacity = String(phase(elapsed, 0.45, 0.96));
@@ -378,9 +397,48 @@ function dive() {
   restUntil = Math.min(time + 0.09, restUntil);
 }
 
-// Small, local splashes. A droplet remains at the point of contact after the
-// swimmer has moved past it. Neither the negative nor the print is translated.
 let back: ReturnType<typeof effectStrip>, front: ReturnType<typeof effectStrip>, actorX: number;
+let flock: ReturnType<typeof takeOff>;
+let flushed = false;
+function birds(x: number) {
+  if (!flushed && roaming() && motionOK() && !handoff && !travelOut && drive > 0.18) {
+    // The walker is slowing down for a lookout. A runner flushes birds
+    // in passing instead, without breaking stride. Gulls head out to sea.
+    const passing = kind === "run" || (onCoast() && inWater(x));
+    if (passing ? drive > 0.78 : Math.abs(x - goal * W) < 28 * u) {
+      const id = places[pick].id;
+      const side = onCoast() ? -1 : direction;
+      const ahead = kind === "run" && !inWater(x) ? (131 + 72 * speedUp) * u : 0;
+      const origin = passing ? x + side * ahead : goal * W;
+      let top = -ctxTop;
+      for (const [left, right, space] of map.room) {
+        if (side > 0 ? right > origin : left < origin) top = Math.max(top, space - 103 * u);
+      }
+      flock = takeOff(
+        id,
+        time,
+        W,
+        u,
+        origin,
+        side,
+        // At dusk the walk follows the near saddle, below the skyline.
+        id === "evening" ? (px) => rim[Math.floor(px)] : trailY,
+        top,
+        nightInk()
+      );
+      flushed = true;
+    }
+  }
+  if (!flock) return 0;
+  const age = time - flock.at;
+  if (age >= 4.5) {
+    flock = undefined;
+    return 0;
+  }
+  back.begin(Math.min(x, flock.left), Math.max(x, flock.right));
+  flock.paint(bg, age);
+  return beat(age, 0.12, 0.63, 2.15, 2.86);
+}
 let moving = false,
   awaitCross = 0,
   lingerUntil = 0;
@@ -625,16 +683,45 @@ function saveBackground() {
   back.begin(actorX);
   bg.save();
 }
-// The photographer studies a detail, then rests the camera against his chest.
+// One unprompted photograph per visit. Pointer release locks the framing
+// even on touch screens, where pointerleave immediately follows pointerup.
+let autoShot = true;
+let shot: { x: number; y: number; requested: number; photo?: HTMLImageElement } | undefined;
+let exposure: ReturnType<typeof expose> | undefined;
+let shutterAt = Infinity;
+function putCameraAway() {
+  shot = undefined;
+  exposure?.remove();
+  exposure = undefined;
+  shutterAt = Infinity;
+}
+export function takePhoto(x = map.subjectX, y = map.subjectY) {
+  if (kind !== "photo" || frozen() || handoff || shot) return;
+  autoShot = false;
+  const request = { x: clamp(x), y: clamp(y), requested: time };
+  shot = request;
+  map.preview().then(
+    (photo) => {
+      if (shot === request) shot.photo = photo;
+    },
+    () => {
+      if (shot === request) putCameraAway();
+    }
+  );
+}
+
 function cameraPose(delta: number) {
-  const attention = pressed || (time < lookUntil && !frozen());
   const age = (time - startTime) % 12;
-  const watching = beat(age, 3.2, 4.1, 6.4, 7.6);
-  const following = attention || interest;
-  const target = following ? focusX : map.subjectX;
+  if (autoShot && !pressed && time - startTime > 1.65) takePhoto();
+  if (shot && (time - shutterAt >= 3.49 || (!exposure && time - shot.requested > 2.5))) {
+    putCameraAway();
+  }
+  const attention = pressed || (shot && time - shutterAt < 0.62);
+  const watching = shot ? 0 : beat(age, 7.2, 8.1, 9.4, 10.6);
+  const target = shot?.x ?? (interest ? focusX : map.subjectX);
   if (Math.abs(target - progress) > 0.075) face(Math.sign(target - progress));
   const eye = trailY(progress * W) - 74 * u;
-  const detail = H * (following ? focusY : map.subjectY);
+  const detail = H * (shot?.y ?? (interest ? focusY : map.subjectY));
   const angle = clamp(
     Math.atan2(detail - eye, Math.max(Math.abs(target - progress) * W, 95)) * 38,
     -14,
@@ -643,7 +730,12 @@ function cameraPose(delta: number) {
   frameAim = frozen() ? angle : spring(frameAim, angle, 7.5, delta);
   lift = frozen()
     ? Number(pressed)
-    : spring(lift, attention ? 1 : watching, attention ? 12 : 7, delta);
+    : spring(lift, attention ? 1 : watching, attention ? 9 : 7, delta);
+  if (shot?.photo && !exposure && lift > 0.97 && time - shot.requested >= 0.32) {
+    shutterAt = time;
+    exposure = expose(vista, map, shot.photo, map.available, target * W, detail);
+  }
+  exposure?.paint(time - shutterAt);
 }
 
 function drawFrame(delta: number) {
@@ -672,11 +764,13 @@ function drawFrame(delta: number) {
   } else if (!handoff) trek.previous = null;
   groundY = y;
   const wantsLook = interest || time - focusAt < 1.6;
-  lookX = spring(lookX, wantsLook ? clamp((focusX - progress) * 4, -1, 1) : 0, 8, delta);
-  lookY = spring(lookY, wantsLook ? clamp((focusY * H - y + 64 * u) / 140, -1, 1) : 0, 8, delta);
   actorX = x;
   back.clear();
   front.clear();
+  const watching = birds(x);
+  const gaze = wantsLook ? clamp((focusY * H - y + 64 * u) / 140, -1, 1) : 0;
+  lookX = spring(lookX, wantsLook ? clamp((focusX - progress) * 4, -1, 1) : 0, 8, delta);
+  lookY = spring(lookY, pressed ? gaze : mix(gaze, -1, watching), 8, delta);
   if (!root.dataset.boot) animatePlace();
   if (z === "photo") cameraPose(delta);
   const glideHeight = terrainStep(x, y, delta, wet);
@@ -880,6 +974,7 @@ function stopOpening() {
 function setPaused(value: boolean) {
   isPaused = value;
   if (value) {
+    putCameraAway();
     stopOpening();
     finishRidge();
     endChange();
@@ -905,6 +1000,7 @@ export function selectCharacter(name: string) {
   const next = name === "walk" ? "travel" : name === "read" ? "code" : name;
   if (!roles.includes(next) || (name === "read" && !book)) return;
   if (map) {
+    putCameraAway();
     stopOpening();
     endChange();
     coatSwap = changeOrigin();
@@ -937,7 +1033,7 @@ function press(value: boolean) {
   }
   focusAt = time;
   if (kind === "travel") walkTo(focusX);
-  if (kind === "photo") lookUntil = time + 1.6;
+  if (kind === "photo") takePhoto(focusX, focusY);
   if (kind === "code" && !reading) typeMore(true);
   drawFrame(0);
 }
@@ -1000,6 +1096,7 @@ function clearances(height: number, scale: number, land: DOMRect) {
 async function prepareScene({
   index,
   sources,
+  preview,
   travel,
   morph,
   desk,
@@ -1010,6 +1107,7 @@ async function prepareScene({
 }: {
   index: number;
   sources: Sources;
+  preview: () => Promise<HTMLImageElement>;
   travel: number;
   morph: boolean;
   desk: boolean;
@@ -1088,6 +1186,13 @@ async function prepareScene({
     const roleChanged = !first && (kind !== targetKind || (morph && reading));
     const before = rendered.timing ? previousRidge() : null;
     const nextSwap = roleChanged ? changeOrigin() : null;
+    putCameraAway();
+    flock = undefined;
+    if (changed) {
+      flushed = false;
+      autoShot = true;
+      if (kind === "photo") startTime = time;
+    }
     stopOpening();
     finishRidge();
     map?.dispose?.();
@@ -1123,6 +1228,8 @@ async function prepareScene({
       ...frame,
       ...layers,
       room,
+      available: crop.available,
+      preview,
       subjectX: clamp(frame.toX(tx) / W, 0.045, 0.955),
       subjectY: frame.toY(ty) / H,
     };
@@ -1213,6 +1320,7 @@ export {
   focusY,
   frozen,
   frameAim,
+  shutterAt,
   map,
   H,
   ctxTop,

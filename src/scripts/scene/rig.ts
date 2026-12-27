@@ -21,6 +21,7 @@ import {
   nightInk,
   frozen,
   frameAim,
+  shutterAt,
   crosswind,
 } from "./engine.ts";
 import {
@@ -239,7 +240,8 @@ function onFeet(x: number, now: number) {
     } else if (scout <= 0.3 && rig.body.firstElementChild !== b[0]) {
       rig.body.prepend(b[0], b[1]);
     }
-  } else if (photo) photograph(rig, now, frozen() ? 0 : (now - startTime) % 12, lift, frameAim);
+  } else if (photo)
+    photograph(rig, now, frozen() ? 0 : (now - startTime) % 12, lift, frameAim, now - shutterAt);
   else if (run) runner(now, unwind, posture, x, hx, hy, height);
 }
 function runner(
@@ -324,7 +326,16 @@ function runner(
   setSVG(rig.watch, "cy", wy);
   tr(
     rig.head,
-    rot(checking * 29 - 6 * drive + 1.6 * wave(now, 0.83) - posture * 0.63 + unwind * 10, 70, 38)
+    rot(
+      checking * 29 -
+        6 * drive +
+        1.6 * wave(now, 0.83) -
+        posture * 0.63 +
+        unwind * 10 +
+        7 * lookY * drive,
+      70,
+      38
+    )
   );
 }
 

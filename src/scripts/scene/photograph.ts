@@ -13,16 +13,19 @@ export function photograph(
   now: number,
   age: number,
   lift: number,
-  frameAim: number
+  frameAim: number,
+  sinceShutter = -Infinity
 ) {
   const c = rig.camera,
     b = rig.chest;
-  const reading = beat(age, 0.35, 1.03, 1.76, 2.51) * (1 - lift);
+  const reviewing = beat(sinceShutter, 1.88, 2.38, 2.97, 3.49);
+  const reading = Math.max(reviewing, beat(age, 0.35, 1.03, 1.76, 2.51)) * (1 - lift);
+  const click = beat(sinceShutter, 0, 0.056, 0.095, 0.23);
   const a = lift;
   const hand = lift * 0.64;
   const breath = wave(now, 0.41);
   const cx = mix(76 + reading * 4, 80.8, a) + Math.sin(a * Math.PI) * 4;
-  const cy = mix(58 + breath * 0.8 - reading * 6.2, 31.8, a);
+  const cy = mix(58 + breath * 0.8 - reading * 6.2, 31.8, a) + 0.7 * click;
   const angle = mix(11 + reading * 13, frameAim, a);
   const rad = (angle * Math.PI) / 180;
   const rotatePoint = (x: number, y: number) => [
@@ -65,7 +68,8 @@ export function photograph(
       " " +
       round(ay)
   );
-  tr(rig.finger, shift(0.4 * hand, hand * 0.98));
+  tr(rig.finger, shift(0.4 * hand, hand * 0.98 + click * 1.6));
+  setSVG(rig.glint, "stroke-width", round(1.35 + click * 3.5));
   tr(rig.glint, shift(0.38 * reading, -0.72 * a));
   tr(rig.head, rot(-17 * a + 0.39 * frameAim * a + 13 * reading + 1.36 * breath, 58, 42));
 }

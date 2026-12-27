@@ -2003,6 +2003,77 @@ for (const engine of [chromium, webkit]) {
       /* oxlint-enable no-await-in-loop */
     });
 
+    await suite.test(
+      "The flock lifts off once, pauses in flight and clears the ridge",
+      async (t) => {
+        const page = await visit(browser, t);
+        const now = new Date("2026-01-01T00:00:00Z");
+        await page.clock.install({ time: now });
+        await page.goto(host + "/?scene=cottage");
+        await page.locator(".land[data-ready]").waitFor();
+        await page.clock.pauseAt(new Date(now.getTime() + 60000));
+        const toggle = () =>
+          page.locator(".motion").evaluate((el: HTMLButtonElement) => el.click());
+        const birds = page.locator("canvas.effects");
+        const frame = () => birds.evaluate((el: HTMLCanvasElement) => el.toDataURL());
+        assert.ok(await birds.isHidden());
+        await toggle();
+        await page.clock.runFor(3850);
+        assert.ok(await birds.isVisible());
+        const rising = await frame();
+        await page.clock.runFor(200);
+        assert.notEqual(await frame(), rising);
+        await toggle();
+        const paused = await frame();
+        await page.clock.runFor(500);
+        assert.ok((await frame()) === paused);
+        await toggle();
+        await page.clock.runFor(5900);
+        assert.ok(await birds.isHidden());
+      }
+    );
+
+    await suite.test(
+      "The photographer develops the current print and leaves the actor intact",
+      async (t) => {
+        const page = await visit(browser, t);
+        const photos: string[] = [];
+        page.on("request", (request) => {
+          const path = new URL(request.url()).pathname;
+          if (path.endsWith("-small.webp") || path.endsWith(".jpg")) photos.push(path);
+        });
+        await page.goto(host + "/?scene=water");
+        await page.locator(".land[data-ready]").waitFor();
+        await page.locator("button.brand").click();
+        const actor = page.locator(".actor");
+        const original = await actor.locator(".figure").elementHandle();
+        const shot = page.locator(".exposure");
+        await actor.press("ArrowUp");
+        assert.equal(await shot.count(), 0);
+        await page.locator(".motion").click();
+        await page.waitForFunction(
+          () => getComputedStyle(document.querySelector(".costume")!).opacity === "0"
+        );
+        assert.ok(
+          await shot.evaluate((el: HTMLCanvasElement) => {
+            const ctx = el.getContext("2d")!;
+            return ctx.getImageData(el.width >> 1, el.height - 4, 1, 1).data[3] > 240;
+          })
+        );
+        await shot.waitFor({ state: "detached" });
+        assert.ok(await original.evaluate((el) => el.isConnected));
+        assert.equal(
+          await actor.locator(".costume").evaluate((el) => getComputedStyle(el).opacity),
+          "1"
+        );
+        await page.mouse.click(298, 798);
+        await shot.waitFor();
+        await page.locator(".motion").click();
+        assert.equal(await shot.count(), 0);
+        assert.deepEqual(photos, ["/photos/water-small.webp"]);
+      }
+    );
+
     await suite.test("All four characters animate and respond to the motion control", async (t) => {
       const page = await visit(browser, t);
       await page.goto(host + "/");

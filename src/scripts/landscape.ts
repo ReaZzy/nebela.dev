@@ -14,6 +14,7 @@ import {
   cycle,
   selectCharacter,
   cancelPress,
+  takePhoto,
   press,
   aim,
   nudge,
@@ -114,6 +115,20 @@ function sourceFor(id: string) {
   }
   return pair;
 }
+// A cached print has neither original in memory. Only the photographer
+// needs the colour preview again, never the mask or the full gallery JPEG.
+async function previewFor(id: string) {
+  const pair = sources.get(id);
+  const image = new Image();
+  const url = pair && URL.createObjectURL((await pair)[0]);
+  try {
+    image.src = url ?? "/photos/" + id + "-small.webp";
+    await image.decode();
+    return image;
+  } finally {
+    if (url) URL.revokeObjectURL(url);
+  }
+}
 // Keep the original poses before the landscape replaces them with its animated rig.
 // About can be the first page or a later client-side navigation.
 const [walker, photographer, runner, coder] =
@@ -161,7 +176,12 @@ function describe(name: string) {
     button.setAttribute("aria-pressed", String(button.dataset.interest === name));
   }
   land.dataset.character = name;
-  actor.title = "Next character · " + names[name] + " selected";
+  actor.title =
+    "Next character · " +
+    names[name] +
+    " selected" +
+    (name === "photo" ? " · Tap the landscape or press ↑ to take a photo" : "");
+  actor.setAttribute("aria-keyshortcuts", name === "photo" ? "ArrowUp" : "ArrowLeft ArrowRight");
   actor.setAttribute("aria-label", actor.title);
 }
 function updateActorControls() {
@@ -175,7 +195,6 @@ function updateActorControls() {
   } else {
     actor.disabled = false;
     actor.removeAttribute("aria-hidden");
-    actor.setAttribute("aria-keyshortcuts", "ArrowLeft ArrowRight");
     describe(land.dataset.character || "walk");
   }
 }
@@ -224,6 +243,7 @@ async function render(nextTheme?: string) {
     mount = await prepareScene({
       index,
       sources: () => sourceFor(id),
+      preview: () => previewFor(id),
       travel: nextTheme ? 0 : travel,
       morph: !nextTheme && morph,
       desk,
@@ -337,6 +357,11 @@ function bindPageControls(fromNavigation = false) {
 actor.addEventListener("click", nextCharacter);
 actor.addEventListener("keydown", (event) => {
   if (desk) return;
+  if (event.key === "ArrowUp" && land.dataset.character === "photo") {
+    event.preventDefault();
+    if (!event.repeat) takePhoto();
+    return;
+  }
   if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
     event.preventDefault();
     nudge(event.key === "ArrowLeft" ? -1 : 1);

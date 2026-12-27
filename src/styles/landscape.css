@@ -195,6 +195,9 @@
   display: block;
   transform-origin: 50% 88%;
 }
+.plate :is(.costume, .effects, .inside, .smoke, .outside) {
+  opacity: var(--figure-opacity, 1);
+}
 .land[data-ready] .figure {
   display: block;
 }
