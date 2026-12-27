@@ -15,8 +15,8 @@ export const experience = [
           "Automated bug triage, repair and verification in labs or with a custom stateful OpenAPI mock server, producing 48 patches in 1 month, 28 of which engineers accepted unchanged after reviewing before-and-after videos",
           "Built an AI code reviewer used on nearly 100 unique PRs daily (65–70% fix rate on flagged issues), securing adoption on 2 backend projects by catching conflicts between code changes and linked requirements",
           "Built a TypeScript runtime that provisions labs and authenticates Playwright sessions before running sandboxed agents across repositories in parallel, with WebMCP access, retry limits and checkpoint recovery",
-          "Created an LLM evaluation suite that exposed excessive tool use, then capped tool calls, lowered reasoning effort and replaced the code graph with direct repository search, cutting cost per code review by 35%",
-          "Built a form validation library for Veeam Explorers and React UIs for replication, tagging and storage integration",
+          "Created an agent evaluation suite that exposed excessive tool use, then capped tool calls, lowered reasoning effort and replaced the code graph with direct repository search, cutting cost per code review by 35%",
+          "Built React UIs for item-level restores in Veeam Explorers, replication, resource tagging and storage integration",
         ],
       },
       {
