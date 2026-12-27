@@ -12,7 +12,7 @@ const title = `${ME.name} · CV`;
 <Layout
   page="cv"
   title={title}
-  description="Work experience and technical skills of Maksym Nebela, a software engineer in Prague."
+  description="Maksym Nebela’s experience in AI engineering, developer platforms, test automation, and frontend development."
   schema={{ "@type": "WebPage", name: title, about: person }}
 >
   <link slot="head" rel="alternate" href={ME.cv} type="application/pdf" title="CV (PDF)" />
@@ -60,8 +60,12 @@ const title = `${ME.name} · CV`;
         </>
       ))}
       <h2>Skills</h2>
-      <p>TypeScript, JavaScript, HTML and CSS</p>
-      <p>React, Playwright, Node.js, AWS, Azure and Docker</p>
+      <p>
+        <strong>Languages:</strong> TypeScript, JavaScript
+      </p>
+      <p>
+        <strong>Technologies:</strong> React, Playwright, Node.js, AWS, Azure, Docker
+      </p>
     </main>
   </div>
 </Layout>

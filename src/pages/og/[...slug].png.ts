@@ -25,7 +25,7 @@ export async function getStaticPaths() {
       slug: "about",
       title: "Hi, I’m Maksym.",
       label: "About",
-      description: "I build backup and recovery interfaces at Veeam in Prague.",
+      description: "I build AI developer tools and data recovery interfaces at Veeam in Prague.",
       character: "daypack",
     },
     {
