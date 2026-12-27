@@ -20,7 +20,7 @@ export const experience = [
         ],
       },
       {
-        title: "Software Engineer — Test",
+        title: "Software Engineer — Test Platforms & Infrastructure",
         start: "2024-11",
         end: "2026-02",
         summary:
