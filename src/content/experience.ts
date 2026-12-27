@@ -16,7 +16,7 @@ export const experience = [
           "Built an AI code reviewer used on nearly 100 unique PRs daily (65–70% fix rate on flagged issues), securing adoption on 2 backend projects by catching conflicts between code changes and linked requirements",
           "Built a TypeScript runtime that provisions labs and authenticates Playwright sessions before running sandboxed agents across repositories in parallel, with WebMCP access, retry limits and checkpoint recovery",
           "Created an agent evaluation suite that exposed excessive tool use, then capped tool calls, lowered reasoning effort and replaced the code graph with direct repository search, cutting cost per code review by 35%",
-          "Built React UIs for item-level restores in Veeam Explorers, replication, resource tagging and storage integration",
+          "Owned features for item-level restores in Veeam Explorers, replication, resource tagging and storage integration",
         ],
       },
       {
