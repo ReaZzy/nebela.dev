@@ -72,6 +72,7 @@ let measureSections = true;
 let inset = 0;
 let distance = 0;
 let previousFraction = -1;
+let previousTarget = -1;
 let lastFrame = 0;
 
 const cut = meter.querySelector<HTMLElement>(".cut")!;
@@ -101,11 +102,19 @@ function drawProgress(target: number, now: number) {
   const name = `Contents, ${label} read`;
   if (trigger.getAttribute("aria-label") !== name) trigger.setAttribute("aria-label", name);
 
-  // Ease only the miniature trail. Keep the text, chapter and scroll position
-  // exact, and land immediately on a restored page or a distant anchor.
+  // Follow small scroll increments exactly, including pauses and reversals.
+  // Only ease a jump of 1–20% and its remaining frames at the same target.
+  const change = Math.abs(target - previousTarget);
+  previousTarget = target;
   let fraction = target;
   const delta = target - previousFraction;
-  if (compact && !reduced.matches && Math.abs(delta) < 0.2 && Math.abs(delta) > 0.0005) {
+  if (
+    compact &&
+    !reduced.matches &&
+    (change === 0 || change >= 0.01) &&
+    Math.abs(delta) < 0.2 &&
+    Math.abs(delta) > 0.0005
+  ) {
     const elapsed = Math.min(32, now - lastFrame);
     fraction = target - delta * Math.exp(-elapsed / 46);
     queue();

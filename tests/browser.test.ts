@@ -1577,6 +1577,52 @@ for (const engine of [chromium, webkit]) {
       assert.deepEqual(await geometry(), before);
     });
 
+    await suite.test(
+      "Slow phone scrolling keeps the walker and line on the same frame",
+      async (t) => {
+        const page = await visit(browser, t, {
+          phone: true,
+          width: 390,
+          deviceScaleFactor: 3,
+          reducedMotion: "no-preference",
+        });
+        await page.goto(host + "/blog/the-last-console-log/");
+        await settleType(page);
+        const readings = await page.evaluate(async () => {
+          const figure = document.querySelector<SVGSVGElement>(".meter .figure")!;
+          const line = document.querySelector<SVGSVGElement>(".meter .line")!;
+          const width = line.viewBox.baseVal.width;
+          const distance = document.documentElement.scrollHeight - innerHeight;
+          const frame = () => new Promise(requestAnimationFrame);
+          scrollTo(0, Math.floor(distance * 0.32));
+          await frame();
+          await frame();
+          const samples = [];
+          // Scroll in small increments, pause on the screen and reverse direction.
+          for (const dy of [4, 4, 4, 4, 0, -4, -4, -4, -4]) {
+            scrollBy(0, dy);
+            // Sample after the reader's scroll handler has painted the update.
+            // oxlint-disable-next-line no-await-in-loop
+            await frame();
+            // oxlint-disable-next-line no-await-in-loop
+            await frame();
+            const translated = new DOMMatrixReadOnly(getComputedStyle(figure).transform).m41;
+            const x = (translated / figure.getBoundingClientRect().width) * 16;
+            const expected = 8 + ((width - 16) * scrollY) / distance;
+            samples.push({
+              error: (Math.abs(x - expected) * distance) / (width - 16),
+              transitions: figure.getAnimations().length + line.getAnimations().length,
+            });
+          }
+          return samples;
+        });
+        for (const { error, transitions } of readings) {
+          assert.equal(transitions, 0, "no trailing CSS animation during a drag");
+          assert.ok(error < 1, "walker lags the document by " + error + " scroll pixels");
+        }
+      }
+    );
+
     await suite.test("The phone trail eases toward the current reading percentage", async (t) => {
       const page = await visit(browser, t, { width: 390, reducedMotion: "no-preference" });
       await page.goto(host + post);

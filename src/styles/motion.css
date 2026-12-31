@@ -351,11 +351,15 @@
     rotate: -39deg;
   }
 
-  .meter .figure {
-    transition: transform 75ms linear;
-  }
-  .meter .line {
-    transition: clip-path 75ms linear;
+  /* On compact screens the reader positions both elements in the same frame.
+     A CSS transition here would restart on each scroll update. */
+  @container reading (width >= 68em) {
+    .meter .figure {
+      transition: transform 75ms linear;
+    }
+    .meter .line {
+      transition: clip-path 75ms linear;
+    }
   }
 }
 @keyframes depart {
