@@ -1,0 +1,287 @@
+@font-face {
+  font-family: Geist;
+  src: url(/fonts/geist.woff2) format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: Mono;
+  src: url(/fonts/geist-mono.woff2) format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: Pixel;
+  src: url(/fonts/GeistPixelVF.woff2) format("woff2");
+  font-display: swap;
+}
+:root {
+  color-scheme: light;
+  --paper: #fafaf4;
+  --ink: #18211c;
+  --muted: #43534a;
+  --fir: #005a34;
+  --rule: #cbd5ca;
+  --sage: #a2c9ae;
+  background: var(--paper);
+  color: var(--ink);
+  font:
+    100%/1.55 Geist,
+    Arial,
+    sans-serif;
+  font-synthesis: none;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --paper: #131817;
+    --ink: #f4f3ec;
+    --muted: #b8c5bd;
+    --fir: #a5ebba;
+    --rule: #38443e;
+    --sage: #436853;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+body,
+dl,
+h1,
+h2,
+dd {
+  margin: 0;
+}
+main {
+  width: min(68rem, 90%);
+  margin: auto;
+  padding: 2rem 0 4rem;
+}
+header,
+.section-head,
+.axis,
+.list div,
+form,
+.legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+header,
+.axis,
+.peak,
+dt,
+label,
+.legend {
+  font:
+    0.875rem/1.5 Mono,
+    monospace;
+  color: var(--muted);
+}
+a,
+summary {
+  color: var(--fir);
+  font-weight: 520;
+  text-underline-offset: 0.2em;
+}
+header a {
+  text-decoration: none;
+}
+h1 {
+  font:
+    500 clamp(2.5rem, 6vw, 4.8rem)/1.08 Pixel,
+    monospace;
+  letter-spacing: -0.055em;
+  margin: 2.75rem 0 1.4rem;
+}
+h2 {
+  font-size: 1.32rem;
+  letter-spacing: -0.035em;
+  font-weight: 570;
+}
+form {
+  align-items: end;
+  flex-wrap: wrap;
+  gap: 0.8rem;
+}
+label:first-child {
+  flex: 1;
+  min-width: min(18rem, 100%);
+}
+select,
+button {
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  color: inherit;
+  font:
+    500 1rem/1.4 Geist,
+    sans-serif;
+  padding: 0.45rem 0.8rem;
+  height: 2.65rem;
+  border-radius: 0.4rem;
+  cursor: pointer;
+}
+select {
+  display: block;
+  width: 100%;
+  margin-top: 0.32rem;
+  color: var(--ink);
+  text-overflow: ellipsis;
+}
+button {
+  color: var(--paper);
+  background: var(--fir);
+  border-color: var(--fir);
+  padding-inline: 1.4rem;
+}
+:focus-visible {
+  outline: 2px solid var(--fir);
+  outline-offset: 3px;
+}
+button:hover {
+  opacity: 0.85;
+}
+.metrics,
+section,
+footer {
+  border-top: 1px solid var(--rule);
+  padding-top: 1.5rem;
+  margin-top: 2rem;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1.2rem;
+}
+.metrics dd:first-of-type {
+  font-size: clamp(1.8rem, 3.1vw, 2.65rem);
+  font-weight: 525;
+  line-height: 1.45;
+  letter-spacing: -0.055em;
+}
+.metrics dd:last-child,
+footer,
+.empty {
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+.metrics div:nth-child(4) dd:first-of-type {
+  color: var(--fir);
+}
+.history svg {
+  display: block;
+  width: 100%;
+  height: 12rem;
+  margin: 1.2rem 0 0.55rem;
+}
+.opens {
+  fill: var(--sage);
+}
+.finishes {
+  fill: var(--fir);
+}
+.legend span:before {
+  content: "";
+  display: inline-block;
+  width: 0.75em;
+  height: 0.75em;
+  background: var(--sage);
+  margin-right: 0.4em;
+}
+.legend span + span:before {
+  background: var(--fir);
+}
+.peak {
+  margin: 0.35rem 0;
+}
+summary {
+  cursor: pointer;
+  width: fit-content;
+  margin-top: 1rem;
+  font-size: 0.925rem;
+}
+.scroll {
+  overflow: auto;
+  margin-top: 0.6rem;
+}
+details .scroll {
+  max-height: 22rem;
+}
+table {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 0.94rem;
+}
+th,
+td {
+  padding: 0.75rem 0.6rem;
+  text-align: right;
+  white-space: nowrap;
+  font-weight: 450;
+}
+thead th {
+  font-size: 0.83rem;
+  color: var(--muted);
+}
+th:first-child {
+  padding-left: 0;
+  text-align: left;
+  white-space: normal;
+  min-width: 8rem;
+}
+td:last-child,
+th:last-child {
+  padding-right: 0;
+}
+tbody tr,
+.list div + div {
+  border-top: 1px solid var(--rule);
+}
+tbody tr:hover {
+  background: color-mix(in srgb, var(--fir) 5%, transparent);
+}
+td,
+dd {
+  font-variant-numeric: tabular-nums;
+}
+.list {
+  margin-top: 0.6rem;
+}
+.list div {
+  padding: 0.6rem 0;
+}
+.list dt {
+  font: inherit;
+  color: inherit;
+}
+footer p {
+  max-width: 80ch;
+  margin: 0 0 0.6rem;
+}
+@media (max-width: 48rem) {
+  main {
+    padding: 1.3rem 0 2rem;
+  }
+  .metrics {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .section-head {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+  .legend,
+  .peak,
+  .axis,
+  header {
+    font-size: 0.78rem;
+  }
+  label:nth-child(2) {
+    flex: 1;
+  }
+  h1 {
+    margin-top: 2rem;
+  }
+  .history svg {
+    height: 9rem;
+  }
+}

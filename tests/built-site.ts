@@ -12,6 +12,8 @@ export async function serveBuild(page: Page) {
   page.on("pageerror", (error) => errors.push(error.message));
   await page.route("**/*", (route) => {
     const url = new URL(route.request().url());
+    if (url.href === host + "/api/read" && route.request().method() === "POST")
+      return route.fulfill({ status: 204 });
     // WebKit exposes its internal createImageBitmap(blob) reads as requests.
     if (url.protocol === "blob:" && url.origin === host) return route.continue();
     const path = decodeURIComponent(url.pathname);

@@ -207,6 +207,18 @@ test("Home and Writing link to the same latest post without embedding its body",
   }
 });
 
+test("Posts without illustrations use their social card in both JSON-LD editions", () => {
+  for (const [path, doc] of pages) {
+    if (!doc.querySelector("article .prose") || doc.querySelector("article .prose img")) continue;
+    const card = doc.querySelector<HTMLMetaElement>('meta[property="og:image"]')!.content;
+    const schema = JSON.parse(
+      doc.querySelector<HTMLElement>('script[type="application/ld+json"]')!.textContent
+    );
+    assert.deepEqual(schema.image, [card], path);
+    assert.deepEqual(json(path + "article.json").image, [card], path);
+  }
+});
+
 test("Reader shows publication date and reading time, with authorship only in metadata", () => {
   const body = reader.body.cloneNode(true) as HTMLElement;
   find(body, "script,style").forEach((el) => el.remove());

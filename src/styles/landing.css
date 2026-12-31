@@ -255,6 +255,12 @@ body[data-glass] .motion {
   letter-spacing: -0.054em;
   margin: 0.36em 0;
 }
+/* Keep the last word with its arrow unless the pair exceeds the column. */
+.posts .keep {
+  display: inline-block;
+  max-width: 100%;
+  white-space: normal;
+}
 .posts li + li {
   border-top: 1px solid var(--rule);
   padding-top: 2rem;

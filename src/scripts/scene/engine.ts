@@ -1137,11 +1137,10 @@ async function prepareScene({
   const altitude = Math.max(root.clientHeight, document.body.clientHeight);
   const scale = avatar.offsetWidth / 120;
   const { left, right } = field.getBoundingClientRect();
-  // getBoundingClientRect includes the in-flight glide. Compute the crop
-  // and walking limits in the destination's layout coordinates.
+  // The shared landscape starts at the body top. Measuring that edge directly
+  // keeps rounding in the animated transform out of the crop and its cache key.
   const land = root.getBoundingClientRect();
-  const transform = getComputedStyle(root).transform;
-  if (transform !== "none") land.y -= new DOMMatrixReadOnly(transform).m42;
+  if (canTravel || expanded) land.y = document.body.getBoundingClientRect().top;
   const crop = framingFor(root, cfg, width, altitude, land.bottom);
   const room = clearances(crop.H, scale, land);
   const height = Math.round(Math.min(altitude, crop.H + scale * 194 + 47));

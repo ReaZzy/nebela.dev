@@ -224,7 +224,7 @@ async function compilePost(post: BlogPost) {
     datePublished: post.published,
     inLanguage: "en",
     timeRequired: `PT${post.minutes}M`,
-    image: images,
+    image: images.length ? images : [absolute(`/og/blog/${post.slug}.png`)],
     articleSection: chapters
       .filter((c) => c.id !== "opening" && c.id !== "footnotes")
       .map((c) => c.text),

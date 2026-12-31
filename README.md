@@ -1,6 +1,6 @@
 # nebela.dev
 
-Astro generates the cover, Writing, individual posts, photo series, About and CV as separate HTML documents. Cloudflare serves the generated `404.html` for missing paths with HTTP 404. The deployment uses static assets only. The primary links, article text, contents, footnotes and photographs work without JavaScript.
+Astro generates the cover, Writing, individual posts, photo series, About and CV as separate HTML documents. Cloudflare serves static assets first and the generated `404.html` for missing paths with HTTP 404. A Worker handles reading events and the private stats page. The primary links, article text, contents, footnotes and photographs work without JavaScript.
 
 ## Architecture
 
@@ -48,6 +48,30 @@ Use Node.js 24.15 or newer and Bun. Run `bun run tsc` for TypeScript 7.0.2. The 
 The browser tests use locally installed Playwright browsers and intercept all page requests. Install any missing browsers with `bunx playwright-core install chromium webkit`. The PDF export uses Chromium and also accepts `CHROME_PATH`.
 
 To rerun the rendered TanStack Oracles against an existing build, use `bun run test:oracles --mode chromium` or `bun run test:oracles --mode webkit`. They resize every sitemap page and the 404 page, reload shared scenes, step through each album in the lightbox, simulate image and Markdown copy failures, check keyboard focus and reader link restoration, and compare print colors across themes. Layout measurements use reduced motion. The homepage strip and lightbox checks also exercise normal motion to catch jumps during keyboard navigation and focus loss during the closing fade.
+
+## Reading stats
+
+Run `bun run stats:dev` for the full site with local D1. It applies the local migrations, builds the site and starts Wrangler on loopback. Open [the article](http://127.0.0.1:8787/blog/the-last-console-log/) and then [the dashboard](http://127.0.0.1:8787/stats). Use the port Wrangler prints if it differs. Refresh the dashboard to see new events. The preview uses `STATS_PREVIEW=local` only on HTTP at `127.0.0.1`. Never set that variable in Cloudflare. Normal `bun run dev` uses Astro without tracking.
+
+The dashboard defaults to the last 30 UTC days. Select an article and period or bookmark a filtered page like `/stats?post=the-last-console-log&days=7`.
+
+D1 keeps one row per UTC day and article in `readership`. Each request increments one counter for an open, 30 active seconds, halfway, an estimated finish, a PDF or EPUB click, or a successful Markdown copy. Each counter can increment once per page load. Reloads count again. Each increment belongs to the UTC day it arrives, so a read can cross midnight. Counts cannot tell you how many distinct people read a post.
+
+The browser checks progress and active time in memory. A finish requires three active minutes, a visit to the middle and at least 90% progress. Hidden time and idle time beyond 60 seconds are excluded. A direct jump to Notes does not qualify. Every request body contains an article slug and counter name. Only opens include a source category. The browser omits credentials and limits the referrer to the site origin. Do Not Track and Global Privacy Control suppress counting in the browser and at the endpoint.
+
+There are no analytics cookies, visitor IDs, per-reader rows, locations, or stored reading durations. Clean article links work by default. The rate limit is shared across readers at each Cloudflare location. Blocking, interrupted requests, public event submissions and traffic spikes can affect counts. Cloudflare still handles network requests and maintains its own operational and Access logs. Worker observability is disabled in Wrangler.
+
+The browser classifies the referring site locally. Missing referrers count as Direct / unknown. Unrecognized sites count as Other. Optional known tags like `?utm_source=linkedin`, `?utm_source=hn` and `?utm_source=x` override the referrer. The analytics endpoint accepts only predefined categories. D1 stores open counts separately in `traffic_sources` by UTC day, article and category. No source is attached to progress or exports. The dashboard shows a category once it reaches five opens across the selected articles and period. Smaller counts still contribute to overall opens and remain in D1.
+
+### Cloudflare configuration
+
+The `READINGS` binding in `wrangler.jsonc` points to the `nebela-readership` database. Check for pending migrations with `bun wrangler d1 migrations list READINGS --remote`. For future schema changes, run `bun wrangler d1 migrations apply READINGS --remote` before deploying code that needs them.
+
+The [self-hosted Access application](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/self-hosted-public-app/) **Nebela reading stats** protects `nebela.dev/stats` and its subpaths. Its **Nebela stats owner** policy allows only the owner's email. Keep `/api/read` and the blog public.
+
+The Worker [validates the Access token](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/) before reading D1. Keep RS256 signing enabled. If the team or application changes, update `ACCESS_TEAM` (the team subdomain) and `ACCESS_AUD` (the [application audience tag](https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/application-token/)) in `wrangler.jsonc`. Both are public identifiers. Never put a login token or API key in the file.
+
+After deployment, verify that a signed-out visit to `/stats` requires sign-in and that your login opens the dashboard. Missing configuration or an invalid token returns 403 from the Worker. No dashboard data is included in the static build.
 
 ## Deploying to Cloudflare
 

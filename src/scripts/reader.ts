@@ -1,4 +1,5 @@
 import { readingPosition } from "./reading-position";
+import { trackReading } from "./readership";
 import { attachZoom } from "./zoom";
 import trails from "@/content/reading-trail.json";
 
@@ -10,6 +11,8 @@ const trigger = bar.querySelector<HTMLButtonElement>(".open-menu")!;
 const dialog = document.querySelector<HTMLDialogElement>("#sections")!;
 const holder = dialog.querySelector(".holder")!;
 const meter = bar.querySelector<HTMLElement>(".meter")!;
+const slug = document.querySelector<HTMLElement>("article[data-post]")?.dataset.post;
+const trackRead = import.meta.env.PROD && slug ? trackReading(slug) : undefined;
 const percent = meter.querySelector<HTMLElement>(".percent")!;
 const track = meter.querySelector<SVGElement>(".line")!;
 const walker = meter.querySelector<SVGElement>(".figure")!;
@@ -143,6 +146,7 @@ function refresh(now: number) {
     measureSections = false;
   }
   const { current, fraction } = readingPosition(sections, position, distance, inset);
+  trackRead?.(fraction);
   if (current !== active) {
     for (const { row, branch, expand } of groups) {
       const reading = row.contains(current.link);

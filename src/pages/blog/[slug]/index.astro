@@ -39,9 +39,11 @@ const alternates = {
     ))}
   </Fragment>
   <div class="spread">
-    <ReadingTools chapters={chapters} />
+    <ReadingTools chapters={chapters}>
+      <ArticleLinks post={post} />
+    </ReadingTools>
     <main id="main" tabindex="-1">
-      <article>
+      <article data-post={post.slug}>
         <header id="opening" tabindex="-1">
           <h1>{post.title}</h1>
           <p class="stamp">

@@ -1,10 +1,28 @@
 {
   "name": "nebela-dev",
+  "main": "src/worker/index.ts",
+  "observability": { "enabled": false },
+  "vars": {
+    "ACCESS_TEAM": "proud-haze-1917",
+    "ACCESS_AUD": "37a4aa541183388f22d932378bbf874f6045b2362005c848c44e1adfe016acca",
+  },
+  "d1_databases": [
+    {
+      "binding": "READINGS",
+      "database_name": "nebela-readership",
+      "database_id": "9de162c6-d5e5-4e0d-b09f-cdd613c292d3",
+    },
+  ],
+  "ratelimits": [
+    { "name": "READ_LIMIT", "namespace_id": "41072", "simple": { "limit": 1000, "period": 60 } },
+  ],
   "compatibility_date": "2026-01-04",
   "build": {
     "command": "bun run build",
   },
   "assets": {
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/read", "/stats", "/stats/*"],
     "not_found_handling": "404-page",
     "directory": "./dist",
   },

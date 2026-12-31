@@ -122,19 +122,19 @@ export function loadScene(
 
 export function restoreScroll() {
   // Some engines restore before the new document is tall enough. Apply
-  // the last offset only to a reload of this exact URL, never Back or links.
+  // the last offset only to a reload of this path. Keep query strings and fragments out of storage.
 
   const key = "reload-position";
   window.addEventListener("pagehide", () => {
     try {
-      sessionStorage.setItem(key, JSON.stringify([location.href, scrollY]));
+      sessionStorage.setItem(key, JSON.stringify([location.pathname, scrollY]));
     } catch {}
   });
   if (!document.documentElement.hasAttribute("data-reload")) return;
   try {
-    const [url, y] = JSON.parse(sessionStorage.getItem(key) || "[]");
+    const [path, y] = JSON.parse(sessionStorage.getItem(key) || "[]");
     sessionStorage.removeItem(key);
-    if (url !== location.href || !Number.isFinite(y)) return;
+    if (path !== location.pathname || !Number.isFinite(y)) return;
     history.scrollRestoration = "manual";
     window.scrollTo(0, y);
     // A fragment can otherwise scroll a second time when images finish.

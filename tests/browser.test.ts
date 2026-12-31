@@ -1556,7 +1556,8 @@ for (const engine of [chromium, webkit]) {
           })
         );
       const before = await geometry();
-      assert.deepEqual(before[2], [0, 695]);
+      const bottom = await page.evaluate(() => document.body.getBoundingClientRect().bottom);
+      assert.deepEqual(before[2], [0, bottom]);
       await page.evaluate(() => {
         const start = document.startViewTransition.bind(document);
         document.startViewTransition = (callback) => {
@@ -1604,8 +1605,10 @@ for (const engine of [chromium, webkit]) {
       await page.goto(host + "/");
       await page.locator(".land[data-ready]").waitFor();
       await page.locator("[data-place=water]").click();
-      await page.locator(".read").click();
-      await page.waitForURL(host + post);
+      const latest = page.locator(".read");
+      const url = await latest.evaluate((link: HTMLAnchorElement) => link.href);
+      await latest.click();
+      await page.waitForURL(url);
       await page.locator('.meter img[src$="trail-water.webp"]').waitFor({ state: "attached" });
       await page.waitForFunction(
         () => document.querySelector<HTMLElement>(".cut .body")!.style.display === "none"
@@ -2117,7 +2120,8 @@ for (const engine of [chromium, webkit]) {
         await page.goto(host + post);
         await page.evaluate(() => document.fonts.ready);
         assert.ok(await page.locator("#opening .formats").isVisible());
-        assert.ok(await page.locator(".after .article-links").isVisible());
+        assert.ok(await page.locator(".way .article-links").isVisible());
+        assert.ok(await page.locator(".after .article-links").isHidden());
         assert.ok(
           await page.locator("article").evaluate((el: HTMLElement) => el.offsetWidth > 680)
         );
@@ -2166,6 +2170,7 @@ for (const engine of [chromium, webkit]) {
             .evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight)
         );
         await page.setViewportSize({ width: 1080, height: 720 });
+        assert.ok(await page.locator(".way .article-links").isHidden());
         assert.ok(await page.locator(".after .article-links").isVisible());
         await checkSection("being-a-sdet");
         await checkSection("have-meaningful-error-messages");
@@ -2259,7 +2264,8 @@ for (const engine of [chromium, webkit]) {
         const page = await visit(browser, t);
         await page.goto(host + "/");
         await page.locator('.mast a[href="/blog/"]').click();
-        await page.locator(".posts h2").waitFor();
+        const article = page.locator(`.posts h2 a[href="${post}"]`);
+        await article.waitFor();
         await page.evaluate(() => document.fonts.ready);
         const titles = await page
           .locator(".archive-title h1,.posts h2")
@@ -2273,7 +2279,7 @@ for (const engine of [chromium, webkit]) {
         for (const [family] of titles) assert.match(family, /Geist Pixel/);
         assert.match(titles[0][1], /ELSH["']? 1$/);
         assert.equal(titles[1][1], "normal");
-        await page.locator(".posts h2 a").click();
+        await article.click();
         await page.evaluate(() =>
           Object.defineProperty(navigator, "clipboard", {
             value: {
@@ -2288,7 +2294,7 @@ for (const engine of [chromium, webkit]) {
         const copy = page.locator("#opening .formats button");
         await copy.click();
         await page.locator("#opening .formats button:disabled", { hasText: "Copied" }).waitFor();
-        assert.equal(await page.locator(".formats button:disabled").count(), 2);
+        assert.equal(await page.locator(".formats button:disabled:visible").count(), 2);
         await page
           .locator(".formats button")
           .evaluateAll((buttons: HTMLElement[]) => buttons.forEach((b) => b.click()));

@@ -705,7 +705,7 @@ oracleProperty({
   law: {
     statement:
       "Copy Markdown reports a failed fetch or selects the text if clipboard access is denied. Retrying from another export control clears all earlier feedback.",
-    authority: "The shared copy state of the article header and footer in Formats.astro.",
+    authority: "The shared copy state of the article export controls in Formats.astro.",
     limits: "Uses the built Markdown and a controlled clipboard.",
   },
   histories: ["network", "clipboard"] as const,
@@ -757,7 +757,7 @@ oracleProperty({
           };
         })
       );
-      await page.locator(".after .formats button").click();
+      await page.locator(".article-links .formats button:visible").click();
       await page.waitForFunction(() => !!window.copied);
       observe(
         "retry",
