@@ -6,6 +6,8 @@
   Content-Type: application/ld+json; charset=utf-8
 /blog/:slug/article.epub
   Content-Type: application/epub+zip
+/blog/:slug/article.pdf
+  Link: <https://nebela.dev/blog/:slug/>; rel="canonical"
 /feed.json
   Content-Type: application/feed+json; charset=utf-8
 /rss.xml
